@@ -41,6 +41,14 @@ When a Python feature needs a new firmware command, gate it on
 `Mainboard.firmware_version`. See `supports_is_idle_command` for an example.
 Users may still run older mainboard firmware.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `master`:
+- the Python suite headless on Python 3.11 and 3.13 (the versions on Raspberry Pi OS Bookworm and Trixie)
+- each of the six firmware builds, with the same environments as the release workflow
+
+A PR should be green before it is merged. When you add a new kind of check (for example firmware native tests), add it as a job there.
+
 ## Releases
 
 Pushing a tag runs `.github/workflows/raspberry_archive.yml`. The workflow:
