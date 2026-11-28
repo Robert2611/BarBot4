@@ -3,6 +3,68 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-008: Release workflow uses outdated actions
+**Area:** CI · **Closed:** 2026-11-28 in PR #8
+
+`raspberry_archive.yml` now uses `actions/checkout@v4`, `actions/setup-python@v5`
+with Python 3.12, and pins `platformio==6.2.0`. The new action versions are
+confirmed only once a tag build runs on GitHub.
+
+## B-007: Error code comments point to the wrong firmware file
+**Area:** raspberry · **Closed:** 2026-11-28 in PR #8
+
+The `ErrorType` comment in `raspberry/barbot/logic/communication/common.py`
+now names `BarBotState_t` in `firmware/mainboard/include/StateMachine.h`. The
+workaround note in the root `CLAUDE.md` is removed.
+
+## B-006: pytest `testpaths` points to a folder that doesn't exist
+**Area:** raspberry · **Closed:** 2026-11-28 in PR #8
+
+`testpaths = ["barbot/test"]` in `raspberry/pyproject.toml`. The note in
+`raspberry/CLAUDE.md` is removed.
+
+## B-005: AVR size check uses ATmega8 limits
+**Area:** firmware · **Closed:** 2026-11-28 in PR #8
+
+All five `atmega_usbasp` envs set `board_upload.maximum_size = 32768` and
+`board_upload.maximum_ram_size = 2048`. Builds now report against the
+ATmega328p limits.
+
+## B-004: Three Python tests fail on master
+**Area:** raspberry tests · **Closed:** 2026-11-28 in PR #8
+
+- `test_setup.py` used a mock chain that broke when `setup.py` moved to
+  `Path(__file__).parent.parent`. It now runs `setup.main()` against a temp
+  folder and checks the real shipped recipes get copied, and that existing
+  ones are kept.
+- `test_single_ingredient` and `test_order_recipe` depended on the local
+  `~/.config/barbot` (connected ports, saved recipes) and failed on a clean
+  machine. The fixture now builds its own `PortConfiguration` and loads the
+  shipped standard recipes.
+
+Full suite: 117 passed.
+
+## B-003: Shipped recipes are probably missing from a normal pip install
+**Area:** raspberry · **Closed:** 2026-11-28 in PR #8 (not a bug)
+
+Not reproducible: `pip install .` into a fresh venv installs
+`recipe-collections/` into site-packages next to `barbot/`, and
+`barbot-setup` copies the standard recipes from there.
+
+## B-002: Released firmware always reports version v99.99.99
+**Area:** CI, firmware · **Closed:** 2026-11-28 in PR #8
+
+The release workflow now writes `#define FIRMWARE_VERSION "v<tag>"` into
+`firmware/shared/Version.h` before building. A local run of the workflow steps
+with tag `v4.7.0` produced a `mainboard.bin` containing `v4.7.0`.
+
+## B-001: Firmware release zip is missing `sugar.hex`
+**Area:** CI · **Closed:** 2026-11-28 in PR #8
+
+The archive step wrote `sugar.hex` to `Firmware.zip` (capital F). It now writes
+to `firmware.zip`, and a local run of the workflow steps produced a zip that
+contains `sugar.hex`. Releases up to v4.6.0 are missing it.
+
 ## B-000: Mainboard firmware doesn't build with current PlatformIO
 **Area:** firmware · **Closed:** 2026-11-28 in PR #7
 
