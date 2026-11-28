@@ -53,6 +53,13 @@ Pushing a tag runs `.github/workflows/raspberry_archive.yml`. The workflow:
 
 `install.sh` installs the Python package from the latest release tag.
 
+## Backlog
+
+- `BACKLOG.md` holds only open items. Read it when picking up work.
+- `BACKLOG_DONE.md` is the archive of closed items. Don't read it unless you need the history of an item.
+- When you finish an item, move it from `BACKLOG.md` to the top of `BACKLOG_DONE.md` and add `**Closed:** <date> in <PR or commit>`.
+- Add new findings to `BACKLOG.md` with the next free ID (`B-xxx`), an area, a priority and a "Done when" line. IDs are never reused.
+
 ## Conventions
 
 - Commit messages use Conventional Commits in English (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
