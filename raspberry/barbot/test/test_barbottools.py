@@ -23,7 +23,7 @@ def mock_firmware_dir():
             
         state_machine_h = os.path.join(include_dir, "StateMachine.h")
         with open(state_machine_h, "w") as f:
-            f.write("enum BarBotStatus_t {\n")
+            f.write("enum BarBotState_t\n{\n")
             f.write("  Error = 32,\n")
             f.write("  ErrorOne,\n")
             f.write("  ErrorTwo,\n")
@@ -43,6 +43,34 @@ def test_get_errors(mock_firmware_dir):
     errors = get_errors(mock_firmware_dir)
     assert errors[33] == "One"
     assert errors[34] == "Two"
+
+
+REAL_MAINBOARD = os.path.join(os.path.dirname(__file__), "..", "..", "..", "firmware", "mainboard")
+
+
+def test_get_errors_from_real_firmware():
+    """The codes the mainboard sends in 'ERROR <cmd> <code> <param>'"""
+    assert get_errors(REAL_MAINBOARD) == {
+        33: "IngredientEmpty",
+        34: "CommunicationToBalance",
+        35: "I2C",
+        36: "StrawsEmpty",
+        37: "GlasRemoved",
+        38: "MixingFailed",
+        39: "CrusherCoverOpen",
+        40: "CrusherTimeout",
+        41: "CommandAborted",
+        42: "SugarDispenserTimeout",
+    }
+
+
+def test_get_commands_from_real_firmware():
+    commands = {c["name"]: (c["type"], c["count"]) for c in get_commands(REAL_MAINBOARD)}
+    assert commands["Draft"] == ("Do", 2)
+    assert commands["Home"] == ("Do", 0)
+    assert commands["SetSpeed"] == ("Set", 1)
+    assert commands["GetWeight"] == ("Get", 0)
+    assert len(commands) == 21
 
 def test_protocol_thread_logic():
     mock_mb = MagicMock(spec=Mainboard)
@@ -116,3 +144,7 @@ def test_tools_window_log_add_line(qtbot, mock_firmware_dir):
     # Error index 33 is "One"
     window.log_add_line("ERROR TestCmd 33 0\n")
     assert window.errors_widget.text() == "One"
+
+    # unknown codes show the number
+    window.log_add_line("ERROR TestCmd 77 0\n")
+    assert window.errors_widget.text() == "Unknown error 77"
