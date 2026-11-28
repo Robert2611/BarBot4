@@ -37,9 +37,6 @@ same change:
 | Mainboard LED modes | `firmware/mainboard/include/LEDController.h` | `LEDMode` in `common.py` |
 | Firmware version encoding | `firmwareVersionToLong()` in `Shared.h` (`major*10000 + minor*100 + patch`) | `decode_firmware_version()` / `FirmwareVersion` in `common.py` |
 
-Note: the Python comments say the error codes "must match shared.h", but the
-error codes are actually defined in `StateMachine.h`.
-
 When a Python feature needs a new firmware command, gate it on
 `Mainboard.firmware_version`. See `supports_is_idle_command` for an example.
 Users may still run older mainboard firmware.
