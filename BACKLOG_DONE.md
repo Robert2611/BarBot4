@@ -3,6 +3,32 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-015: Protocol characterization tests, Python side
+**Area:** raspberry tests, protocol · **Closed:** 2026-11-28 in PR #11
+
+Pin today's wire format as transcripts, for example
+`raspberry/barbot/test/protocol/transcripts/*.yaml`: request line → exact
+response lines. Cover every command in `firmware/mainboard/src/main.cpp`
+(`addCommands()`), valid and invalid parameters (NAK), each error code
+(`ERROR <cmd> <code> <param>`), `ABORT` during a DO command, `STATUS` heartbeat
+lines in between, and the startup phase where commands are ignored. Source of
+truth: the firmware source at tag `v4.6.0`, which is what the user's board runs.
+No Pi logs are available, so the transcripts come from the source and are
+confirmed on the real board by the B-016 hardware run.
+
+A replay connection feeds the recorded responses to `Mainboard` and asserts the
+exact lines sent and the `CommunicationResult` returned (including retries).
+
+**Resolution:** `protocol/transcripts/*.yaml` (71 cases, at the repo root so
+B-016 can use them too) pin the v4.6.0 protocol: every command's success and
+failure, all error codes 33–42, ABORT, heartbeats, startup, connecting and the
+firmware's line parsing. `raspberry/barbot/test/protocol/test_transcripts.py`
+replays every Pi-side case at line level (`Mainboard`) and byte level
+(`MainboardConnectionBluetooth` with a fake socket), and checks the transcripts
+are complete against `main.cpp` and `StateMachine.h`. Breaking the Python side on
+purpose (2 retries instead of 3, `\n` instead of `\r\n`, swapped error codes) made
+17, 53 and 21 tests fail. Found while writing them: B-024, B-025, B-026, B-027.
+
 ## B-011: `barbottools` finds no error codes
 **Area:** raspberry · **Closed:** 2026-11-28 in PR #10
 

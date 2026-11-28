@@ -41,6 +41,13 @@ When a Python feature needs a new firmware command, gate it on
 `Mainboard.firmware_version`. See `supports_is_idle_command` for an example.
 Users may still run older mainboard firmware.
 
+**Protocol transcripts:** `protocol/transcripts/*.yaml` pin the Pi ↔ mainboard
+wire protocol as firmware v4.6.0 speaks it (format in its `README.md`). The Pi
+side is replayed against them in `raspberry/barbot/test/protocol/`. Only change
+a transcript when the protocol is changed on purpose, never to make a refactor
+pass. A new firmware command needs a success case and a failure case there (a
+test enforces this).
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `master`:

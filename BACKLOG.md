@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-024.
+free ID; IDs are never reused. The next free ID is B-028.
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -23,7 +23,7 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-015 → B-016 → B-010 → B-017 →
+Work order: B-025 → B-024 → B-016 → B-010 → B-026 → B-027 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023.
 
 ---
@@ -46,31 +46,65 @@ scenario tests are slow and timing-dependent.
 
 **Done when:** tests can run the fake mainboard without real waiting (injectable clock or zero durations), and the existing suite gets faster without losing tests. `barbot-demo` keeps its realistic delays.
 
-## B-015: Protocol characterization tests, Python side
-**Area:** raspberry tests, protocol · **Priority:** high · **Before:** B-017
+## B-024: Bluetooth connection drops lines that arrive together
+**Area:** raspberry, protocol · **Priority:** high
 
-Pin today's wire format as transcripts, for example
-`raspberry/barbot/test/protocol/transcripts/*.yaml`: request line → exact
-response lines. Cover every command in `firmware/mainboard/src/main.cpp`
-(`addCommands()`), valid and invalid parameters (NAK), each error code
-(`ERROR <cmd> <code> <param>`), `ABORT` during a DO command, `STATUS` heartbeat
-lines in between, and the startup phase where commands are ignored. Source of
-truth: the firmware source at tag `v4.6.0`, which is what the user's board runs.
-No Pi logs are available, so the transcripts come from the source and are
-confirmed on the real board by the B-016 hardware run.
+`MainboardConnectionBluetooth._read_line_unsave()` in
+`raspberry/barbot/logic/communication/connection/bluetooth.py` reads one chunk
+and returns only its **last** line. When the board's `ACK` and the next line
+(`STATUS`, `DONE`) arrive in the same chunk, the `ACK` is lost. `Mainboard` then
+sees the wrong answer, retries and sends the command again, for example a second
+`Draft`. `test_bluetooth_keeps_every_line_of_a_chunk` in
+`raspberry/barbot/test/protocol/test_transcripts.py` shows it (strict xfail).
 
-A replay connection feeds the recorded responses to `Mainboard` and asserts the
-exact lines sent and the `CommunicationResult` returned (including retries).
+**Done when:** the connection keeps a receive buffer and returns lines one at a time, the xfail test passes (remove the marker), and the transcript tests still pass unchanged.
 
-**Done when:** the transcripts exist, the replay tests pass on the current code, and `CLAUDE.md` says transcripts may only change on purpose (a protocol change), never to make a refactor pass.
+## B-025: Default sirup pump power is rejected by the firmware
+**Area:** raspberry · **Priority:** high
+
+`BarBotConfig.pump_power_sirup` defaults to 255
+(`raspberry/barbot/logic/config/barbot_config.py`), but the firmware only
+accepts `SetPumpPower` 1..100 (percent). With the default, drafting any sirup
+gets `NAK` three times, and `MixingState` shows `UNKNOWN_ERROR`. Transcript
+`set_pump_power_sirup_default` records the NAK. A `config.yaml` saved on a device
+may hold a different value.
+
+**Done when:** the default is within 1..100, a stored out-of-range value is clamped or rejected with a warning when the config is loaded, the settings view can't enter one, and a test covers it.
+
+## B-026: Aborting while crushing ice starts the crusher
+**Area:** firmware · **Priority:** high
+
+In `StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`), the abort
+branch shared by Drafting, CrushingIce and DispensingSugar calls
+`crusher->StartCrushing()` for CrushingIce, where it should stop it
+(`StopCrushing()`). The wire protocol is unaffected (it still answers
+`ERROR Crush 41 …`).
+
+**Done when:** abort stops the crusher, covered by a firmware native test once B-016 exists, and the transcripts still pass.
+
+## B-027: The Pi could send decimal numbers the firmware splits
+**Area:** raspberry, protocol · **Priority:** medium
+
+The firmware ends a line at `.` as well as `\r` (transcript `dot_ends_a_line`):
+`SetSpeed 200.5` runs `SetSpeed 200` and then answers `NAK 5`, which arrives as
+the answer to the next command. `Mainboard.send_command()` formats parameters with
+`str()`, so a float from the config or a calculation would be sent as is. Today
+every call site passes integers.
+
+**Done when:** `Mainboard.send_command()` refuses (or rounds and logs) non-integer parameters, with a test. B-017 can then take over parameter types and ranges from the spec.
 
 ## B-016: Protocol characterization tests, firmware side
 **Area:** firmware tests, protocol · **Priority:** high · **Before:** B-017
 
 Run `Protocol.cpp` and the command table natively (PlatformIO `native`
-environment + Unity, fake `Stream`, stubbed `StateMachine`/`millis`) and replay
-the B-015 transcripts against it: each request must produce exactly the recorded
-response lines. Only behaviour-neutral restructuring is allowed to make the code
+environment, fake `Stream`, stubbed `StateMachine`/`millis`) and replay the
+transcripts in `protocol/transcripts/` against it: each request must produce
+exactly the recorded response lines. The `firmware` field of each case says how
+the stub behaves (`started`, `outcome`, `value`), `pi_raw` steps are fed byte by
+byte, `board: STATUS …` lines between answers mean 300 ms passed, and
+`legacy: true` cases are skipped. One way to share the YAML loader with the
+Python side: build a small native executable that reads stdin and writes stdout,
+and drive it from pytest with the same transcripts. Only behaviour-neutral restructuring is allowed to make the code
 testable (for example moving `addCommands()` out of `main.cpp`). Add native tests
 for `WireProtocol` encoding as well.
 
