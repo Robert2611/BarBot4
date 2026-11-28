@@ -8,6 +8,8 @@ from PyQt5 import QtWidgets
 
 from barbot.logic import PortConfiguration, BarBotConfig, BarBot, Mainboard
 from barbot.logic.recipes import RecipeCollection
+from barbot.logic.recipes.recipe import load_recipe_from_file
+from barbot.logic.config import get_ingredient_by_identifier
 from barbot.logic.communication import BoardType
 from barbot.logic.communication import MainboardConnectionMockup
 from barbot.gui.main_window import MainWindow
@@ -21,6 +23,33 @@ temp_path = os.path.join(os.path.dirname(__file__), ".barbot")
 # make sure the temp data folder exists
 os.makedirs(temp_path, exist_ok=True)
 
+# shipped recipes, used so the tests don't depend on the user's ~/.config/barbot
+standard_recipes_path = os.path.join(
+    os.path.dirname(__file__), "..", "..", "..", "recipe-collections", "standard"
+)
+
+
+def create_test_ports() -> PortConfiguration:
+    """Port configuration with a few ingredients connected, independent of ports.yaml"""
+    ports = PortConfiguration(load_on_init=False)
+    ports.update({
+        0: get_ingredient_by_identifier("rum weiss"),
+        1: get_ingredient_by_identifier("vodka"),
+        2: get_ingredient_by_identifier("saft orange"),
+    })
+    return ports
+
+
+def create_test_recipes() -> RecipeCollection:
+    """Recipe collection filled with the shipped standard recipes"""
+    collection = RecipeCollection()
+    for file in sorted(os.listdir(standard_recipes_path)):
+        if file.endswith(".yaml"):
+            recipe = load_recipe_from_file(standard_recipes_path, file)
+            if recipe is not None:
+                collection._recipes.append(recipe)
+    return collection
+
 
 class TestGui:
     @pytest.fixture
@@ -33,7 +62,7 @@ class TestGui:
 
     @pytest.fixture
     def main_window(self, qtbot: QtBot, mainboard_connection_mockup):
-        ports = PortConfiguration()
+        ports = create_test_ports()
         config = BarBotConfig()
         mainboard = Mainboard(mainboard_connection_mockup)
         bot = BarBot(config, ports, mainboard)
@@ -41,8 +70,7 @@ class TestGui:
         mainboard_connection_mockup.set_result_for_getter(
             "GetConnectedBoards", boards_encoded
         )
-        recipe_collection = RecipeCollection()
-        recipe_collection.load()
+        recipe_collection = create_test_recipes()
         bar_bot_thread = threading.Thread(target=bot.run)
         bar_bot_thread.start()
         while bot.is_busy:

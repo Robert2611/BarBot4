@@ -34,5 +34,5 @@ where = ["."]
 include-package-data = true
 
 [tool.pytest.ini_options]
-testpaths = ["test"]
+testpaths = ["barbot/test"]
 markers = ["timeout: mark test to fail after a timeout"]

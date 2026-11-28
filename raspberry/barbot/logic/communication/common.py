@@ -16,7 +16,7 @@ class ErrorType(Enum):
     NACK_RECEIVED = 105
     ANSWER_FOR_WRONG_COMMAND = 106
 
-    # error codes of the mainboard (must match "shared.h")
+    # error codes of the mainboard (must match BarBotState_t in firmware/mainboard/include/StateMachine.h)
     INGREDIENT_EMPTY = 33
     BALANCE_COMMUNICATION = 34
     I2C = 35
