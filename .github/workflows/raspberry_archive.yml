@@ -7,8 +7,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@master
-    - name: Set pyproject.toml version from tag
+    - uses: actions/checkout@v4
+    - name: Set pyproject.toml and firmware version from tag
       run: |
         REF_NAME="${GITHUB_REF##*/}"
 
@@ -20,12 +20,18 @@ jobs:
 
         echo "🔧 Setting version to $VERSION in pyproject.toml..."
         sed -i "s/^version *= *\".*\"/version = \"$VERSION\"/" raspberry/pyproject.toml
+
+        # the mainboard reports this via GetFirmwareVersion, expected format: v<major>.<minor>.<patch>
+        echo "🔧 Setting firmware version to v$VERSION in firmware/shared/Version.h..."
+        echo "#define FIRMWARE_VERSION \"v$VERSION\"" > firmware/shared/Version.h
     - name: Set up Python
-      uses: actions/setup-python@v1
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install platformio
+        pip install platformio==6.2.0
     - name: Build mainboard firmware
       run: |
         cd firmware/mainboard/
@@ -63,7 +69,7 @@ jobs:
         zip firmware.zip mixer.hex
         zip firmware.zip straw.hex
         zip firmware.zip crusher.hex
-        zip Firmware.zip sugar.hex
+        zip firmware.zip sugar.hex
         zip firmware.zip tool-avrdude/*
         zip firmware.zip mainboard.bin
         zip firmware.zip esptool/*
