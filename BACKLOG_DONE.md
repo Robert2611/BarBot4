@@ -3,6 +3,60 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-009: One malformed recipe file stops the app from starting
+**Area:** raspberry · **Closed:** 2026-11-28 in PR #9
+
+`load_recipe_from_file()` in `raspberry/barbot/logic/recipes/recipe.py` lets
+exceptions through: a file without `created` raises `KeyError`, broken YAML
+raises `ParserError` (both confirmed). `RecipeCollection.load()` runs in
+`__main__.run()` before the GUI opens, so a single bad file prevents the app
+from starting. The comment "all errors are handled by the try catch" refers to
+a try/except that doesn't exist.
+
+**Resolution:** the loader validates the content (top level is a mapping,
+`created` is a date or ISO text, `items` is a list of `{ingredient, amount}`
+with known ingredients and positive amounts) and returns `None` with a warning
+naming the file. It catches YAML errors, unreadable and non-UTF-8 files.
+`test_recipe_files.py` covers 14 kinds of broken files, a good file next to
+broken ones, and every shipped recipe.
+
+The shipped-recipe test found a data bug: `party-set/Virgin Mai Tai.yaml` had
+`created: 24-05-17 …`, which YAML reads as text. The old loader kept it, and
+listing it together with other recipes crashed with `TypeError` when sorting.
+Fixed to `2024-05-17`. Because such files may also exist on devices, two-digit
+years (`YY-MM-DD` = 20YY) and ISO text are accepted as well, and
+`RecipeCollection.load()` rewrites the `created:` line of the user's own
+recipes to the four-digit form (fixed recipes are only read).
+`test_recipes.py` built its date with a literal
+`"YYYY-MM-DD HH:mm:ss"` format string, also fixed.
+
+## B-013: CI doesn't run on pull requests
+**Area:** CI · **Closed:** 2026-11-28 in PR #9
+
+The only workflow (`raspberry_archive.yml`) runs on tags. Nothing checks a PR.
+
+**Resolution:** `.github/workflows/ci.yml` runs on every PR and push to
+`master`: the Python suite headless on Python 3.11 and 3.13 (Pi OS Bookworm and
+Trixie), and the six firmware builds with the release environments
+(PlatformIO cached per board). All 8 checks passed on PR #9. The firmware native
+tests (B-016) and the generated-files check (B-017) get added as jobs when they
+exist.
+
+## B-012: Tests read and write the real `~/.config/barbot`
+**Area:** raspberry tests · **Closed:** 2026-11-28 in PR #9
+
+`logic/config/directories.py` fixes the data folder to `~/.config/barbot` at
+import time and creates it. Running the tests creates or overwrites
+`config.yaml` and `ports.yaml` there, and test results depend on what is stored
+(the cause of the failures fixed in B-004). On the Pi, a test run can change
+the real machine's settings.
+
+**Resolution:** `directories.py` and `barbot-setup` read `BARBOT_DATA_DIR`
+(default unchanged: `~/.config/barbot`). `raspberry/conftest.py` sets it to a
+temp folder before `barbot` is imported and deletes it after the run.
+`test_isolation.py` checks the override. Verified by running the full suite with
+`HOME` pointed at an empty folder: no `.config/barbot` was created.
+
 ## B-008: Release workflow uses outdated actions
 **Area:** CI · **Closed:** 2026-11-28 in PR #8
 

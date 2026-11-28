@@ -23,7 +23,7 @@ class RecipeCollection:
         for file in os.listdir(recipes_directory):
             if not file.endswith(".yaml"):
                 continue
-            r = load_recipe_from_file(recipes_directory, file)
+            r = load_recipe_from_file(recipes_directory, file, fix_date_format=True)
             if r is not None:
                 r.is_fixed = False
                 self._recipes.append(r)

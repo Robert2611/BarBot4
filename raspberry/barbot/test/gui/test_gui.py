@@ -19,10 +19,6 @@ from barbot.gui.view.admin import AdminLogin, BalanceCalibration, Overview
 from barbot.gui.view.admin import Ports, Cleaning, Settings, RemoveRecipe
 from barbot.gui.common import set_no_spacing
 
-temp_path = os.path.join(os.path.dirname(__file__), ".barbot")
-# make sure the temp data folder exists
-os.makedirs(temp_path, exist_ok=True)
-
 # shipped recipes, used so the tests don't depend on the user's ~/.config/barbot
 standard_recipes_path = os.path.join(
     os.path.dirname(__file__), "..", "..", "..", "recipe-collections", "standard"

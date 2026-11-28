@@ -24,7 +24,7 @@ class TestRecipe(unittest.TestCase):
 
     def get_test_data_yaml(self):
         data = ""
-        created_str = self.test_recipe.created.strftime("YYYY-MM-DD HH:mm:ss")
+        created_str = self.test_recipe.created.strftime("%Y-%m-%d %H:%M:%S")
         data += f"created: {created_str}\n"
         data += f"pre_instruction: {self.test_recipe.pre_instruction}\n"
         data += f"post_instruction: {self.test_recipe.post_instruction}\n"

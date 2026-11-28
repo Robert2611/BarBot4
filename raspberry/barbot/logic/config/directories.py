@@ -1,6 +1,7 @@
 """Directory management"""
 
 __all__ = [
+    "DATA_DIRECTORY_ENV",
     "data_directory",
     "fixed_recipes_directory",
     "recipes_directory",
@@ -11,8 +12,12 @@ __all__ = [
 
 import os
 
+# Environment variable that overrides the data directory, e.g. for tests.
+# It is read once at import time, so it must be set before barbot is imported.
+DATA_DIRECTORY_ENV = "BARBOT_DATA_DIR"
+
 # Data directory
-data_directory = os.path.expanduser('~/.config/barbot/')
+data_directory = os.environ.get(DATA_DIRECTORY_ENV) or os.path.expanduser('~/.config/barbot/')
 
 def _create_if_not_exists(*path):
     """Make directory if it does not exist
