@@ -23,7 +23,7 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-013 → B-009 → B-011 → B-015 → B-016 → B-010 → B-017 →
+Work order: B-009 → B-011 → B-015 → B-016 → B-010 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023.
 
 ---
@@ -59,13 +59,6 @@ it returns `{}` (confirmed). Also fix the invalid escape sequences in its regexe
 (`SyntaxWarning` at lines 14, 43, 203).
 
 **Done when:** `get_errors()` returns the codes 33–42 from the current `StateMachine.h`, a test checks that, and no `SyntaxWarning` is emitted.
-
-## B-013: CI doesn't run on pull requests
-**Area:** CI · **Priority:** high (foundation)
-
-The only workflow (`raspberry_archive.yml`) runs on tags. Nothing checks a PR.
-
-**Done when:** a workflow runs on every PR and push to `master`: the Python suite headless (`QT_QPA_PLATFORM=offscreen`), all six firmware builds, and (once they exist) the firmware native tests and the generated-files check (B-017).
 
 ## B-014: Fake mainboard waits in real time
 **Area:** raspberry tests · **Priority:** medium

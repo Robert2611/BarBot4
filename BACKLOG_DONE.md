@@ -3,6 +3,18 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-013: CI doesn't run on pull requests
+**Area:** CI · **Closed:** 2026-11-28 in PR #9
+
+The only workflow (`raspberry_archive.yml`) runs on tags. Nothing checks a PR.
+
+**Resolution:** `.github/workflows/ci.yml` runs on every PR and push to
+`master`: the Python suite headless on Python 3.11 and 3.13 (Pi OS Bookworm and
+Trixie), and the six firmware builds with the release environments
+(PlatformIO cached per board). All 8 checks passed on PR #9. The firmware native
+tests (B-016) and the generated-files check (B-017) get added as jobs when they
+exist.
+
 ## B-012: Tests read and write the real `~/.config/barbot`
 **Area:** raspberry tests · **Closed:** 2026-11-28 in PR #9
 
