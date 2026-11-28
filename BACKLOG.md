@@ -23,7 +23,7 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-011 → B-015 → B-016 → B-010 → B-017 →
+Work order: B-015 → B-016 → B-010 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023.
 
 ---
@@ -37,16 +37,6 @@ incoming character into `msg[PROTOCOL_MAX_MSG_SIZE]` (60 bytes) with
 or Bluetooth noise without `\r`/`.`, overwrites memory on the ESP32.
 
 **Done when:** over-long input is discarded (or answered with NAK) without writing past the buffer, covered by a firmware native test (B-016). Do this after B-016 so the fix is tested and the characterization tests show nothing else changed.
-
-## B-011: `barbottools` finds no error codes
-**Area:** raspberry · **Priority:** low
-
-`get_errors()` in `raspberry/barbot/barbottools.py` looks for
-`enum BarBotStatus_t`, but the enum in `StateMachine.h` is `BarBotState_t`, so
-it returns `{}` (confirmed). Also fix the invalid escape sequences in its regexes
-(`SyntaxWarning` at lines 14, 43, 203).
-
-**Done when:** `get_errors()` returns the codes 33–42 from the current `StateMachine.h`, a test checks that, and no `SyntaxWarning` is emitted.
 
 ## B-014: Fake mainboard waits in real time
 **Area:** raspberry tests · **Priority:** medium
