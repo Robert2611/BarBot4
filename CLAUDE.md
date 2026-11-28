@@ -57,4 +57,4 @@ Pushing a tag runs `.github/workflows/raspberry_archive.yml`. The workflow:
 
 - Commit messages use Conventional Commits in English (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
 - Code and comments are in English. User-facing GUI text, ingredient names, recipe files and `flash.bat` prompts are in German.
-- `master` is the main branch.
+- `master` is the main branch. Never push directly to `master`: push a feature branch and open a pull request against `master`.
