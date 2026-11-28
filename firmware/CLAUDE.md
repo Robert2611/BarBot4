@@ -1,0 +1,77 @@
+# Firmware
+
+C++ with the Arduino framework, built with PlatformIO. Each board is a separate
+PlatformIO project with its own `platformio.ini`. They all pull in
+`firmware/shared/` via `build_flags = -I../shared/` and `lib_extra_dirs = ../shared/`.
+
+| Folder | MCU | I2C address | Role |
+|---|---|---|---|
+| `mainboard/` | ESP32 (`esp32dev`) | I2C master | Bluetooth link to the Pi, platform stepper (AccelStepper), 12 pumps via MCP23S17, LED strip |
+| `balance/` | ATmega328p | `0x01` | HX711 load cell with a Butterworth filter, platform LEDs. Required. |
+| `mixer/` | ATmega328p | `0x02` | Stirrer |
+| `straw/` | ATmega328p | `0x03` | Straw dispenser (servo) |
+| `crusher/` | ATmega328p | `0x04` | Ice crusher |
+| `sugar/` | ATmega328p | `0x05` | Sugar dispenser (servo) |
+
+## Build
+
+Run commands from inside the board's folder:
+
+```bash
+cd firmware/mainboard && pio run                      # ESP32, single env
+cd firmware/balance   && pio run -e atmega_usbasp     # AVR boards: CI builds this env
+```
+
+- **CI env:** for the AVR boards, CI always builds `atmega_usbasp` (bare ATmega328p, 16 MHz, fuses L=0xFF H=0xDE E=0xFD). Always check that env compiles. `default_envs` is not the same for every board.
+- **Build everything (what CI checks):**
+  ```bash
+  cd firmware && (cd mainboard && pio run) && for b in balance mixer crusher sugar straw; do (cd $b && pio run -e atmega_usbasp) || break; done
+  ```
+  There are no firmware unit tests, so a clean build of all six is the check. The first build downloads the toolchains (several minutes for the ESP32).
+- **ESP32 platform pin:** the mainboard pins `espressif32@^6.12.0` (Arduino-ESP32 core 2.x). Core 3.x (platform 7+) removed `ledcSetup`/`ledcAttachPin`, which `StateMachine.cpp` uses. Don't unpin it unless you also port the LEDC calls.
+- **Size check:** `board = usbasp` reports sizes against ATmega8 limits (1 KB RAM, 8 KB flash), not the ATmega328p's 2 KB / 32 KB. A build can fail on size even though it would fit the real chip.
+- **Dev envs:** the `arduinonano` envs are for developing on a Nano. Their `upload_port`/`monitor_port` are hard-coded Windows COM ports, so leave them alone unless asked.
+- **Version:** `shared/Version.h` holds a placeholder `FIRMWARE_VERSION` (`v99.99.99`). Format: `v<major>.<minor>.<patch>`.
+
+## Mainboard architecture
+
+- **Two tasks:** `main.cpp` starts a FreeRTOS task on core 0 that handles the Bluetooth protocol and the LEDs. `loop()` on core 1 runs `StateMachine::update()`.
+- **Non-blocking:** `StateMachine` (`BarBotState_t`) is a non-blocking state machine. The `start_*()` methods set the state, and `update()` advances it. Don't add blocking waits to `update()`.
+- **Board classes:** each extension board has a wrapper class (`BalanceBoard`, `MixerBoard`, …) built on `WireProtocol`.
+- **Config:** pins, positions (mm from home), weight limits and timeouts are in `include/Configuration.h`.
+- **LED tool:** `LEDSimulator.py` is a desktop tool for previewing LED animations. It is not part of the build.
+
+## Pi ↔ mainboard protocol (`mainboard/src/Protocol.cpp`)
+
+The protocol is plain text over Bluetooth serial. The device name is `"Bar Bot 4.0"`, and the Pi finds it by searching for "Bar Bot".
+
+- **Request:** `<Command> [p1] [p2]…`, ending with `\r` or `.`.
+- **Responses:**
+  - `ACK <cmd> [value]`
+  - `NAK <cmd>`
+  - `DONE <cmd>`
+  - `ERROR <cmd> <code> <param>`
+- **Heartbeat:** `STATUS IDLE|<running cmd>` is sent every 300 ms when nothing else was sent.
+- **Command types:**
+  - **Set:** ACK or NAK.
+  - **Get:** `ACK <cmd> <value>`.
+  - **Do:** `ACK`, then later `DONE` or `ERROR`. Only one Do runs at a time. While it runs, the only command accepted is `ABORT`.
+- **Startup:** commands are ignored until homing has finished (`state_m.is_started()`).
+- **Error codes:** they come from `BarBotState_t` values above `Error = 32`.
+
+To add a command:
+1. Register it in `addCommands()` in `main.cpp` and validate the parameter count and ranges.
+2. Mirror it on the Python side (see "Changes that touch both sides" in the root `CLAUDE.md`).
+3. Add new error states at the end of `BarBotState_t`. Never insert or reorder them, because Python maps them by number.
+
+## I2C protocol (`shared/WireProtocol`, `shared/Shared.h`)
+
+- **Commands:** the mainboard sends a command byte plus optional data. Getters then `requestFrom` a bool, byte or float. Floats are sent as their 4 raw bytes.
+- **Defines:** addresses and per-board `*_CMD_*` / `*_ERROR_*` values are in `Shared.h`.
+- **Ping:** `WIREPROTOCOL_CMD_PING` (254) is reserved. Every board answers it with its own address.
+- **Changes:** a change to `Shared.h` or `WireProtocol` affects all six builds, so make sure every project still compiles.
+
+## AVR constraints
+
+- **Memory:** the ATmega328p has 2 KB RAM and 32 KB flash. Avoid `String`, dynamic allocation and large buffers in the extension boards.
+- **ISR rule:** I2C callbacks (`onReceive`/`onRequest`) run in interrupt context, so keep them short. Store the command and do the work in `loop()`.

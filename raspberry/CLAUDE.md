@@ -1,0 +1,57 @@
+# Raspberry Pi app (`barbot` package)
+
+Python ≥ 3.10, with PyQt5 for the GUI. The app targets Raspberry Pi OS Bookworm
+or Trixie with a rotated DSI touchscreen. The package is defined in
+`raspberry/pyproject.toml`, so run the commands below from `raspberry/`.
+
+## Commands
+
+```bash
+pip install -e ".[dev]"                          # editable install + pytest, pytest-qt
+QT_QPA_PLATFORM=offscreen python -m pytest -q    # all tests (headless)
+python -m pytest -q barbot/test/logic            # logic-only tests, fast, no Qt display needed
+barbot-demo                                      # run the GUI against the mockup mainboard
+```
+
+- **Entry points:** `barbot`, `barbot-with-log` and `barbot-demo` all start `barbot.__main__:main`. The script name picks the mode (`--demo` and `--log` work too). `barbot-tools` is a CLI helper, and `barbot-setup` (`barbot/setup.py`) creates the data folders and copies the standard recipes into them.
+- **Test path:** `[tool.pytest.ini_options] testpaths = ["test"]` points at a folder that doesn't exist. The tests are in `barbot/test/`, and pytest finds them through its recursive fallback.
+
+## Architecture
+
+- **Threads:** `__main__.run()` starts `BarBot.run()` (the state machine) in a background thread, and the Qt GUI runs on the main thread.
+  - The GUI calls methods on `BarBot`.
+  - `BarBot` reports back through callbacks (`on_state_changed`, …). `MainWindow` connects these callbacks to `pyqtSignal.emit`, so the updates reach the GUI thread through queued signals.
+  - Never touch Qt widgets from the bot thread.
+- **`logic/core/`:**
+  - `barbot.py`: `BarBot` owns the current state and its transitions.
+  - `states.py`: one class per state, with `on_enter`/`update`/`on_exit`. `update()` returns the next state class or `None`.
+  - `barbot_context.py`: shared flags (abort, user input).
+  - `idle_task.py`: work queued for the idle state.
+- **`logic/communication/`:**
+  - `mainboard.py`: `Mainboard` implements `do`/`set`/`get` with retries (`MAX_RETRIES = 3`) on top of a `MainboardConnection`.
+  - `connection/bluetooth.py`: the real connection. It uses native RFCOMM sockets and finds the mainboard with `bluetoothctl`.
+  - `connection/mockup.py`: the demo/test connection. Its `commands` table lists every firmware command with its type and parameter count, and `command_history` records what was sent.
+  - `common.py`: protocol enums and codes that must match the firmware (see the table in the root `CLAUDE.md`).
+- **`logic/config/`:**
+  - `BarBotConfig`: machine settings.
+  - `PortConfiguration`: which ingredient is on which of the 12 pumps.
+  - `ingredients.py`: the fixed ingredient list. Identifiers are lowercase German (`'rum weiss'`, `'saft zitrone'`, `'ruehren'`) and recipe YAML uses them.
+- **`logic/recipes/`:** `Recipe`/`RecipeItem`, `RecipeCollection` (loads YAML), `Order`, `PartyCollection`.
+- **`gui/`:**
+  - `main_window.py`: holds the main window.
+  - `view/{user,admin,general}/`: one `View` subclass per screen. Screens switch through `switch_view_trigger`.
+  - `controls/`: custom touch widgets (keyboard, numpad, list selector, …).
+  - `asset/`: holds the icons and the `main.qss` stylesheet.
+
+## Data and recipes
+
+- **Runtime data:** stored under `~/.config/barbot/` (`recipes/`, `fixed_recipes/`, `old_recipes/`, `orders/`, `log/`). `logic/config/directories.py` creates these folders as soon as it is imported.
+- **Recipe collections:** `recipe-collections/<set>/*.yaml` hold the shipped collections. Each file has `created`, an optional `post_instruction` (German), and `items` as a list of `{amount, ingredient}`. The amount unit is cl, and `ruehren` (stir) is a pseudo-ingredient whose amount is a duration.
+- **Logs:** written to `~/.config/barbot/log/`. Uncaught exceptions also go to a `#Exception …txt` file there.
+
+## Conventions
+
+- Add type hints and a short docstring to every public method. This matches the existing code.
+- Use `logging` (module level), never `print`, except in the CLI tools.
+- Keep new logic testable without hardware. Use `MainboardConnectionMockup` and add tests under `barbot/test/logic` or `barbot/test/gui` (`qtbot` fixture).
+- When the code calls a firmware command, check that its name and parameter count match `firmware/mainboard/src/main.cpp`, and update the mockup's `commands` table as well.
