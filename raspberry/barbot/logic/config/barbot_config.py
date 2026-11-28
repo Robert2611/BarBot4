@@ -1,6 +1,6 @@
 """Barbot main configuration"""
 
-__all__ = ["BarBotConfig"]
+__all__ = ["BarBotConfig", "PUMP_POWER_MIN", "PUMP_POWER_MAX"]
 
 from io import TextIOWrapper
 import logging
@@ -13,6 +13,12 @@ from .directories import data_directory
 from .ingredients import Ingredient, IngredientType, get_all_ingredients
 from .port_config import PortConfiguration
 
+# Pump power is a percentage. The mainboard's SetPumpPower only accepts this
+# range and answers NAK otherwise (firmware/mainboard/src/main.cpp).
+PUMP_POWER_MIN = 1
+PUMP_POWER_MAX = 100
+_PUMP_POWER_FIELDS = ("pump_power", "pump_power_sirup")
+
 
 # pylint: disable=locally-disabled, too-many-instance-attributes
 class BarBotConfig:
@@ -24,7 +30,7 @@ class BarBotConfig:
     max_cocktail_size: int = 30
     admin_password: str = "0000"
     pump_power: int = 100
-    pump_power_sirup: int = 255
+    pump_power_sirup: int = 100
     balance_offset: int = -119.1
     balance_calibration: int = -1040
     cleaning_time: int = 3000
@@ -126,4 +132,23 @@ class BarBotConfig:
                 for field in self._fields:
                     if field in data.keys():
                         setattr(self, field, data[field])
+            self._limit_pump_power()
         return result
+
+    def _limit_pump_power(self):
+        """Keep the pump power within what the mainboard accepts. Values outside
+        were always rejected by the mainboard, so limiting them can't change a
+        setup that works."""
+        for field in _PUMP_POWER_FIELDS:
+            value = getattr(self, field)
+            default = getattr(BarBotConfig, field)
+            # bool is a subclass of int, but 'true' is not a power
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                logging.warning("Config '%s' is %r, not a number, using %i", field, value, default)
+                setattr(self, field, default)
+                continue
+            limited = min(max(int(value), PUMP_POWER_MIN), PUMP_POWER_MAX)
+            if limited != value:
+                logging.warning("Config '%s' is %r, outside %i..%i %%, using %i",
+                                field, value, PUMP_POWER_MIN, PUMP_POWER_MAX, limited)
+                setattr(self, field, limited)
