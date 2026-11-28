@@ -3,6 +3,21 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-011: `barbottools` finds no error codes
+**Area:** raspberry · **Closed:** 2026-11-28 in PR #10
+
+`get_errors()` in `raspberry/barbot/barbottools.py` looks for
+`enum BarBotStatus_t`, but the enum in `StateMachine.h` is `BarBotState_t`, so
+it returns `{}` (confirmed). Also fix the invalid escape sequences in its regexes
+(`SyntaxWarning` at lines 14, 43, 203).
+
+**Resolution:** `get_errors()` matches `enum BarBotState_t` and returns codes
+33–42 from the real `StateMachine.h`. The regexes are raw strings (no
+`SyntaxWarning`). Also fixed: unknown codes were shown as the literal text
+"Unkown error %i" (`%i` with `.format`), now "Unknown error <code>". The
+existing test passed only because its fake header used the same wrong enum name;
+new tests read the real `StateMachine.h` and `main.cpp`.
+
 ## B-009: One malformed recipe file stops the app from starting
 **Area:** raspberry · **Closed:** 2026-11-28 in PR #9
 

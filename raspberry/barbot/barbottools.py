@@ -11,7 +11,7 @@ from barbot.logic.communication import Mainboard, MainboardConnectionBluetooth
 
 def get_commands(mainboard_firmware_path: str):
     pattern = re.compile(
-        """protocol\.add(?P<type>Do|Set|Get)Command\(\s*     #function call and type
+        r"""protocol\.add(?P<type>Do|Set|Get)Command\(\s*     #function call and type
         \"(?P<name>[^\"]*)\"                                 #string parameter aka name
         ([^\"]*if\s*\(param_c\s==\s(?P<count>\d+))?          #parameters
         """, re.DOTALL | re.VERBOSE)
@@ -35,12 +35,12 @@ def get_errors(mainboard_firmware_path: str):
     with open(os.path.join(mainboard_firmware_path, "include/StateMachine.h"), "r", encoding="utf-8") as f:
         for line in f:
             if not start_of_enum_found:
-                if line.startswith("enum BarBotStatus_t"):
+                if re.match(r"enum\s+BarBotState_t\b", line):
                     start_of_enum_found = True
             elif line.startswith("}"):
                 break
             elif index is None:
-                match = re.search("Error\s=\s(?P<index>\d+)", line)
+                match = re.search(r"Error\s=\s(?P<index>\d+)", line)
                 if match:
                     index = int(match.group("index"))
             else:
@@ -200,13 +200,13 @@ class ToolsWindow(QtWidgets.QMainWindow):
         scrollbar.setValue(scrollbar.maximum())
         if "ERROR" in line:
             m = re.search(
-                "ERROR (?P<command>.+) (?P<id>\d+) (?P<parameter>-?\d+)", line)
+                r"ERROR (?P<command>.+) (?P<id>\d+) (?P<parameter>-?\d+)", line)
             error_id = int(m.group("id"))
             errors = get_errors(self.mainboard_firmware_path)
             if error_id in errors.keys():
                 error = errors[error_id]
             else:
-                error = "Unkown error %i".format(error_id)
+                error = f"Unknown error {error_id}"
             self.errors_widget.setText(error)
 
 
