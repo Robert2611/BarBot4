@@ -1,0 +1,66 @@
+# Protocol transcripts (Pi ↔ mainboard)
+
+These files pin the wire protocol between the Raspberry Pi and the mainboard
+exactly as the firmware at tag **v4.6.0** speaks it. Both sides are tested
+against them:
+
+- **Python** (`raspberry/barbot/test/protocol/`): the recorded mainboard lines
+  are fed to the real `Mainboard` class (line level) and to
+  `MainboardConnectionBluetooth` with a fake socket (byte level). The tests
+  check the exact lines the Pi sends and the `CommunicationResult` it returns.
+- **Firmware** (B-016, planned): the same requests are fed to `Protocol.cpp`
+  and the command table built natively, which must answer with exactly the
+  recorded lines.
+
+If both sides pass, a new Pi app still works with a mainboard running v4.6.0,
+and new mainboard firmware still works with the current Pi app.
+
+**Rule:** only change a transcript when the protocol is changed on purpose, never
+to make a refactor pass. A refactor that needs a transcript change is a protocol
+change.
+
+## Format
+
+Each file is a list of cases:
+
+```yaml
+- name: draft_success              # unique across all files
+  description: Why this case exists
+  firmware:                        # how a firmware test stub must behave (B-016)
+    started: true                  # false: homing not finished, commands are ignored
+    outcome: done                  # Do commands: done, or {error: <code>, param: <n>}
+    value: 123                     # Get commands: the value returned
+    legacy: true                   # the board runs older firmware, not v4.6.0
+  exchange:                        # every line on the wire, in order
+    - pi: Draft 0 50               # sent by the Pi, followed by "\r\n"
+    - board: ACK Draft             # sent by the mainboard, followed by "\r\n"
+    - board: STATUS Draft          # heartbeat, at most every 300 ms of silence
+    - board: DONE Draft
+  python:                          # optional: what the Python side does (B-015)
+    call: [do, Draft, 0, 50]       # Mainboard method and arguments (do, set, get, connect)
+    abort_at: 3                    # optional: index of the `pi: ABORT` step sent by send_abort()
+    result: {error: NONE, return_parameters: []}
+    firmware_version: v99.99.99    # connect only: Mainboard.firmware_version afterwards
+```
+
+- `pi_raw` instead of `pi` gives the exact bytes sent, including the line
+  ending. It is used for firmware parsing cases the Pi never produces itself.
+  Cases without `python` are firmware-only. Cases with `legacy: true` describe
+  older firmware and are only replayed on the Pi side.
+- Firmware answers use the names from `addCommands()` in
+  `firmware/mainboard/src/main.cpp`. Error codes are `BarBotState_t` values
+  from `firmware/mainboard/include/StateMachine.h` (33 and up).
+
+## Notes on v4.6.0 behaviour
+
+- Release v4.6.0 reports `GetFirmwareVersion` as `999999` (`v99.99.99`),
+  because the release build did not stamp `Version.h` (fixed for later releases
+  in B-002).
+- `.` ends a line just like `\r`, so a number such as `200.5` is split.
+- Non-numeric parameters are parsed with `atoi`, so `abc` counts as `0`.
+- While a Do command runs, every line except `ABORT` is ignored without an
+  answer. Before homing has finished, every line is ignored. The heartbeat
+  (`STATUS IDLE` or `STATUS <running command>`) is sent in both cases.
+- `ABORT` while no command runs is answered with `NAK ABORT`.
+- Lines longer than 60 characters overflow the firmware buffer (B-010) and are
+  not part of the transcripts.

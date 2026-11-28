@@ -1,0 +1,140 @@
+# Heartbeat, startup, connecting, and how the firmware splits lines.
+# Firmware: Protocol::update() and Protocol::process() in
+# firmware/mainboard/src/Protocol.cpp (v4.6.0)
+
+- name: heartbeat_idle
+  description: With nothing to send, the board sends STATUS IDLE every 300 ms
+  exchange:
+    - board: STATUS IDLE
+    - board: STATUS IDLE
+
+- name: heartbeat_before_answer
+  description: A heartbeat that was already on its way is skipped by the Pi
+  firmware: {value: 312}
+  exchange:
+    - pi: GetWeight
+    - board: STATUS IDLE
+    - board: ACK GetWeight 312
+  python:
+    call: [get, GetWeight]
+    result: {error: NONE, return_parameters: ["312"]}
+
+- name: commands_ignored_during_startup
+  description: >
+    Until homing has finished the board ignores every line and only sends
+    heartbeats. The Pi skips one heartbeat, takes the second one as the
+    answer, sees the wrong command and retries.
+  firmware: {started: false}
+  exchange:
+    - pi: Draft 0 50
+    - board: STATUS IDLE
+    - board: STATUS IDLE
+    - pi: Draft 0 50
+    - board: STATUS IDLE
+    - board: STATUS IDLE
+    - pi: Draft 0 50
+    - board: STATUS IDLE
+    - board: STATUS IDLE
+  python:
+    call: [do, Draft, 0, 50]
+    result: {error: ANSWER_FOR_WRONG_COMMAND, return_parameters: []}
+
+- name: lines_ignored_while_do_runs
+  description: While a Do command runs, other commands get no answer at all
+  firmware: {outcome: done}
+  exchange:
+    - pi: Draft 0 50
+    - board: ACK Draft
+    - pi: SetLED 3
+    - board: STATUS Draft
+    - board: DONE Draft
+
+- name: connect_release_v4_6_0
+  description: >
+    After connecting, the Pi asks for the firmware version. v4.6.0 reports
+    999999, which the Pi decodes as v99.99.99 (newer than everything)
+  firmware: {value: 999999}
+  exchange:
+    - pi: GetFirmwareVersion
+    - board: ACK GetFirmwareVersion 999999
+  python:
+    call: [connect]
+    result: {connected: true}
+    firmware_version: v99.99.99
+
+- name: connect_stamped_version
+  description: A release with a stamped Version.h, e.g. v4.7.0
+  firmware: {value: 40700}
+  exchange:
+    - pi: GetFirmwareVersion
+    - board: ACK GetFirmwareVersion 40700
+  python:
+    call: [connect]
+    result: {connected: true}
+    firmware_version: v4.7.0
+
+- name: connect_legacy_firmware
+  description: Firmware older than GetFirmwareVersion answers NAK, the Pi assumes v0.0.0
+  firmware: {legacy: true}
+  exchange:
+    - pi: GetFirmwareVersion
+    - board: NAK GetFirmwareVersion
+    - pi: GetFirmwareVersion
+    - board: NAK GetFirmwareVersion
+    - pi: GetFirmwareVersion
+    - board: NAK GetFirmwareVersion
+  python:
+    call: [connect]
+    result: {connected: true}
+    firmware_version: v0.0.0
+
+- name: newline_only_line_ending
+  description: The firmware ends a line at "\r" or "."; a bare "\n" is ignored
+  firmware: {value: 1}
+  exchange:
+    - pi_raw: "IsIdle\n"
+    - pi_raw: "\r"
+    - board: ACK IsIdle 1
+
+- name: dot_ends_a_line
+  description: >
+    "." ends a line like "\r", so 200.5 is split into "SetSpeed 200" and "5".
+    The Pi must only send integers (backlog B-027)
+  firmware: {outcome: done}
+  exchange:
+    - pi_raw: "SetSpeed 200.5\r\n"
+    - board: ACK SetSpeed
+    - board: NAK 5
+
+- name: extra_spaces_are_ignored
+  description: Parameters are split with strtok, several spaces count as one
+  firmware: {outcome: done}
+  exchange:
+    - pi_raw: "SetSpeed   200 \r\n"
+    - board: ACK SetSpeed
+
+- name: empty_line_is_ignored
+  description: An empty line gets no answer
+  exchange:
+    - pi_raw: "\r\n"
+
+- name: backspace_removes_a_character
+  description: "\\b removes the previous character, as when typing in a terminal"
+  firmware: {outcome: done}
+  exchange:
+    - pi_raw: "SetSpeed 2000\b\r\n"
+    - board: ACK SetSpeed
+
+- name: non_numeric_parameter_counts_as_zero
+  description: Parameters are parsed with atoi, so "abc" is 0 and Move to 0 mm is valid
+  firmware: {outcome: done}
+  exchange:
+    - pi: Move abc
+    - board: ACK Move
+    - board: DONE Move
+
+- name: commands_are_case_sensitive
+  description: Command names must match exactly
+  exchange:
+    - pi: isidle
+    - board: NAK isidle

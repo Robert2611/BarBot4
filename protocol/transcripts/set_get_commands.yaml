@@ -1,0 +1,241 @@
+# Set commands answer ACK or NAK, Get commands answer "ACK <name> <value>".
+# Firmware: addSetCommand()/addGetCommand() in firmware/mainboard/src/main.cpp (v4.6.0)
+
+- name: platform_led_success
+  description: Set the platform LED mode (0..9), waits for the balance board
+  firmware: {outcome: done}
+  exchange:
+    - pi: PlatformLED 2
+    - board: ACK PlatformLED
+  python:
+    call: [set, PlatformLED, 2]
+    result: {error: NONE, return_parameters: []}
+
+- name: platform_led_out_of_range
+  description: Mode must be 0..9
+  exchange:
+    - pi: PlatformLED 10
+    - board: NAK PlatformLED
+
+- name: platform_led_balance_error
+  description: The balance board did not answer, so the command fails
+  firmware: {outcome: {error: 34, param: 0}}
+  exchange:
+    - pi: PlatformLED 2
+    - board: NAK PlatformLED
+
+- name: set_speed_success
+  firmware: {outcome: done}
+  description: Speed 1..4999
+  exchange:
+    - pi: SetSpeed 200
+    - board: ACK SetSpeed
+  python:
+    call: [set, SetSpeed, 200]
+    result: {error: NONE, return_parameters: []}
+
+- name: set_speed_out_of_range
+  description: Speed 0 is not allowed
+  exchange:
+    - pi: SetSpeed 0
+    - board: NAK SetSpeed
+    - pi: SetSpeed 0
+    - board: NAK SetSpeed
+    - pi: SetSpeed 0
+    - board: NAK SetSpeed
+  python:
+    call: [set, SetSpeed, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: set_accel_success
+  description: Acceleration 1..4999
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetAccel 300
+    - board: ACK SetAccel
+  python:
+    call: [set, SetAccel, 300]
+    result: {error: NONE, return_parameters: []}
+
+- name: set_accel_out_of_range
+  description: Acceleration 5000 is not allowed
+  exchange:
+    - pi: SetAccel 5000
+    - board: NAK SetAccel
+
+- name: set_balance_calibration_success
+  description: Any non-zero calibration factor
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetBalanceCalibration -1040
+    - board: ACK SetBalanceCalibration
+  python:
+    call: [set, SetBalanceCalibration, -1040]
+    result: {error: NONE, return_parameters: []}
+
+- name: set_balance_calibration_zero
+  description: A calibration factor of 0 is rejected
+  exchange:
+    - pi: SetBalanceCalibration 0
+    - board: NAK SetBalanceCalibration
+
+- name: set_balance_offset_success
+  description: Any offset, negative included
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetBalanceOffset -119
+    - board: ACK SetBalanceOffset
+  python:
+    call: [set, SetBalanceOffset, -119]
+    result: {error: NONE, return_parameters: []}
+
+- name: set_balance_offset_missing_parameter
+  description: The offset is required
+  exchange:
+    - pi: SetBalanceOffset
+    - board: NAK SetBalanceOffset
+
+- name: set_pump_power_success
+  description: Pump power in percent, 1..100
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetPumpPower 100
+    - board: ACK SetPumpPower
+  python:
+    call: [set, SetPumpPower, 100]
+    result: {error: NONE, return_parameters: []}
+
+- name: set_pump_power_sirup_default
+  description: >
+    The Pi's default pump_power_sirup is 255, which the firmware rejects (1..100),
+    so drafting a sirup fails with the default config (backlog B-025)
+  exchange:
+    - pi: SetPumpPower 255
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower 255
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower 255
+    - board: NAK SetPumpPower
+  python:
+    call: [set, SetPumpPower, 255]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: set_led_success
+  description: Mainboard LED mode 0..9
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLED 3
+    - board: ACK SetLED
+  python:
+    call: [set, SetLED, 3]
+    result: {error: NONE, return_parameters: []}
+
+- name: set_led_out_of_range
+  description: Mode must be 0..9
+  exchange:
+    - pi: SetLED 10
+    - board: NAK SetLED
+
+- name: is_idle_true
+  description: Polled by the Pi while idle
+  firmware: {value: 1}
+  exchange:
+    - pi: IsIdle
+    - board: ACK IsIdle 1
+  python:
+    call: [get, IsIdle]
+    result: {error: NONE, return_parameters: ["1"]}
+
+- name: get_weight
+  description: Current weight on the balance in g, as an integer
+  firmware: {value: 312}
+  exchange:
+    - pi: GetWeight
+    - board: ACK GetWeight 312
+  python:
+    call: [get, GetWeight]
+    result: {error: NONE, return_parameters: ["312"]}
+
+- name: get_weight_negative
+  description: The weight can be negative (empty platform, offset)
+  firmware: {value: -3}
+  exchange:
+    - pi: GetWeight
+    - board: ACK GetWeight -3
+  python:
+    call: [get, GetWeight]
+    result: {error: NONE, return_parameters: ["-3"]}
+
+- name: get_weight_ignores_parameters
+  description: Get commands ignore extra parameters
+  firmware: {value: 312}
+  exchange:
+    - pi: GetWeight 5
+    - board: ACK GetWeight 312
+
+- name: has_glas_true
+  description: 1 when the weight is above GLASS_WEIGHT_MIN
+  firmware: {value: 1}
+  exchange:
+    - pi: HasGlas
+    - board: ACK HasGlas 1
+  python:
+    call: [get, HasGlas]
+    result: {error: NONE, return_parameters: ["1"]}
+
+- name: has_glas_false
+  firmware: {value: 0}
+  description: 0 when there is no glass
+  exchange:
+    - pi: HasGlas
+    - board: ACK HasGlas 0
+  python:
+    call: [get, HasGlas]
+    result: {error: NONE, return_parameters: ["0"]}
+
+- name: get_connected_boards
+  description: Bit mask of connected boards, bit = I2C address (balance 0x01, mixer 0x02 -> 6)
+  firmware: {value: 6}
+  exchange:
+    - pi: GetConnectedBoards
+    - board: ACK GetConnectedBoards 6
+  python:
+    call: [get, GetConnectedBoards]
+    result: {error: NONE, return_parameters: ["6"]}
+
+- name: get_connected_boards_i2c_error
+  description: Pinging the boards failed, the Pi retries three times
+  firmware: {outcome: {error: 35, param: 0}}
+  exchange:
+    - pi: GetConnectedBoards
+    - board: NAK GetConnectedBoards
+    - pi: GetConnectedBoards
+    - board: NAK GetConnectedBoards
+    - pi: GetConnectedBoards
+    - board: NAK GetConnectedBoards
+  python:
+    call: [get, GetConnectedBoards]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: get_firmware_version_release_v4_6_0
+  description: The v4.6.0 release reports the unstamped placeholder v99.99.99
+  firmware: {value: 999999}
+  exchange:
+    - pi: GetFirmwareVersion
+    - board: ACK GetFirmwareVersion 999999
+  python:
+    call: [get, GetFirmwareVersion]
+    result: {error: NONE, return_parameters: ["999999"]}
+
+- name: unknown_command
+  description: Commands that don't exist are answered with NAK and their name
+  exchange:
+    - pi: Dance 3
+    - board: NAK Dance
+    - pi: Dance 3
+    - board: NAK Dance
+    - pi: Dance 3
+    - board: NAK Dance
+  python:
+    call: [set, Dance, 3]
+    result: {error: NACK_RECEIVED, return_parameters: []}
