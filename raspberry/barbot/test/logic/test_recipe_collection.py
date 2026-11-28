@@ -20,13 +20,16 @@ class TestRecipeCollection(unittest.TestCase):
         fixed1 = Recipe()
         fixed1.name = "Fixed 1"
         
-        mock_load.side_effect = lambda folder, filename: recipe1 if filename == 'recipe1.yaml' else fixed1
+        mock_load.side_effect = lambda folder, filename, **kwargs: recipe1 if filename == 'recipe1.yaml' else fixed1
         
         self.collection.load()
         
         self.assertEqual(len(self.collection._recipes), 2)
         self.assertFalse(self.collection._recipes[0].is_fixed)
         self.assertTrue(self.collection._recipes[1].is_fixed)
+        # dates are only corrected in the user's own recipes, never in fixed ones
+        fix_flags = {call.args[1]: call.kwargs.get('fix_date_format', False) for call in mock_load.call_args_list}
+        self.assertEqual(fix_flags, {'recipe1.yaml': True, 'fixed1.yaml': False})
 
     def test_get_filtered_alcoholic(self):
         recipe_alc = MagicMock(spec=Recipe)

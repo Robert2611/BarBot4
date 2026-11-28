@@ -12,6 +12,7 @@ __all__ = [
 from enum import Enum, auto
 import os
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import List, Optional
@@ -156,12 +157,47 @@ def _parse_created(value) -> datetime:
     if isinstance(value, date):
         return datetime(value.year, value.month, value.day)
     if isinstance(value, str):
-        # yaml only converts unquoted timestamps, accept quoted ISO dates too
+        # yaml only converts unquoted four-digit timestamps, so also accept
+        # quoted ISO dates and hand-written two-digit years (YY-MM-DD = 20YY-MM-DD)
+        text = value.strip()
         try:
-            return datetime.fromisoformat(value.strip())
+            return datetime.fromisoformat(text)
         except ValueError:
             pass
+        match = _TWO_DIGIT_YEAR_PATTERN.match(text)
+        if match:
+            parts = [int(part) if part else 0 for part in match.groups()]
+            try:
+                return datetime(2000 + parts[0], *parts[1:])
+            except ValueError:
+                pass
     raise InvalidRecipeError(f"'created' must be a date, got {value!r}")
+
+
+_TWO_DIGIT_YEAR_PATTERN = re.compile(
+    r"^(\d{2})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$"
+)
+_CREATED_LINE_PATTERN = re.compile(r"^created:.*$", re.MULTILINE)
+
+
+def _fix_date_format_in_file(filepath: str, yaml_data: str, recipe: "Recipe"):
+    """Rewrite a 'created' value that was stored as text with the four-digit
+    timestamp, leaving the rest of the file untouched"""
+    data = yaml.safe_load(yaml_data)
+    if not isinstance(data.get("created"), str):
+        return
+    fixed = _CREATED_LINE_PATTERN.sub(
+        f"created: {recipe.created.isoformat(sep=' ')}", yaml_data, count=1
+    )
+    if fixed == yaml_data:
+        return
+    try:
+        with open(filepath, 'w', encoding="utf-8") as file:
+            file.write(fixed)
+        logging.info("Recipe '%s': date '%s' rewritten as %s",
+                     recipe.name, data["created"], recipe.created.isoformat(sep=' '))
+    except OSError as ex:
+        logging.warning("Recipe '%s': could not rewrite the date: %s", recipe.name, ex)
 
 
 def _parse_instruction(data: dict, key: str) -> str:
@@ -223,11 +259,13 @@ def load_recipe_from_yaml(yaml_string: str, name: str) -> Optional[Recipe]:
         return None
 
 
-def load_recipe_from_file(folder: str, filename: str) -> Optional[Recipe]:
+def load_recipe_from_file(folder: str, filename: str, fix_date_format: bool = False) -> Optional[Recipe]:
     """Load a recipe from a file
 
         :param folder: Parent folder of the file
         :param filename: Name of the file to load, should be "*.yaml"
+        :param fix_date_format: Rewrite a 'created' date stored as text (e.g. a two-digit
+            year) in the file as a four-digit timestamp
         :returns: The recipe, or None if the file can't be read or is not valid (a warning is logged)
     """
     yaml_data = None
@@ -243,4 +281,6 @@ def load_recipe_from_file(folder: str, filename: str) -> Optional[Recipe]:
     name = os.path.splitext(filename)[0]
 
     recipe = load_recipe_from_yaml(yaml_data, name)
+    if recipe is not None and fix_date_format:
+        _fix_date_format_in_file(filepath, yaml_data, recipe)
     return recipe

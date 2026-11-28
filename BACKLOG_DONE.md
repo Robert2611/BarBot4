@@ -23,7 +23,11 @@ broken ones, and every shipped recipe.
 The shipped-recipe test found a data bug: `party-set/Virgin Mai Tai.yaml` had
 `created: 24-05-17 …`, which YAML reads as text. The old loader kept it, and
 listing it together with other recipes crashed with `TypeError` when sorting.
-Fixed to `2024-05-17`. `test_recipes.py` built its date with a literal
+Fixed to `2024-05-17`. Because such files may also exist on devices, two-digit
+years (`YY-MM-DD` = 20YY) and ISO text are accepted as well, and
+`RecipeCollection.load()` rewrites the `created:` line of the user's own
+recipes to the four-digit form (fixed recipes are only read).
+`test_recipes.py` built its date with a literal
 `"YYYY-MM-DD HH:mm:ss"` format string, also fixed.
 
 ## B-013: CI doesn't run on pull requests

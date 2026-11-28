@@ -25,6 +25,7 @@ items:
 MALFORMED_RECIPES = {
     "missing_created": "items:\n- amount: 2\n  ingredient: gin\n",
     "created_not_a_date": "created: gestern\nitems:\n- amount: 2\n  ingredient: gin\n",
+    "created_impossible_date": "created: 24-13-45 10:00:00\nitems:\n- amount: 2\n  ingredient: gin\n",
     "missing_items": "created: 2020-01-01 00:00:00\n",
     "items_not_a_list": "created: 2020-01-01 00:00:00\nitems: gin\n",
     "item_not_a_mapping": "created: 2020-01-01 00:00:00\nitems:\n- gin\n",
@@ -64,6 +65,66 @@ def test_created_accepts_dates_and_iso_text(tmp_path, created):
     assert recipe is not None
     assert isinstance(recipe.created, datetime)
     assert (recipe.created.year, recipe.created.month, recipe.created.day) == (2020, 1, 1)
+
+
+TWO_DIGIT_RECIPE = "created: 24-05-17 10:59:49\nitems:\n- amount: 2\n  ingredient: gin\n"
+
+
+@pytest.mark.parametrize("created, expected", [
+    ("24-05-17 10:59:49", datetime(2024, 5, 17, 10, 59, 49)),
+    ("24-05-17 10:59", datetime(2024, 5, 17, 10, 59)),
+    ("24-05-17", datetime(2024, 5, 17)),
+])
+def test_created_accepts_two_digit_years(tmp_path, created, expected):
+    write(tmp_path, "Short.yaml", f"created: {created}\nitems:\n- amount: 2\n  ingredient: gin\n")
+    recipe = load_recipe_from_file(str(tmp_path), "Short.yaml")
+    assert recipe is not None
+    assert recipe.created == expected
+
+
+def test_text_date_is_not_rewritten_by_default(tmp_path):
+    write(tmp_path, "Short.yaml", TWO_DIGIT_RECIPE)
+    assert load_recipe_from_file(str(tmp_path), "Short.yaml") is not None
+    assert (tmp_path / "Short.yaml").read_text(encoding="utf-8") == TWO_DIGIT_RECIPE
+
+
+@pytest.mark.parametrize("created", ["24-05-17 10:59:49", "'2024-05-17 10:59:49'"])
+def test_text_date_is_rewritten_with_four_digits(tmp_path, caplog, created):
+    content = f"created: {created}\npost_instruction: Mit Eis\nitems:\n- amount: 2\n  ingredient: gin\n"
+    write(tmp_path, "Short.yaml", content)
+    with caplog.at_level(logging.INFO):
+        recipe = load_recipe_from_file(str(tmp_path), "Short.yaml", fix_date_format=True)
+    assert recipe.created == datetime(2024, 5, 17, 10, 59, 49)
+    assert (tmp_path / "Short.yaml").read_text(encoding="utf-8") == \
+        "created: 2024-05-17 10:59:49\npost_instruction: Mit Eis\nitems:\n- amount: 2\n  ingredient: gin\n"
+    assert "Short" in caplog.text
+    # the corrected file is a real yaml timestamp now
+    again = load_recipe_from_file(str(tmp_path), "Short.yaml")
+    assert again.created == recipe.created and again.equal_to(recipe)
+
+
+def test_proper_dates_are_left_alone(tmp_path):
+    write(tmp_path, "Good.yaml", VALID_RECIPE)
+    load_recipe_from_file(str(tmp_path), "Good.yaml", fix_date_format=True)
+    assert (tmp_path / "Good.yaml").read_text(encoding="utf-8") == VALID_RECIPE
+
+
+def test_collection_fixes_user_recipes_but_not_fixed_recipes(tmp_path, monkeypatch):
+    user_folder = tmp_path / "recipes"
+    fixed_folder = tmp_path / "fixed_recipes"
+    user_folder.mkdir()
+    fixed_folder.mkdir()
+    write(user_folder, "Mine.yaml", TWO_DIGIT_RECIPE)
+    write(fixed_folder, "Fixed.yaml", TWO_DIGIT_RECIPE)
+    monkeypatch.setattr(recipe_collection, "recipes_directory", str(user_folder))
+    monkeypatch.setattr(recipe_collection, "fixed_recipes_directory", str(fixed_folder))
+
+    collection = RecipeCollection()
+    collection.load()
+
+    assert len(collection._recipes) == 2
+    assert (user_folder / "Mine.yaml").read_text(encoding="utf-8").startswith("created: 2024-05-17 10:59:49\n")
+    assert (fixed_folder / "Fixed.yaml").read_text(encoding="utf-8") == TWO_DIGIT_RECIPE
 
 
 def test_recipe_with_byte_order_mark_loads(tmp_path):
