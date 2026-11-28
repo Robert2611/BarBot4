@@ -3,6 +3,21 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-012: Tests read and write the real `~/.config/barbot`
+**Area:** raspberry tests · **Closed:** 2026-11-28 in PR #9
+
+`logic/config/directories.py` fixes the data folder to `~/.config/barbot` at
+import time and creates it. Running the tests creates or overwrites
+`config.yaml` and `ports.yaml` there, and test results depend on what is stored
+(the cause of the failures fixed in B-004). On the Pi, a test run can change
+the real machine's settings.
+
+**Resolution:** `directories.py` and `barbot-setup` read `BARBOT_DATA_DIR`
+(default unchanged: `~/.config/barbot`). `raspberry/conftest.py` sets it to a
+temp folder before `barbot` is imported and deletes it after the run.
+`test_isolation.py` checks the override. Verified by running the full suite with
+`HOME` pointed at an empty folder: no `.config/barbot` was created.
+
 ## B-008: Release workflow uses outdated actions
 **Area:** CI · **Closed:** 2026-11-28 in PR #8
 

@@ -23,7 +23,7 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-012 → B-013 → B-009 → B-011 → B-015 → B-016 → B-010 → B-017 →
+Work order: B-013 → B-009 → B-011 → B-015 → B-016 → B-010 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023.
 
 ---
@@ -60,17 +60,6 @@ it returns `{}` (confirmed). Also fix the invalid escape sequences in its regexe
 
 **Done when:** `get_errors()` returns the codes 33–42 from the current `StateMachine.h`, a test checks that, and no `SyntaxWarning` is emitted.
 
-## B-012: Tests read and write the real `~/.config/barbot`
-**Area:** raspberry tests · **Priority:** high (foundation)
-
-`logic/config/directories.py` fixes the data folder to `~/.config/barbot` at
-import time and creates it. Running the tests creates or overwrites
-`config.yaml` and `ports.yaml` there, and test results depend on what is stored
-(the cause of the failures fixed in B-004). On the Pi, a test run can change
-the real machine's settings.
-
-**Done when:** the data folder is configurable (for example a `BARBOT_DATA_DIR` environment variable read by `directories.py`, defaulting to `~/.config/barbot`), a session-wide fixture points it at a temp folder, and running the full suite leaves `~/.config/barbot` untouched.
-
 ## B-013: CI doesn't run on pull requests
 **Area:** CI · **Priority:** high (foundation)
 
@@ -95,8 +84,9 @@ response lines. Cover every command in `firmware/mainboard/src/main.cpp`
 (`addCommands()`), valid and invalid parameters (NAK), each error code
 (`ERROR <cmd> <code> <param>`), `ABORT` during a DO command, `STATUS` heartbeat
 lines in between, and the startup phase where commands are ignored. Source of
-truth: the firmware at the version on the user's board, checked against real
-Pi logs (they record every `->`/`<-` line) where possible.
+truth: the firmware source at tag `v4.6.0`, which is what the user's board runs.
+No Pi logs are available, so the transcripts come from the source and are
+confirmed on the real board by the B-016 hardware run.
 
 A replay connection feeds the recorded responses to `Mainboard` and asserts the
 exact lines sent and the `CommunicationResult` returned (including retries).
