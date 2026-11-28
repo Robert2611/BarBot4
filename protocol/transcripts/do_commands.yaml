@@ -1,0 +1,198 @@
+# Do commands: ACK when started, then DONE or ERROR when finished.
+# Firmware: addDoCommand() in firmware/mainboard/src/main.cpp (v4.6.0)
+
+- name: delay_success
+  description: Test command that finishes after the given milliseconds (1..4999)
+  firmware: {outcome: done}
+  exchange:
+    - pi: Delay 100
+    - board: ACK Delay
+    - board: DONE Delay
+  python:
+    call: [do, Delay, 100]
+    result: {error: NONE, return_parameters: []}
+
+- name: delay_out_of_range
+  description: 5000 is outside 1..4999, the Pi retries three times
+  exchange:
+    - pi: Delay 5000
+    - board: NAK Delay
+    - pi: Delay 5000
+    - board: NAK Delay
+    - pi: Delay 5000
+    - board: NAK Delay
+  python:
+    call: [do, Delay, 5000]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: draft_success
+  description: Pump 0 drafts 50 g, heartbeats arrive while drafting
+  firmware: {outcome: done}
+  exchange:
+    - pi: Draft 0 50
+    - board: ACK Draft
+    - board: STATUS Draft
+    - board: STATUS Draft
+    - board: DONE Draft
+  python:
+    call: [do, Draft, 0, 50]
+    result: {error: NONE, return_parameters: []}
+
+- name: draft_last_port_and_max_weight
+  description: Highest valid port (11) and weight (399)
+  firmware: {outcome: done}
+  exchange:
+    - pi: Draft 11 399
+    - board: ACK Draft
+    - board: DONE Draft
+  python:
+    call: [do, Draft, 11, 399]
+    result: {error: NONE, return_parameters: []}
+
+- name: draft_port_out_of_range
+  description: Port 12 does not exist (0..11)
+  exchange:
+    - pi: Draft 12 50
+    - board: NAK Draft
+    - pi: Draft 12 50
+    - board: NAK Draft
+    - pi: Draft 12 50
+    - board: NAK Draft
+  python:
+    call: [do, Draft, 12, 50]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: draft_weight_out_of_range
+  description: Weight must be 1..399 g
+  exchange:
+    - pi: Draft 0 400
+    - board: NAK Draft
+    - pi: Draft 0 400
+    - board: NAK Draft
+    - pi: Draft 0 400
+    - board: NAK Draft
+  python:
+    call: [do, Draft, 0, 400]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: draft_missing_parameter
+  description: Draft needs exactly two parameters
+  exchange:
+    - pi: Draft 0
+    - board: NAK Draft
+
+- name: crush_success
+  description: Crush 30 g of ice
+  firmware: {outcome: done}
+  exchange:
+    - pi: Crush 30
+    - board: ACK Crush
+    - board: STATUS Crush
+    - board: DONE Crush
+  python:
+    call: [do, Crush, 30]
+    result: {error: NONE, return_parameters: []}
+
+- name: crush_out_of_range
+  description: Ice weight must be 1..399 g
+  exchange:
+    - pi: Crush 0
+    - board: NAK Crush
+
+- name: sugar_success
+  description: Dispense 10 g of sugar
+  firmware: {outcome: done}
+  exchange:
+    - pi: Sugar 10
+    - board: ACK Sugar
+    - board: DONE Sugar
+  python:
+    call: [do, Sugar, 10]
+    result: {error: NONE, return_parameters: []}
+
+- name: sugar_out_of_range
+  description: Sugar weight must be 1..399 g
+  exchange:
+    - pi: Sugar 400
+    - board: NAK Sugar
+
+- name: mix_success
+  description: Stir for 3 seconds (Pi sends stirring_time / 1000)
+  firmware: {outcome: done}
+  exchange:
+    - pi: Mix 3
+    - board: ACK Mix
+    - board: STATUS Mix
+    - board: DONE Mix
+  python:
+    call: [do, Mix, 3]
+    result: {error: NONE, return_parameters: []}
+
+- name: mix_zero
+  description: Duration must be positive (values above 255 are capped by the firmware)
+  exchange:
+    - pi: Mix 0
+    - board: NAK Mix
+
+- name: clean_success
+  description: Run pump 3 for 3000 ms
+  firmware: {outcome: done}
+  exchange:
+    - pi: Clean 3 3000
+    - board: ACK Clean
+    - board: DONE Clean
+  python:
+    call: [do, Clean, 3, 3000]
+    result: {error: NONE, return_parameters: []}
+
+- name: clean_time_out_of_range
+  description: Time must be 101..10000 ms
+  exchange:
+    - pi: Clean 3 100
+    - board: NAK Clean
+
+- name: straw_success
+  description: Dispense one straw
+  firmware: {outcome: done}
+  exchange:
+    - pi: Straw
+    - board: ACK Straw
+    - board: DONE Straw
+  python:
+    call: [do, Straw]
+    result: {error: NONE, return_parameters: []}
+
+- name: straw_with_parameter
+  description: Straw takes no parameters
+  exchange:
+    - pi: Straw 1
+    - board: NAK Straw
+
+- name: home_success
+  description: Home the platform
+  firmware: {outcome: done}
+  exchange:
+    - pi: Home
+    - board: ACK Home
+    - board: STATUS Home
+    - board: DONE Home
+  python:
+    call: [do, Home]
+    result: {error: NONE, return_parameters: []}
+
+- name: move_success
+  description: Move the platform to 0 mm
+  firmware: {outcome: done}
+  exchange:
+    - pi: Move 0
+    - board: ACK Move
+    - board: DONE Move
+  python:
+    call: [do, Move, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: move_out_of_range
+  description: Position must be 0..4999 mm
+  exchange:
+    - pi: Move 5000
+    - board: NAK Move

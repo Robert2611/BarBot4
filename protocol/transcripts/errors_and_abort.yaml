@@ -1,0 +1,140 @@
+# Do commands that end with "ERROR <cmd> <code> <param>", and ABORT.
+# Codes are BarBotState_t values (firmware/mainboard/include/StateMachine.h).
+# <param> is the remaining weight for Draft, Crush and Sugar, otherwise 0.
+# The Pi does not retry mainboard errors.
+
+- name: draft_ingredient_empty
+  description: The weight stopped increasing, 37 g were still missing
+  firmware: {outcome: {error: 33, param: 37}}
+  exchange:
+    - pi: Draft 2 80
+    - board: ACK Draft
+    - board: STATUS Draft
+    - board: ERROR Draft 33 37
+  python:
+    call: [do, Draft, 2, 80]
+    result: {error: INGREDIENT_EMPTY, return_parameters: ["37"]}
+
+- name: draft_balance_communication
+  firmware: {outcome: {error: 34, param: 50}}
+  description: The balance board stopped answering
+  exchange:
+    - pi: Draft 0 50
+    - board: ACK Draft
+    - board: ERROR Draft 34 50
+  python:
+    call: [do, Draft, 0, 50]
+    result: {error: BALANCE_COMMUNICATION, return_parameters: ["50"]}
+
+- name: draft_i2c_error
+  description: I2C communication failed
+  firmware: {outcome: {error: 35, param: 0}}
+  exchange:
+    - pi: Draft 0 50
+    - board: ACK Draft
+    - board: ERROR Draft 35 0
+  python:
+    call: [do, Draft, 0, 50]
+    result: {error: I2C, return_parameters: ["0"]}
+
+- name: straw_empty
+  description: The straw dispenser is empty
+  firmware: {outcome: {error: 36, param: 0}}
+  exchange:
+    - pi: Straw
+    - board: ACK Straw
+    - board: ERROR Straw 36 0
+  python:
+    call: [do, Straw]
+    result: {error: STRAWS_EMPTY, return_parameters: ["0"]}
+
+- name: draft_glas_removed
+  description: The glass was taken away while drafting
+  firmware: {outcome: {error: 37, param: 20}}
+  exchange:
+    - pi: Draft 0 50
+    - board: ACK Draft
+    - board: STATUS Draft
+    - board: ERROR Draft 37 20
+  python:
+    call: [do, Draft, 0, 50]
+    result: {error: GLAS_REMOVED, return_parameters: ["20"]}
+
+- name: mix_failed
+  description: The mixer board reported a failure
+  firmware: {outcome: {error: 38, param: 0}}
+  exchange:
+    - pi: Mix 3
+    - board: ACK Mix
+    - board: ERROR Mix 38 0
+  python:
+    call: [do, Mix, 3]
+    result: {error: MIXING_FAILED, return_parameters: ["0"]}
+
+- name: crush_cover_open
+  description: The crusher cover is open
+  firmware: {outcome: {error: 39, param: 30}}
+  exchange:
+    - pi: Crush 30
+    - board: ACK Crush
+    - board: ERROR Crush 39 30
+  python:
+    call: [do, Crush, 30]
+    result: {error: CRUSHER_COVER_OPEN, return_parameters: ["30"]}
+
+- name: crush_timeout
+  description: No ice arrived in time, 12 g still missing
+  firmware: {outcome: {error: 40, param: 12}}
+  exchange:
+    - pi: Crush 30
+    - board: ACK Crush
+    - board: STATUS Crush
+    - board: ERROR Crush 40 12
+  python:
+    call: [do, Crush, 30]
+    result: {error: CRUSHER_TIMEOUT, return_parameters: ["12"]}
+
+- name: sugar_timeout
+  description: No sugar arrived in time
+  firmware: {outcome: {error: 42, param: 4}}
+  exchange:
+    - pi: Sugar 10
+    - board: ACK Sugar
+    - board: ERROR Sugar 42 4
+  python:
+    call: [do, Sugar, 10]
+    result: {error: SUGAR_DISPENSER_TIMEOUT, return_parameters: ["4"]}
+
+- name: draft_aborted
+  description: The user aborted while drafting, 30 g were still missing
+  firmware: {outcome: {error: 41, param: 30}, abortable: true}
+  exchange:
+    - pi: Draft 0 50
+    - board: ACK Draft
+    - board: STATUS Draft
+    - pi: ABORT
+    - board: ERROR Draft 41 30
+  python:
+    call: [do, Draft, 0, 50]
+    abort_at: 3
+    result: {error: COMMAND_ABORTED, return_parameters: ["30"]}
+
+- name: move_aborted
+  description: Aborting a movement decelerates, then reports the abort
+  firmware: {outcome: {error: 41, param: 0}, abortable: true}
+  exchange:
+    - pi: Move 500
+    - board: ACK Move
+    - pi: ABORT
+    - board: STATUS Move
+    - board: ERROR Move 41 0
+  python:
+    call: [do, Move, 500]
+    abort_at: 2
+    result: {error: COMMAND_ABORTED, return_parameters: ["0"]}
+
+- name: abort_while_idle
+  description: ABORT is not a command of its own, so with nothing running it is rejected
+  exchange:
+    - pi: ABORT
+    - board: NAK ABORT
