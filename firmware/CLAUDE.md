@@ -11,7 +11,7 @@ PlatformIO project with its own `platformio.ini`. They all pull in
 | `mixer/` | ATmega328p | `0x02` | Stirrer |
 | `straw/` | ATmega328p | `0x03` | Straw dispenser (servo) |
 | `crusher/` | ATmega328p | `0x04` | Ice crusher |
-| `sugar/` | ATmega328p | `0x05` | Sugar dispenser (servo) |
+| `sugar/` | ATmega328p | `0x05` | Sugar dispenser (servo). Still in development, not released to users yet. |
 
 ## Build
 

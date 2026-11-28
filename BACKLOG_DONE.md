@@ -63,7 +63,8 @@ with tag `v4.7.0` produced a `mainboard.bin` containing `v4.7.0`.
 
 The archive step wrote `sugar.hex` to `Firmware.zip` (capital F). It now writes
 to `firmware.zip`, and a local run of the workflow steps produced a zip that
-contains `sugar.hex`. Releases up to v4.6.0 are missing it.
+contains `sugar.hex`. Releases up to v4.6.0 are missing it, which affected no
+one because the sugar dispenser hasn't been released to users yet.
 
 ## B-000: Mainboard firmware doesn't build with current PlatformIO
 **Area:** firmware · **Closed:** 2026-11-28 in PR #7
