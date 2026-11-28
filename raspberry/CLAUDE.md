@@ -44,7 +44,8 @@ barbot-demo                                      # run the GUI against the mocku
 
 ## Data and recipes
 
-- **Runtime data:** stored under `~/.config/barbot/` (`recipes/`, `fixed_recipes/`, `old_recipes/`, `orders/`, `log/`). `logic/config/directories.py` creates these folders as soon as it is imported.
+- **Runtime data:** stored under `~/.config/barbot/` (`recipes/`, `fixed_recipes/`, `old_recipes/`, `orders/`, `log/`). `logic/config/directories.py` creates these folders as soon as it is imported. The `BARBOT_DATA_DIR` environment variable overrides the location. It is read once at import time, and `barbot-setup` honours it too.
+- **Test isolation:** `raspberry/conftest.py` sets `BARBOT_DATA_DIR` to a fresh temp folder before anything imports `barbot`, so the tests never touch the real `~/.config/barbot`. All tests in a run share that folder. Don't write tests that depend on files in the user's config, and don't move `conftest.py` into the package (it has to load first). `test_isolation.py` guards this.
 - **Recipe collections:** `recipe-collections/<set>/*.yaml` hold the shipped collections. Each file has `created`, an optional `post_instruction` (German), and `items` as a list of `{amount, ingredient}`. The amount unit is cl, and `ruehren` (stir) is a pseudo-ingredient whose amount is a duration.
 - **Logs:** written to `~/.config/barbot/log/`. Uncaught exceptions also go to a `#Exception …txt` file there.
 
