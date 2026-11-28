@@ -29,7 +29,7 @@ cd firmware/balance   && pio run -e atmega_usbasp     # AVR boards: CI builds th
   ```
   There are no firmware unit tests, so a clean build of all six is the check. The first build downloads the toolchains (several minutes for the ESP32).
 - **ESP32 platform pin:** the mainboard pins `espressif32@^6.12.0` (Arduino-ESP32 core 2.x). Core 3.x (platform 7+) removed `ledcSetup`/`ledcAttachPin`, which `StateMachine.cpp` uses. Don't unpin it unless you also port the LEDC calls.
-- **Size check:** `board = usbasp` reports sizes against ATmega8 limits (1 KB RAM, 8 KB flash), not the ATmega328p's 2 KB / 32 KB. A build can fail on size even though it would fit the real chip.
+- **Size check:** the `board = usbasp` definition has ATmega8 limits, so each `atmega_usbasp` env overrides them with `board_upload.maximum_size = 32768` and `board_upload.maximum_ram_size = 2048` (ATmega328p, no bootloader). Keep these when adding a board.
 - **Dev envs:** the `arduinonano` envs are for developing on a Nano. Their `upload_port`/`monitor_port` are hard-coded Windows COM ports, so leave them alone unless asked.
 - **Version:** `shared/Version.h` holds a placeholder `FIRMWARE_VERSION` (`v99.99.99`). Format: `v<major>.<minor>.<patch>`.
 
