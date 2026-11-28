@@ -23,22 +23,10 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-009 → B-011 → B-015 → B-016 → B-010 → B-017 →
+Work order: B-011 → B-015 → B-016 → B-010 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023.
 
 ---
-
-## B-009: One malformed recipe file stops the app from starting
-**Area:** raspberry · **Priority:** high
-
-`load_recipe_from_file()` in `raspberry/barbot/logic/recipes/recipe.py` lets
-exceptions through: a file without `created` raises `KeyError`, broken YAML
-raises `ParserError` (both confirmed). `RecipeCollection.load()` runs in
-`__main__.run()` before the GUI opens, so a single bad file prevents the app
-from starting. The comment "all errors are handled by the try catch" refers to
-a try/except that doesn't exist.
-
-**Done when:** malformed recipe files are skipped with a logged warning, the other recipes still load, and tests cover missing keys, broken YAML, an empty file and an unknown ingredient.
 
 ## B-010: Mainboard protocol buffer has no length check
 **Area:** firmware · **Priority:** high

@@ -3,6 +3,29 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-009: One malformed recipe file stops the app from starting
+**Area:** raspberry · **Closed:** 2026-11-28 in PR #9
+
+`load_recipe_from_file()` in `raspberry/barbot/logic/recipes/recipe.py` lets
+exceptions through: a file without `created` raises `KeyError`, broken YAML
+raises `ParserError` (both confirmed). `RecipeCollection.load()` runs in
+`__main__.run()` before the GUI opens, so a single bad file prevents the app
+from starting. The comment "all errors are handled by the try catch" refers to
+a try/except that doesn't exist.
+
+**Resolution:** the loader validates the content (top level is a mapping,
+`created` is a date or ISO text, `items` is a list of `{ingredient, amount}`
+with known ingredients and positive amounts) and returns `None` with a warning
+naming the file. It catches YAML errors, unreadable and non-UTF-8 files.
+`test_recipe_files.py` covers 14 kinds of broken files, a good file next to
+broken ones, and every shipped recipe.
+
+The shipped-recipe test found a data bug: `party-set/Virgin Mai Tai.yaml` had
+`created: 24-05-17 …`, which YAML reads as text. The old loader kept it, and
+listing it together with other recipes crashed with `TypeError` when sorting.
+Fixed to `2024-05-17`. `test_recipes.py` built its date with a literal
+`"YYYY-MM-DD HH:mm:ss"` format string, also fixed.
+
 ## B-013: CI doesn't run on pull requests
 **Area:** CI · **Closed:** 2026-11-28 in PR #9
 
