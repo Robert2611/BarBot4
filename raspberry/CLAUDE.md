@@ -14,7 +14,6 @@ barbot-demo                                      # run the GUI against the mocku
 ```
 
 - **Entry points:** `barbot`, `barbot-with-log` and `barbot-demo` all start `barbot.__main__:main`. The script name picks the mode (`--demo` and `--log` work too). `barbot-tools` is a CLI helper, and `barbot-setup` (`barbot/setup.py`) creates the data folders and copies the standard recipes into them.
-- **Test path:** `[tool.pytest.ini_options] testpaths = ["test"]` points at a folder that doesn't exist. The tests are in `barbot/test/`, and pytest finds them through its recursive fallback.
 
 ## Architecture
 
