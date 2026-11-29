@@ -89,9 +89,10 @@ not releasing: releases still need a tag pushed by a human (see Releases).
 **One-time setup (repository settings, done by the owner):**
 - Secret `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`).
 - Settings → General → Pull Requests: "Allow auto-merge".
-- Branch protection for `master`:
+- A ruleset (or branch protection) for `master`:
   - require status checks: all CI jobs ("Python tests (3.11)", "Python tests (3.13)", the six "Firmware build (…)", "Firmware native tests") and "Claude review"
   - require conversation resolution before merging
+  - no required approvals: agents never approve, and the owner can't approve PRs opened under their own account
 
   The auto-merge workflow refuses to run while `master` doesn't require these checks.
 
