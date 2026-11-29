@@ -31,7 +31,7 @@ cd firmware/balance   && pio run -e atmega_usbasp     # AVR boards: CI builds th
 - **ESP32 platform pin:** the mainboard pins `espressif32@^6.12.0` (Arduino-ESP32 core 2.x). Core 3.x (platform 7+) removed `ledcSetup`/`ledcAttachPin`, which `StateMachine.cpp` uses. Don't unpin it unless you also port the LEDC calls.
 - **Size check:** the `board = usbasp` definition has ATmega8 limits, so each `atmega_usbasp` env overrides them with `board_upload.maximum_size = 32768` and `board_upload.maximum_ram_size = 2048` (ATmega328p, no bootloader). Keep these when adding a board.
 - **Dev envs:** the `arduinonano` envs are for developing on a Nano. Their `upload_port`/`monitor_port` are hard-coded Windows COM ports, so leave them alone unless asked.
-- **Version:** `shared/Version.h` holds a placeholder `FIRMWARE_VERSION` (`v99.99.99`). Format: `v<major>.<minor>.<patch>`.
+- **Version:** `shared/Version.h` holds a placeholder `FIRMWARE_VERSION` (`v99.99.99`) unless the build defines one (`-DFIRMWARE_VERSION=...`). The release workflow overwrites the file with the tag. Format: `v<major>.<minor>.<patch>`.
 
 ## Native tests (mainboard, no hardware)
 
@@ -40,10 +40,14 @@ The `native` env in `mainboard/platformio.ini` builds the protocol code for the 
 ```bash
 cd firmware/mainboard
 python -m pytest host/replay     # replays protocol/transcripts/ against Protocol.cpp + ProtocolCommands.cpp
-pio test -e native               # Unity tests in test/ (WireProtocol encoding)
+pio test -e native               # Unity tests in test/ (WireProtocol encoding, the fakes)
 ```
 
-- **Transcript replay:** `host/replay/replay.cpp` links the real `Protocol.cpp` and `ProtocolCommands.cpp` with stubbed `StateMachine`, `BalanceBoard` and `LEDController` methods. `test_firmware_replay.py` builds it (`pio run -e native`) and drives it over stdin/stdout. Each case's `firmware` field sets how the stubs behave. The firmware must answer with exactly the recorded lines (rules in the test's docstring). Needs `pytest` and `pyyaml`.
+- **Transcript replay:** `host/replay/replay.cpp` links the real `Protocol.cpp` and `ProtocolCommands.cpp` with stubbed `StateMachine`, `BalanceBoard` and `LEDController` methods. `test_firmware_replay.py` builds it and drives it over stdin/stdout. Each case's `firmware` field sets how the stubs behave. The firmware must answer with exactly the recorded lines (rules in the test's docstring). Needs `pytest` and `pyyaml`.
+  - **Two builds:** `native` reports the placeholder version and `native_stamped` reports v4.7.0. `GetFirmwareVersion` cases run against the build that reports their value, so `firmwareVersionToLong()` is checked for both.
+  - **Left-out cases:** only the cases in `LEFT_OUT` (legacy firmware) are left out, and a test checks that list. Add a new legacy case there.
+  - **Timeout:** each harness instruction must finish within 10 s. An endless loop in the firmware fails the case instead of hanging CI.
+- **Fakes:** `host/fakes/` formats numbers like the Arduino core on the 32-bit ESP32 (`println` ends with `\r\n`, `long` is 32 bits, floats use Arduino's rounding). `test/test_fakes` pins this, so extend it when the firmware starts printing a new kind of value.
 - **Stubs:** when `ProtocolCommands.cpp` calls a new `StateMachine`/`BalanceBoard`/`LEDController` method, add a stub to `replay.cpp`, or the native build fails to link. Give stub variables a `stub_` prefix: inside the stubbed methods, a plain name like `ping_result` means the real class's private member.
 - **What it doesn't cover:** the real `StateMachine` (movement, pumps, I2C to the boards) and the timing of real hardware. The real-board check is B-028.
 - **Folder name:** don't name a folder in `mainboard/` `native`. PlatformIO then takes it for the `native` platform and fails with "Unknown development platform".

@@ -20,8 +20,10 @@ How a transcript is played:
 
 Run from firmware/mainboard: python -m pytest host/replay
 """
+import queue
 import re
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -30,10 +32,15 @@ import yaml
 MAINBOARD_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = MAINBOARD_DIR.parents[1]
 TRANSCRIPTS_DIR = REPO_ROOT / "protocol" / "transcripts"
-HARNESS = MAINBOARD_DIR / ".pio" / "build" / "native" / "program"
+# the harness builds: placeholder version (shared/Version.h) and stamped v4.7.0
+HARNESS_ENVS = ["native", "native_stamped"]
 
 LINK_TIME_MS = 300  # PROTOCOL_LINK_TIME in Protocol.h
+# how long one harness instruction may take before the case fails (a firmware
+# loop that never ends must fail the test, not hang CI)
 TIMEOUT_SEC = 10
+# legacy cases describe firmware older than v4.6.0 and are only replayed on the Pi side
+LEFT_OUT = {"connect_legacy_firmware"}
 
 
 def load_cases():
@@ -58,13 +65,39 @@ FIRMWARE_CASES = [case for case in CASES if not case.get("firmware", {}).get("le
 GLASS_WEIGHT_MIN = define("GLASS_WEIGHT_MIN", "include/Configuration.h")
 
 
+def placeholder_version():
+    """GetFirmwareVersion of a development build: the placeholder in shared/Version.h, encoded"""
+    text = (MAINBOARD_DIR.parent / "shared" / "Version.h").read_text(encoding="utf-8")
+    major, minor, patch = re.search(r'"v(\d+)\.(\d+)\.(\d+)"', text).groups()
+    return int(major) * 10000 + int(minor) * 100 + int(patch)
+
+
+PLACEHOLDER_VERSION = placeholder_version()
+
+
 @pytest.fixture(scope="session")
-def harness():
-    """Build the native replay harness once per test run"""
-    result = subprocess.run(["pio", "run", "-e", "native"], cwd=MAINBOARD_DIR,
-                            capture_output=True, text=True)
-    assert result.returncode == 0, result.stdout + result.stderr
-    return HARNESS
+def harnesses():
+    """Build the native replay harnesses once per test run: {firmware version value: path}"""
+    builds = {}
+    for env in HARNESS_ENVS:
+        result = subprocess.run(["pio", "run", "-e", env], cwd=MAINBOARD_DIR,
+                                capture_output=True, text=True)
+        assert result.returncode == 0, result.stdout + result.stderr
+        path = MAINBOARD_DIR / ".pio" / "build" / env / "program"
+        firmware = Firmware(path)
+        try:
+            version = int(firmware.run("version")[0])
+        finally:
+            firmware.close()
+        builds[version] = path
+    assert len(builds) == len(HARNESS_ENVS), f"the builds report the same version: {builds}"
+    return builds
+
+
+@pytest.fixture(scope="session")
+def harness(harnesses):
+    """The harness with the placeholder version, i.e. a normal development build"""
+    return harnesses[PLACEHOLDER_VERSION]
 
 
 class Firmware:
@@ -74,7 +107,16 @@ class Firmware:
         self.process = subprocess.Popen([str(harness)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         text=True, bufsize=1)
         self.failures = []
+        self.transcript = []  # everything the harness printed, for error messages
+        # read in a thread, so a harness that stops answering can't block the test
+        self._replies = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
         self.run(None)  # the heartbeat sent at startup
+
+    def _read(self):
+        for reply in self.process.stdout:
+            self._replies.put(reply.rstrip("\n"))
+        self._replies.put(None)  # the harness exited
 
     def run(self, instruction):
         """Send one instruction, return the lines the firmware sent meanwhile"""
@@ -83,10 +125,15 @@ class Firmware:
             self.process.stdin.flush()
         lines = []
         while True:
-            reply = self.process.stdout.readline()
-            if reply == "":
-                raise RuntimeError(f"harness exited after {instruction!r}")
-            reply = reply.rstrip("\n")
+            try:
+                reply = self._replies.get(timeout=TIMEOUT_SEC)
+            except queue.Empty:
+                self.process.kill()
+                raise AssertionError(f"harness didn't finish {instruction!r} within {TIMEOUT_SEC} s "
+                                     f"(endless loop in the firmware?), output so far: {self.transcript}")
+            if reply is None:
+                raise AssertionError(f"harness exited during {instruction!r}, output so far: {self.transcript}")
+            self.transcript.append(reply)
             if reply == "END":
                 return lines
             if reply.startswith("OUT "):
@@ -94,19 +141,23 @@ class Firmware:
             elif reply.startswith("FAIL "):
                 self.failures.append(reply[5:])
             else:
-                raise RuntimeError(f"unexpected harness output {reply!r}")
+                raise AssertionError(f"unexpected harness output {reply!r}")
 
     def close(self):
-        self.process.stdin.close()
-        self.process.wait(timeout=TIMEOUT_SEC)
+        if self.process.poll() is None:
+            self.process.stdin.close()
+            try:
+                self.process.wait(timeout=TIMEOUT_SEC)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
 
 
 def first_command(case):
+    """Name of the first command the Pi sends, None if it sends none"""
     for step in case["exchange"]:
-        if "pi" in step:
-            return str(step["pi"]).split()[0]
-        if "pi_raw" in step:
-            return step["pi_raw"].split()[0]
+        line = str(step["pi"]) if "pi" in step else step.get("pi_raw")
+        if line is not None and line.split():
+            return line.split()[0]
     return None
 
 
@@ -131,10 +182,7 @@ def configure(firmware: Firmware, case):
         elif command == "GetConnectedBoards":
             firmware.run(f"ping_result {value}")
         elif command == "GetFirmwareVersion":
-            built = int(firmware.run("version")[0])
-            if built != value:
-                pytest.skip(f"needs a build that reports {value}, this one reports {built} "
-                            "(firmware/shared/Version.h)")
+            pass  # chosen by building the harness with that version, see harness_for()
         else:
             raise AssertionError(f"don't know how to make {command} report {value}")
 
@@ -181,9 +229,19 @@ def replay(firmware: Firmware, exchange):
     return errors + [f"harness: {failure}" for failure in firmware.failures]
 
 
+def harness_for(case, harnesses):
+    """The build that reports the version a GetFirmwareVersion case expects, else the normal one"""
+    value = case.get("firmware", {}).get("value")
+    if first_command(case) == "GetFirmwareVersion":
+        assert value in harnesses, (f"no harness build reports {value}, add a native env with that "
+                                    f"FIRMWARE_VERSION (builds: {harnesses})")
+        return harnesses[value]
+    return harnesses[PLACEHOLDER_VERSION]
+
+
 @pytest.mark.parametrize("case", FIRMWARE_CASES, ids=lambda case: case["name"])
-def test_firmware_answers_like_the_transcript(harness, case):
-    firmware = Firmware(harness)
+def test_firmware_answers_like_the_transcript(harnesses, case):
+    firmware = Firmware(harness_for(case, harnesses))
     try:
         configure(firmware, case)
         errors = replay(firmware, case["exchange"])
@@ -193,10 +251,16 @@ def test_firmware_answers_like_the_transcript(harness, case):
 
 
 def test_every_case_is_replayed():
-    """Only legacy cases (older firmware) may be left out"""
-    left_out = [case["name"] for case in CASES if case not in FIRMWARE_CASES]
-    assert all(case.get("firmware", {}).get("legacy") for case in CASES if case["name"] in left_out)
-    assert len(FIRMWARE_CASES) >= 60
+    """Only the cases listed in LEFT_OUT may be left out, so a wider filter can't drop cases silently"""
+    left_out = {case["name"] for case in CASES} - {case["name"] for case in FIRMWARE_CASES}
+    assert left_out == LEFT_OUT
+    assert len(CASES) == len({case["name"] for case in CASES}), "case names must be unique"
+
+
+def test_both_versions_are_built(harnesses):
+    """The placeholder build reports v99.99.99, the stamped one v4.7.0"""
+    assert PLACEHOLDER_VERSION == 999999
+    assert sorted(harnesses) == [40700, PLACEHOLDER_VERSION]
 
 
 # --- the replay itself must notice wrong answers ------------------------------

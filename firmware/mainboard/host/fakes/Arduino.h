@@ -4,10 +4,13 @@
 #ifndef FAKE_ARDUINO_H
 #define FAKE_ARDUINO_H
 
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 
 typedef uint8_t byte;
 
@@ -78,19 +81,54 @@ public:
     size_t print(char c) { return write((uint8_t)c); }
     size_t print(int v, int base = DEC) { return print((long)v, base); }
     size_t print(unsigned int v, int base = DEC) { return print((unsigned long)v, base); }
-    size_t print(long v, int base = DEC) { return printNumber(v, base); }
-    size_t print(unsigned long v, int base = DEC) { return printNumber((long long)v, base); }
-    size_t print(double v) { return write(std::to_string(v).c_str()); }
+    // long is 32 bits on the ESP32: only decimal has a sign, other bases
+    // print the value as an unsigned 32-bit number
+    size_t print(long v, int base = DEC)
+    {
+        if (base != DEC) return printUnsigned((uint32_t)v, base);
+        char buf[16];
+        snprintf(buf, sizeof(buf), "%ld", (long)(int32_t)v);
+        return write(buf);
+    }
+    size_t print(unsigned long v, int base = DEC) { return printUnsigned((uint32_t)v, base); }
+    // Print::printFloat of the Arduino core: 2 decimals by default, rounds
+    // by adding half of the last digit
+    size_t print(double number, int digits = 2)
+    {
+        if (std::isnan(number)) return print("nan");
+        if (std::isinf(number)) return print("inf");
+        if (number > 4294967040.0 || number < -4294967040.0) return print("ovf");
+        size_t n = 0;
+        if (number < 0.0)
+        {
+            n += print('-');
+            number = -number;
+        }
+        double rounding = 0.5;
+        for (int i = 0; i < digits; ++i) rounding /= 10.0;
+        number += rounding;
+        unsigned long int_part = (unsigned long)number;
+        double remainder = number - (double)int_part;
+        n += print(int_part);
+        if (digits > 0) n += print(".");
+        while (digits-- > 0)
+        {
+            remainder *= 10.0;
+            int to_print = int(remainder);
+            n += print(to_print);
+            remainder -= to_print;
+        }
+        return n;
+    }
     size_t println() { return write("\r\n"); }
     template <class T> size_t println(T v) { size_t n = print(v); return n + println(); }
     template <class T> size_t println(T v, int base) { size_t n = print(v, base); return n + println(); }
 
 private:
-    size_t printNumber(long long v, int base)
+    size_t printUnsigned(uint32_t v, int base)
     {
-        char buf[72];
-        if (base == HEX) snprintf(buf, sizeof(buf), "%llX", (unsigned long long)v);
-        else snprintf(buf, sizeof(buf), "%lld", v);
+        char buf[16];
+        snprintf(buf, sizeof(buf), base == HEX ? "%X" : "%u", (unsigned int)v);
         return write(buf);
     }
 };
