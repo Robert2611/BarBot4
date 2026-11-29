@@ -3,6 +3,21 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-029: Automatic review and merge of agent PRs
+**Area:** CI · **Closed:** 2026-11-29 in PR #15
+
+Requested by the owner: every PR gets an independent review that comments, the
+authoring agent acts on the comments, and agent PRs merge by themselves once
+everything is green, with no human review needed.
+
+**Resolution:** `claude-review.yml` runs `anthropics/claude-code-action@v1` on
+every push to a same-repository PR, using the rules in `.github/REVIEW.md`. It
+posts inline comments and a summary, and the "Claude review" check fails on
+blocking findings, decided by a JSON verdict. After 3 rounds the check stays red
+and the PR is labelled `needs-human`. `auto-merge.yml` turns on GitHub
+auto-merge for `claude/*` PRs, but only when `master` requires the CI checks
+and the review. The root `CLAUDE.md` describes the flow and the one-time setup.
+
 ## B-016: Protocol characterization tests, firmware side
 **Area:** firmware tests, protocol · **Closed:** 2026-11-29 in PR #14
 
