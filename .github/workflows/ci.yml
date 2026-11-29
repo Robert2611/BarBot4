@@ -71,5 +71,27 @@ jobs:
       working-directory: firmware/${{ matrix.board }}
       run: pio run -e ${{ matrix.env }}
 
-  # Later additions (see BACKLOG.md): firmware native tests (B-016) and the
-  # generated-protocol-files check (B-017) go here as further jobs.
+  firmware-native:
+    name: Firmware native tests
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Cache PlatformIO packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.platformio
+        key: pio-native-${{ hashFiles('firmware/mainboard/platformio.ini') }}
+    - name: Install PlatformIO and pytest
+      run: pip install platformio==6.2.0 pytest pyyaml
+    - name: Replay the protocol transcripts against the firmware
+      working-directory: firmware/mainboard
+      run: python -m pytest -v host/replay
+    - name: Unity tests (WireProtocol)
+      working-directory: firmware/mainboard
+      run: pio test -e native
+
+  # Later addition (see BACKLOG.md): the generated-protocol-files check (B-017)
+  # goes here as a further job.
