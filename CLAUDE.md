@@ -78,6 +78,10 @@ Pull requests from `claude/*` branches merge without a human review:
 4. **Round limit:** after 3 rounds without passing, the review check stays red
    and the PR gets the label `needs-human`. A human then reviews and merges by
    hand.
+5. **Changes to the reviewer:** the review action only runs when
+   `claude-review.yml` is identical to the version on `master`. A PR that
+   changes it gets a red check and `needs-human`, so a PR can never change its
+   own reviewer.
 
 PRs from other branches get the review too, but are merged by hand. Merging is
 not releasing: releases still need a tag pushed by a human (see Releases).

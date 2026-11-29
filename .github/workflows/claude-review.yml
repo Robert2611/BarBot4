@@ -97,9 +97,22 @@ jobs:
     - name: Verdict
       env:
         RESULT: ${{ steps.review.outputs.structured_output }}
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+        BASE: ${{ github.event.pull_request.base.ref }}
       run: |
         if [ -z "$RESULT" ]; then
-          echo "::error::The review returned no verdict"
+          # The action only runs when this workflow file is identical to the
+          # one on the base branch, so a PR can't change its own reviewer.
+          if git diff --name-only "origin/$BASE...HEAD" | grep -qxF .github/workflows/claude-review.yml; then
+            gh api "repos/$REPO/labels" -f name=needs-human -f color=d93f0b \
+              -f description="The automatic review didn't get to green, a human has to decide" >/dev/null 2>&1 || true
+            gh api "repos/$REPO/issues/$PR/labels" -f "labels[]=needs-human" >/dev/null
+            echo "::error::This PR changes the review workflow itself, which the review action refuses to run on. Labelled needs-human: review and merge by hand."
+          else
+            echo "::error::The review returned no verdict, see the Review step's log"
+          fi
           exit 1
         fi
         verdict=$(jq -r '.verdict' <<<"$RESULT")
