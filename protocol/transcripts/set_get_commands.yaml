@@ -105,10 +105,10 @@
     call: [set, SetPumpPower, 100]
     result: {error: NONE, return_parameters: []}
 
-- name: set_pump_power_sirup_default
+- name: set_pump_power_above_100
   description: >
-    The Pi's default pump_power_sirup is 255, which the firmware rejects (1..100),
-    so drafting a sirup fails with the default config (backlog B-025)
+    Pump power is a percentage. 255 is rejected (1..100); the Pi defaulted to
+    255 for sirups until B-025 and now limits both pump powers to 1..100
   exchange:
     - pi: SetPumpPower 255
     - board: NAK SetPumpPower

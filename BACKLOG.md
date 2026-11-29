@@ -23,7 +23,7 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-025 → B-024 → B-016 → B-010 → B-026 → B-027 → B-017 →
+Work order: B-024 → B-016 → B-010 → B-026 → B-027 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023.
 
 ---
@@ -58,18 +58,6 @@ sees the wrong answer, retries and sends the command again, for example a second
 `raspberry/barbot/test/protocol/test_transcripts.py` shows it (strict xfail).
 
 **Done when:** the connection keeps a receive buffer and returns lines one at a time, the xfail test passes (remove the marker), and the transcript tests still pass unchanged.
-
-## B-025: Default sirup pump power is rejected by the firmware
-**Area:** raspberry · **Priority:** high
-
-`BarBotConfig.pump_power_sirup` defaults to 255
-(`raspberry/barbot/logic/config/barbot_config.py`), but the firmware only
-accepts `SetPumpPower` 1..100 (percent). With the default, drafting any sirup
-gets `NAK` three times, and `MixingState` shows `UNKNOWN_ERROR`. Transcript
-`set_pump_power_sirup_default` records the NAK. A `config.yaml` saved on a device
-may hold a different value.
-
-**Done when:** the default is within 1..100, a stored out-of-range value is clamped or rejected with a warning when the config is loaded, the settings view can't enter one, and a test covers it.
 
 ## B-026: Aborting while crushing ice starts the crusher
 **Area:** firmware · **Priority:** high

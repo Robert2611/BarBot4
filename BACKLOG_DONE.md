@@ -3,6 +3,29 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-025: Default sirup pump power is rejected by the firmware
+**Area:** raspberry · **Closed:** 2026-11-28 in PR #12
+
+`BarBotConfig.pump_power_sirup` defaults to 255
+(`raspberry/barbot/logic/config/barbot_config.py`), but the firmware only
+accepts `SetPumpPower` 1..100 (percent). With the default, drafting any sirup
+gets `NAK` three times, and `MixingState` shows `UNKNOWN_ERROR`. Transcript
+`set_pump_power_sirup_default` records the NAK. A `config.yaml` saved on a device
+may hold a different value.
+
+**History:** the firmware's `SetPumpPower` has taken a percentage 1..100 since
+at least 2020 and never changed. The Pi side added `pump_power_sirup = 255` and
+the "[0..255]" settings labels in November 2023 ("Setting for pump power sirup
+added"), apparently assuming a raw PWM value. The user's setup drafts sirups,
+so its stored value must be within 1..100.
+
+**Resolution:** default `pump_power_sirup` is 100. `BarBotConfig.load()` limits
+both pump powers to 1..100 (`PUMP_POWER_MIN`/`PUMP_POWER_MAX`) and uses the
+default for non-numbers, with a warning. The settings screen shows "[%]" and
+only allows 1..100. A test reads the range from `SetPumpPower` in `main.cpp`, so
+the two sides can't drift apart again. The transcript case was renamed to
+`set_pump_power_above_100` (wording only, the exchange is unchanged).
+
 ## B-015: Protocol characterization tests, Python side
 **Area:** raspberry tests, protocol · **Closed:** 2026-11-28 in PR #11
 

@@ -1,5 +1,6 @@
 from PyQt5 import QtWidgets, QtCore
 from barbot.logic import RecipeCollection, BarBot
+from barbot.logic.config.barbot_config import PUMP_POWER_MAX, PUMP_POWER_MIN
 from .base import AdminView
 from ...common import InputMethod
 
@@ -15,10 +16,10 @@ class Settings(AdminView):
                 "type": int, "min": 1, "max": 1000},
             {"name": "Max Cocktail Größe [cl]", "setting": "max_cocktail_size",
                 "type": int, "min": 1, "max": 50},
-            {"name": "Leistung Pumpe [0..255]", "setting": "pump_power",
-                "type": int, "min": 1, "max": 255},
-            {"name": "Leistung Pumpe Sirup [0..255]", "setting": "pump_power_sirup",
-                "type": int, "min": 1, "max": 255},
+            {"name": "Leistung Pumpe [%]", "setting": "pump_power",
+                "type": int, "min": PUMP_POWER_MIN, "max": PUMP_POWER_MAX},
+            {"name": "Leistung Pumpe Sirup [%]", "setting": "pump_power_sirup",
+                "type": int, "min": PUMP_POWER_MIN, "max": PUMP_POWER_MAX},
             {"name": "Dauer Reinigung [ms]", "setting": "cleaning_time",
                 "type": int, "min": 1, "max": 20000},
             {"name": "Rührer verbunden", "setting": "stirrer_connected",

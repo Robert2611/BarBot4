@@ -32,7 +32,7 @@ barbot-demo                                      # run the GUI against the mocku
   - `connection/mockup.py`: the demo/test connection. Its `commands` table lists every firmware command with its type and parameter count, and `command_history` records what was sent.
   - `common.py`: protocol enums and codes that must match the firmware (see the table in the root `CLAUDE.md`).
 - **`logic/config/`:**
-  - `BarBotConfig`: machine settings.
+  - `BarBotConfig`: machine settings. `pump_power` and `pump_power_sirup` are percentages 1..100 (`PUMP_POWER_MIN`/`PUMP_POWER_MAX`), the range the mainboard's `SetPumpPower` accepts. `load()` limits stored values to that range with a warning, and the settings screen uses the same constants.
   - `PortConfiguration`: which ingredient is on which of the 12 pumps.
   - `ingredients.py`: the fixed ingredient list. Identifiers are lowercase German (`'rum weiss'`, `'saft zitrone'`, `'ruehren'`) and recipe YAML uses them.
 - **`logic/recipes/`:** `Recipe`/`RecipeItem`, `RecipeCollection` (loads YAML), `Order`, `PartyCollection`.
