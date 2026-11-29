@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-028.
+free ID; IDs are never reused. The next free ID is B-029.
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -23,8 +23,10 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-024 → B-016 → B-010 → B-026 → B-027 → B-017 →
-B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023.
+Work order: B-016 → B-010 → B-026 → B-027 → B-017 →
+B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023. B-028 needs the real
+machine and is done whenever it is available (before flashing a release with
+B-010 or B-026).
 
 ---
 
@@ -45,19 +47,6 @@ or Bluetooth noise without `\r`/`.`, overwrites memory on the ESP32.
 scenario tests are slow and timing-dependent.
 
 **Done when:** tests can run the fake mainboard without real waiting (injectable clock or zero durations), and the existing suite gets faster without losing tests. `barbot-demo` keeps its realistic delays.
-
-## B-024: Bluetooth connection drops lines that arrive together
-**Area:** raspberry, protocol · **Priority:** high
-
-`MainboardConnectionBluetooth._read_line_unsave()` in
-`raspberry/barbot/logic/communication/connection/bluetooth.py` reads one chunk
-and returns only its **last** line. When the board's `ACK` and the next line
-(`STATUS`, `DONE`) arrive in the same chunk, the `ACK` is lost. `Mainboard` then
-sees the wrong answer, retries and sends the command again, for example a second
-`Draft`. `test_bluetooth_keeps_every_line_of_a_chunk` in
-`raspberry/barbot/test/protocol/test_transcripts.py` shows it (strict xfail).
-
-**Done when:** the connection keeps a receive buffer and returns lines one at a time, the xfail test passes (remove the marker), and the transcript tests still pass unchanged.
 
 ## B-026: Aborting while crushing ice starts the crusher
 **Area:** firmware · **Priority:** high
@@ -96,12 +85,10 @@ and drive it from pytest with the same transcripts. Only behaviour-neutral restr
 testable (for example moving `addCommands()` out of `main.cpp`). Add native tests
 for `WireProtocol` encoding as well.
 
-Optional hardware check: a pytest marker (for example `-m hardware`) that runs
-on the Pi and replays only harmless commands (`Get*`, `IsIdle`, `Delay`, LED
-commands) against the real mainboard, to confirm the transcripts match the
-firmware actually on the board.
+The check against the real board is split out into B-028, so this item
+doesn't need the machine.
 
-**Done when:** `pio test -e native` passes against the same transcripts as B-015 on the current firmware, runs in CI (B-013), and the hardware run has been done once on the user's machine.
+**Done when:** `pio test -e native` (or the stdin/stdout replay) passes against the same transcripts as B-015 on the current firmware and runs in CI (B-013).
 
 ## B-017: Shared protocol spec with generated code
 **Area:** protocol · **Priority:** high · **After:** B-015, B-016
@@ -180,3 +167,18 @@ Run a mutation testing tool (for example `mutmut`) on `logic/` from time to time
 to find code where tests pass even when it's changed, i.e. weak assertions.
 
 **Done when:** there's a documented command to run it, and one run's surviving mutants have been reviewed and turned into tests or backlog items.
+
+## B-028: Replay the transcripts against the real mainboard
+**Area:** raspberry tests, protocol · **Priority:** high · **Needs:** the real machine
+
+A pytest marker (for example `-m hardware`, skipped by default and in CI) that
+runs on the Pi and replays only harmless transcript cases (`Get*`, `IsIdle`,
+`Delay`, LED commands, NAK cases) against the connected mainboard, to confirm the
+transcripts (B-015) match the firmware actually on the board (v4.6.0). Split out
+of B-016 so that work doesn't wait for the machine.
+
+Before a release with firmware changes made without the machine (B-010, B-026),
+also flash it once and check by hand: abort while crushing ice stops the
+crusher, and a normal drink still mixes.
+
+**Done when:** the hardware run is documented in `raspberry/CLAUDE.md`, has passed once on the user's machine against v4.6.0, and the manual check above has been done for the first release with B-010/B-026.
