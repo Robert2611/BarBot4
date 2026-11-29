@@ -9,13 +9,26 @@ from PyQt5 import QtWidgets, QtCore
 
 from barbot.logic.communication import Mainboard, MainboardConnectionBluetooth
 
+# where addCommands() lives: ProtocolCommands.cpp since B-016, main.cpp before
+COMMAND_TABLE_FILES = ["src/ProtocolCommands.cpp", "src/main.cpp"]
+
+
+def command_table_file(mainboard_firmware_path: str) -> str:
+    """The firmware source file that registers the Pi commands"""
+    for name in COMMAND_TABLE_FILES:
+        path = os.path.join(mainboard_firmware_path, name)
+        if os.path.exists(path):
+            return path
+    raise FileNotFoundError(f"No command table ({', '.join(COMMAND_TABLE_FILES)}) in {mainboard_firmware_path}")
+
+
 def get_commands(mainboard_firmware_path: str):
     pattern = re.compile(
         r"""protocol\.add(?P<type>Do|Set|Get)Command\(\s*     #function call and type
         \"(?P<name>[^\"]*)\"                                 #string parameter aka name
         ([^\"]*if\s*\(param_c\s==\s(?P<count>\d+))?          #parameters
         """, re.DOTALL | re.VERBOSE)
-    with open(os.path.join(mainboard_firmware_path, "src/main.cpp"), "r", encoding="utf-8") as f:
+    with open(command_table_file(mainboard_firmware_path), "r", encoding="utf-8") as f:
         content = f.read()
     commands = []
     for match in pattern.finditer(content):

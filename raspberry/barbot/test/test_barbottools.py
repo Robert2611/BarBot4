@@ -31,6 +31,17 @@ def mock_firmware_dir():
             
         yield tmpdir
 
+def test_get_commands_prefers_protocol_commands_cpp(mock_firmware_dir):
+    with open(os.path.join(mock_firmware_dir, "src", "ProtocolCommands.cpp"), "w") as f:
+        f.write('protocol.addGetCommand("NewGet");\n')
+    assert [c["name"] for c in get_commands(mock_firmware_dir)] == ["NewGet"]
+
+
+def test_get_commands_without_command_table(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        get_commands(str(tmp_path))
+
+
 def test_get_commands(mock_firmware_dir):
     cmds = get_commands(mock_firmware_dir)
     assert len(cmds) == 3

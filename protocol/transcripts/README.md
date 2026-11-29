@@ -8,8 +8,9 @@ against them:
   are fed to the real `Mainboard` class (line level) and to
   `MainboardConnectionBluetooth` with a fake socket (byte level). The tests
   check the exact lines the Pi sends and the `CommunicationResult` it returns.
-- **Firmware** (B-016, planned): the same requests are fed to `Protocol.cpp`
-  and the command table built natively, which must answer with exactly the
+- **Firmware** (`firmware/mainboard/host/replay/`): the same requests are fed
+  to `Protocol.cpp` and the command table (`ProtocolCommands.cpp`), built
+  natively with stubbed hardware. The firmware must answer with exactly the
   recorded lines.
 
 If both sides pass, a new Pi app still works with a mainboard running v4.6.0,
@@ -26,7 +27,7 @@ Each file is a list of cases:
 ```yaml
 - name: draft_success              # unique across all files
   description: Why this case exists
-  firmware:                        # how a firmware test stub must behave (B-016)
+  firmware:                        # how the firmware replay's stubs behave
     started: true                  # false: homing not finished, commands are ignored
     outcome: done                  # Do commands: done, or {error: <code>, param: <n>}
     value: 123                     # Get commands: the value returned
@@ -48,7 +49,7 @@ Each file is a list of cases:
   Cases without `python` are firmware-only. Cases with `legacy: true` describe
   older firmware and are only replayed on the Pi side.
 - Firmware answers use the names from `addCommands()` in
-  `firmware/mainboard/src/main.cpp`. Error codes are `BarBotState_t` values
+  `firmware/mainboard/src/ProtocolCommands.cpp` (`main.cpp` at v4.6.0). Error codes are `BarBotState_t` values
   from `firmware/mainboard/include/StateMachine.h` (33 and up).
 
 ## Notes on v4.6.0 behaviour

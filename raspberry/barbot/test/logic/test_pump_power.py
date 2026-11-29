@@ -13,7 +13,7 @@ import pytest
 from barbot.logic.config import barbot_config
 from barbot.logic.config.barbot_config import BarBotConfig, PUMP_POWER_MAX, PUMP_POWER_MIN
 
-MAIN_CPP = Path(__file__).resolve().parents[4] / "firmware" / "mainboard" / "src" / "main.cpp"
+COMMAND_TABLE = Path(__file__).resolve().parents[4] / "firmware" / "mainboard" / "src" / "ProtocolCommands.cpp"
 PUMP_POWER_FIELDS = ["pump_power", "pump_power_sirup"]
 
 
@@ -24,10 +24,10 @@ def load(yaml_text: str) -> BarBotConfig:
 
 
 def test_limits_match_the_firmware():
-    source = MAIN_CPP.read_text(encoding="utf-8")
+    source = COMMAND_TABLE.read_text(encoding="utf-8")
     block = source[source.index('"SetPumpPower"'):]
     match = re.search(r"if \(a > (\d+) && a <= (\d+)\)", block)
-    assert match, "SetPumpPower range check not found in main.cpp"
+    assert match, "SetPumpPower range check not found in ProtocolCommands.cpp"
     assert (PUMP_POWER_MIN, PUMP_POWER_MAX) == (int(match.group(1)) + 1, int(match.group(2)))
 
 

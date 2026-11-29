@@ -30,7 +30,7 @@ same change:
 
 | What | Firmware | Python |
 |---|---|---|
-| Command names, parameter counts, value ranges | `firmware/mainboard/src/main.cpp` (`addCommands()`) | `raspberry/barbot/logic/communication/connection/mockup.py` (`commands`) and the callers in `logic/core/states.py` |
+| Command names, parameter counts, value ranges | `firmware/mainboard/src/ProtocolCommands.cpp` (`addCommands()`) | `raspberry/barbot/logic/communication/connection/mockup.py` (`commands`) and the callers in `logic/core/states.py` |
 | Error codes (≥ 33) | `BarBotState_t` in `firmware/mainboard/include/StateMachine.h` (`Error = 32`, then one code per error in order) | `ErrorType` in `raspberry/barbot/logic/communication/common.py` |
 | Board I2C addresses | `*_BOARD_ADDRESS` in `firmware/shared/Shared.h` | `BoardType` in `common.py` |
 | Platform LED modes | `BALANCE_LED_TYPE_*` in `Shared.h` | `PlatformLEDMode` in `common.py` |
@@ -42,8 +42,9 @@ When a Python feature needs a new firmware command, gate it on
 Users may still run older mainboard firmware.
 
 **Protocol transcripts:** `protocol/transcripts/*.yaml` pin the Pi ↔ mainboard
-wire protocol as firmware v4.6.0 speaks it (format in its `README.md`). The Pi
-side is replayed against them in `raspberry/barbot/test/protocol/`. Only change
+wire protocol as firmware v4.6.0 speaks it (format in its `README.md`). Both
+sides are replayed against them: the Pi side in `raspberry/barbot/test/protocol/`,
+the firmware natively in `firmware/mainboard/host/replay/`. Only change
 a transcript when the protocol is changed on purpose, never to make a refactor
 pass. A new firmware command needs a success case and a failure case there (a
 test enforces this).
@@ -53,8 +54,9 @@ test enforces this).
 `.github/workflows/ci.yml` runs on every pull request and every push to `master`:
 - the Python suite headless on Python 3.11 and 3.13 (the versions on Raspberry Pi OS Bookworm and Trixie)
 - each of the six firmware builds, with the same environments as the release workflow
+- the firmware native tests: the transcript replay and the Unity tests (see `firmware/CLAUDE.md`)
 
-A PR should be green before it is merged. When you add a new kind of check (for example firmware native tests), add it as a job there.
+A PR should be green before it is merged. When you add a new kind of check, add it as a job there.
 
 ## Releases
 

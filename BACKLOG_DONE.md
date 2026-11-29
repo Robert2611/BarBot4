@@ -3,6 +3,54 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-016: Protocol characterization tests, firmware side
+**Area:** firmware tests, protocol · **Closed:** 2026-11-29 in PR #14
+
+Run `Protocol.cpp` and the command table natively (PlatformIO `native`
+environment, fake `Stream`, stubbed `StateMachine`/`millis`) and replay the
+transcripts in `protocol/transcripts/` against it: each request must produce
+exactly the recorded response lines. The `firmware` field of each case says how
+the stub behaves (`started`, `outcome`, `value`), `pi_raw` steps are fed byte by
+byte, `board: STATUS …` lines between answers mean 300 ms passed, and
+`legacy: true` cases are skipped. One way to share the YAML loader with the
+Python side: build a small native executable that reads stdin and writes stdout,
+and drive it from pytest with the same transcripts. Only behaviour-neutral restructuring is allowed to make the code
+testable (for example moving `addCommands()` out of `main.cpp`). Add native tests
+for `WireProtocol` encoding as well.
+
+The check against the real board is split out into B-028, so this item
+doesn't need the machine.
+
+**Resolution:**
+- `firmware/mainboard/host/replay/` builds the real `Protocol.cpp` and command
+  table natively (`pio run -e native`), with stubbed `StateMachine`,
+  `BalanceBoard` and `LEDController` methods and fakes for Arduino, `Wire` and
+  the ESP32 libraries (`host/fakes/`).
+- `test_firmware_replay.py` drives it over stdin/stdout with the same
+  transcripts as B-015. All 70 non-legacy cases pass. A second build stamped
+  v4.7.0 (`native_stamped`, `Version.h` now honours `-DFIRMWARE_VERSION`) covers
+  `connect_stamped_version`. A firmware loop that never ends fails the case
+  after 10 s instead of hanging CI.
+- Behaviour-neutral restructuring: `addCommands()` and the protocol step of the
+  Bluetooth task moved unchanged from `main.cpp` to `src/ProtocolCommands.cpp`.
+  The mainboard sources were identical to tag v4.6.0 before the move.
+  `barbottools` and the pump power test now read the new file.
+- Unity tests (`pio test -e native`): 15 for the `WireProtocol` encoding, and
+  7 checking that the fakes format numbers like the Arduino core on the ESP32.
+- The CI job "Firmware native tests" runs both.
+- Breaking the firmware on purpose made the replay fail in 7 of 8 cases. The
+  breaks: `.` no longer ending a line, ABORT not forwarded, another abort
+  keyword, error lines without a parameter, a 600 ms heartbeat, commands
+  accepted during startup, pump power up to 255. Not caught: `Draft` accepting
+  0 g, because the transcripts don't pin the limits (now part of B-017).
+- The hardware check moved to B-028 (PR #13).
+- Review on PR #14 found four weak spots in the harness, all fixed in the PR:
+  - no read timeout
+  - a test for left-out cases that couldn't fail
+  - the stamped-version case always skipped
+  - the fake `Print` formatting floats and negative hex unlike Arduino
+
+
 ## B-024: Bluetooth connection drops lines that arrive together
 **Area:** raspberry, protocol · **Closed:** 2026-11-29 in PR #13
 

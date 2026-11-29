@@ -1,5 +1,5 @@
 # Do commands: ACK when started, then DONE or ERROR when finished.
-# Firmware: addDoCommand() in firmware/mainboard/src/main.cpp (v4.6.0)
+# Firmware: addDoCommand() in firmware/mainboard/src/ProtocolCommands.cpp (main.cpp at v4.6.0)
 
 - name: delay_success
   description: Test command that finishes after the given milliseconds (1..4999)
