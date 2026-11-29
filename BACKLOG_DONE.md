@@ -3,6 +3,30 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-024: Bluetooth connection drops lines that arrive together
+**Area:** raspberry, protocol · **Closed:** 2026-11-29 in PR #13
+
+`MainboardConnectionBluetooth._read_line_unsave()` in
+`raspberry/barbot/logic/communication/connection/bluetooth.py` reads one chunk
+and returns only its **last** line. When the board's `ACK` and the next line
+(`STATUS`, `DONE`) arrive in the same chunk, the `ACK` is lost. `Mainboard` then
+sees the wrong answer, retries and sends the command again, for example a second
+`Draft`. `test_bluetooth_keeps_every_line_of_a_chunk` in
+`raspberry/barbot/test/protocol/test_transcripts.py` shows it (strict xfail).
+
+**Resolution:** the connection keeps a receive buffer and `read_line()` returns
+every line once and in order, also when lines arrive together or one line is
+split across chunks. The old "last line only" also threw away heartbeats that
+pile up while the Pi isn't reading (one every 300 ms); without that, `get` would
+fall behind and answer with stale lines. So a `STATUS` line that is followed by
+a newer complete line is still dropped, but never an `ACK`, `NAK`, `DONE` or
+`ERROR`. Empty lines are skipped, more than 4096 bytes without a line end are
+discarded, and the buffer is cleared on connect and disconnect.
+`test_bluetooth_connection.py` covers chunking, heartbeats, timeouts and idle
+polling. Against the old code 11 of these tests fail; without the heartbeat rule
+3 fail. The transcripts are unchanged and pass.
+
+
 ## B-025: Default sirup pump power is rejected by the firmware
 **Area:** raspberry · **Closed:** 2026-11-28 in PR #12
 

@@ -177,7 +177,6 @@ class CoalescingSocket(ReplaySocket):
         return first
 
 
-@pytest.mark.xfail(strict=True, reason="B-024: read_line keeps only the last line of a chunk, the ACK is lost")
 def test_bluetooth_keeps_every_line_of_a_chunk():
     exchange = [{"pi": "Draft 0 50"}, {"board": "ACK Draft"}, {"board": "DONE Draft"}]
     replay = Replay(exchange)
