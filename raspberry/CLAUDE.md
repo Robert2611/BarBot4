@@ -51,6 +51,23 @@ barbot-demo                                      # run the GUI against the mocku
 - **Recipe dates:** `created` is normally a YAML timestamp with a four-digit year, and the app always saves it that way. Text dates are accepted too: ISO text, and hand-written two-digit years (`24-05-17 10:59:49` = 2024-05-17). `RecipeCollection.load()` rewrites such a `created:` line in the user's own recipe files to the four-digit form (`fix_date_format=True`). It never rewrites fixed recipes or any other folder, so tests reading `recipe-collections/` don't change the repo. `test_recipe_files.py` covers this, including every shipped recipe.
 - **Logs:** written to `~/.config/barbot/log/`. Uncaught exceptions also go to a `#Exception …txt` file there.
 
+## Hardware replay (real mainboard)
+
+`barbot/test/hardware/` replays the protocol transcripts against a connected
+mainboard. It is marked `hardware` and skipped unless `BARBOT_HARDWARE` is set,
+so normal runs and CI skip it.
+
+```bash
+BARBOT_HARDWARE=COM4 python -m pytest -rs barbot/test/hardware               # PC: WSL or Windows, board paired over Bluetooth
+BARBOT_HARDWARE=30:AE:A4:9C:9E:7A python -m pytest -rs barbot/test/hardware  # Pi: native RFCOMM socket
+```
+
+- **Link:** `board_link.py`. A COM port goes through `serial_relay.ps1` (run with `powershell.exe`), because WSL can't open Windows COM ports. A MAC address uses an RFCOMM socket. On Windows, pick the *outgoing* Bluetooth COM port: its device ID contains the board's MAC, the incoming one's is all zeros. Pairing again can swap the numbers.
+- **One connection at a time:** the ESP32 accepts a single Bluetooth connection. Stop the BarBot app on the Pi first, or the PC can't connect (Windows then fails after about 60 s).
+- **It moves and pumps:** the platform travels and the pumps run. Run it without liquids connected. It sends the default speed, accel, pump power and balance calibration from `BarBotConfig` first. These live in the mainboard's RAM only, and the Pi sends its own values again on its next connect.
+- **Physical setup:** cases that need a glass, no glass, or an extension board skip when it isn't there (`NEEDS`). Run it once with an empty glass on the platform and once without, to cover all of them. Cases that need liquid or a fault are never run (`NOT_ON_HARDWARE`). Known firmware bugs are strict xfails (`KNOWN_FIRMWARE_BUGS`).
+- **What it relaxes:** heartbeat counts, and numbers that depend on the machine (weights, connected boards, the weight left in an `ERROR`). Everything else must match the transcript exactly.
+
 ## Conventions
 
 - Add type hints and a short docstring to every public method. This matches the existing code.

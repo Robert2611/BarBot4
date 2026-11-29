@@ -23,10 +23,10 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-010 → B-026 → B-027 → B-017 →
+Work order: B-010 → B-026 → B-029 → B-027 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
-B-010 or B-026).
+B-010, B-026 or B-029).
 
 ---
 
@@ -58,6 +58,22 @@ branch shared by Drafting, CrushingIce and DispensingSugar calls
 `ERROR Crush 41 …`).
 
 **Done when:** abort stops the crusher, covered by a firmware native test once B-016 exists, and the transcripts still pass.
+
+## B-029: The mainboard reports a good mix as failed
+**Area:** firmware · **Priority:** high
+
+Found by the hardware replay (B-028). The mixer board answers
+`MIXER_CMD_GET_SUCCESSFUL` with `!error` (`firmware/mixer/src/main.cpp`), but
+`StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`, `Mixing`)
+sets `ErrorMixingFailed` when the flag is true and `Idle` when it is false. A
+mix that worked ends with `ERROR Mix 38 0`, a mixer that timed out with
+`DONE Mix`. The Pi ignores the result of `Mix` (`logic/core/states.py`), which
+is why nobody noticed; once it doesn't, every stir would show an error.
+
+While there: `MixerBoard::IsMixing()` returns after the first attempt, so its
+retries and the "two similar results" check never happen.
+
+**Done when:** a good mix ends with `DONE Mix` and a timed-out one with `ERROR Mix 38`, the transcripts still pass, and `mix_success` is removed from `KNOWN_FIRMWARE_BUGS` in `raspberry/barbot/test/hardware/` after a hardware run passes on the flashed board.
 
 ## B-027: The Pi could send decimal numbers the firmware splits
 **Area:** raspberry, protocol · **Priority:** medium
@@ -166,3 +182,5 @@ also flash it once and check by hand: abort while crushing ice stops the
 crusher, and a normal drink still mixes.
 
 **Done when:** the hardware run is documented in `raspberry/CLAUDE.md`, has passed once on the user's machine against v4.6.0, and the manual check above has been done for the first release with B-010/B-026.
+
+**Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-029. Open: the manual check for the first release with B-010/B-026/B-029, and one run on the Pi to try the RFCOMM transport.

@@ -44,7 +44,8 @@ Users may still run older mainboard firmware.
 **Protocol transcripts:** `protocol/transcripts/*.yaml` pin the Pi ↔ mainboard
 wire protocol as firmware v4.6.0 speaks it (format in its `README.md`). Both
 sides are replayed against them: the Pi side in `raspberry/barbot/test/protocol/`,
-the firmware natively in `firmware/mainboard/host/replay/`. Only change
+the firmware natively in `firmware/mainboard/host/replay/`, and the real board
+with `raspberry/barbot/test/hardware/` (manual, needs the machine). Only change
 a transcript when the protocol is changed on purpose, never to make a refactor
 pass. A new firmware command needs a success case and a failure case there (a
 test enforces this).
