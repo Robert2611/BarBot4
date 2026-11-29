@@ -79,7 +79,7 @@ def _answers_by_command():
 
 
 def test_every_firmware_command_has_a_success_and_a_failure_case():
-    """Guards against a command being added to main.cpp without a transcript"""
+    """Guards against a command being added to the firmware without a transcript"""
     answers = _answers_by_command()
     missing = []
     for command in get_commands(str(MAINBOARD_FIRMWARE_DIR)):

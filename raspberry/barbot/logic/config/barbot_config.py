@@ -14,7 +14,7 @@ from .ingredients import Ingredient, IngredientType, get_all_ingredients
 from .port_config import PortConfiguration
 
 # Pump power is a percentage. The mainboard's SetPumpPower only accepts this
-# range and answers NAK otherwise (firmware/mainboard/src/main.cpp).
+# range and answers NAK otherwise (firmware/mainboard/src/ProtocolCommands.cpp).
 PUMP_POWER_MIN = 1
 PUMP_POWER_MAX = 100
 _PUMP_POWER_FIELDS = ("pump_power", "pump_power_sirup")
