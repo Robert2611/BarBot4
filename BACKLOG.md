@@ -23,7 +23,7 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-016 → B-010 → B-026 → B-027 → B-017 →
+Work order: B-010 → B-026 → B-027 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010 or B-026).
@@ -70,26 +70,6 @@ every call site passes integers.
 
 **Done when:** `Mainboard.send_command()` refuses (or rounds and logs) non-integer parameters, with a test. B-017 can then take over parameter types and ranges from the spec.
 
-## B-016: Protocol characterization tests, firmware side
-**Area:** firmware tests, protocol · **Priority:** high · **Before:** B-017
-
-Run `Protocol.cpp` and the command table natively (PlatformIO `native`
-environment, fake `Stream`, stubbed `StateMachine`/`millis`) and replay the
-transcripts in `protocol/transcripts/` against it: each request must produce
-exactly the recorded response lines. The `firmware` field of each case says how
-the stub behaves (`started`, `outcome`, `value`), `pi_raw` steps are fed byte by
-byte, `board: STATUS …` lines between answers mean 300 ms passed, and
-`legacy: true` cases are skipped. One way to share the YAML loader with the
-Python side: build a small native executable that reads stdin and writes stdout,
-and drive it from pytest with the same transcripts. Only behaviour-neutral restructuring is allowed to make the code
-testable (for example moving `addCommands()` out of `main.cpp`). Add native tests
-for `WireProtocol` encoding as well.
-
-The check against the real board is split out into B-028, so this item
-doesn't need the machine.
-
-**Done when:** `pio test -e native` (or the stdin/stdout replay) passes against the same transcripts as B-015 on the current firmware and runs in CI (B-013).
-
 ## B-017: Shared protocol spec with generated code
 **Area:** protocol · **Priority:** high · **After:** B-015, B-016
 
@@ -104,7 +84,11 @@ generated names, ranges and codes. `BarBotState_t` stays one enum; its error
 entries take their values from the generated header. Python version gates
 (`supports_*`) are generated from `since`.
 
-**Done when:** both sides use the generated files, the "Changes that touch both sides" table in `CLAUDE.md` is replaced by a pointer to the spec, CI fails when generated files are out of date, and **B-015 and B-016 pass unchanged**.
+The transcripts don't pin parameter limits yet: in B-016, making `Draft` accept
+0 g still passed every test. Generate boundary transcript cases from the spec's
+min/max (just inside and just outside each limit), so both replays check them.
+
+**Done when:** both sides use the generated files, the "Changes that touch both sides" table in `CLAUDE.md` is replaced by a pointer to the spec, CI fails when generated files are out of date, boundary cases for every parameter exist, and **B-015 and B-016 pass unchanged**.
 
 ## B-018: Scriptable fake mainboard and protocol error scenarios
 **Area:** raspberry tests, protocol · **Priority:** high · **After:** B-017

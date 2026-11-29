@@ -56,4 +56,4 @@ barbot-demo                                      # run the GUI against the mocku
 - Add type hints and a short docstring to every public method. This matches the existing code.
 - Use `logging` (module level), never `print`, except in the CLI tools.
 - Keep new logic testable without hardware. Use `MainboardConnectionMockup` and add tests under `barbot/test/logic` or `barbot/test/gui` (`qtbot` fixture).
-- When the code calls a firmware command, check that its name and parameter count match `firmware/mainboard/src/main.cpp`, and update the mockup's `commands` table as well.
+- When the code calls a firmware command, check that its name and parameter count match `addCommands()` in `firmware/mainboard/src/ProtocolCommands.cpp`, and update the mockup's `commands` table as well.

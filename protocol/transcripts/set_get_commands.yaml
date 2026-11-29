@@ -1,5 +1,5 @@
 # Set commands answer ACK or NAK, Get commands answer "ACK <name> <value>".
-# Firmware: addSetCommand()/addGetCommand() in firmware/mainboard/src/main.cpp (v4.6.0)
+# Firmware: addSetCommand()/addGetCommand() in firmware/mainboard/src/ProtocolCommands.cpp (main.cpp at v4.6.0)
 
 - name: platform_led_success
   description: Set the platform LED mode (0..9), waits for the balance board

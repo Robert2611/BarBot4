@@ -27,15 +27,31 @@ cd firmware/balance   && pio run -e atmega_usbasp     # AVR boards: CI builds th
   ```bash
   cd firmware && (cd mainboard && pio run) && for b in balance mixer crusher sugar straw; do (cd $b && pio run -e atmega_usbasp) || break; done
   ```
-  There are no firmware unit tests, so a clean build of all six is the check. The first build downloads the toolchains (several minutes for the ESP32).
+  The first build downloads the toolchains (several minutes for the ESP32). `pio run` in `mainboard/` builds only `esp32dev` (`default_envs`), and the release workflow relies on that.
 - **ESP32 platform pin:** the mainboard pins `espressif32@^6.12.0` (Arduino-ESP32 core 2.x). Core 3.x (platform 7+) removed `ledcSetup`/`ledcAttachPin`, which `StateMachine.cpp` uses. Don't unpin it unless you also port the LEDC calls.
 - **Size check:** the `board = usbasp` definition has ATmega8 limits, so each `atmega_usbasp` env overrides them with `board_upload.maximum_size = 32768` and `board_upload.maximum_ram_size = 2048` (ATmega328p, no bootloader). Keep these when adding a board.
 - **Dev envs:** the `arduinonano` envs are for developing on a Nano. Their `upload_port`/`monitor_port` are hard-coded Windows COM ports, so leave them alone unless asked.
 - **Version:** `shared/Version.h` holds a placeholder `FIRMWARE_VERSION` (`v99.99.99`). Format: `v<major>.<minor>.<patch>`.
 
+## Native tests (mainboard, no hardware)
+
+The `native` env in `mainboard/platformio.ini` builds the protocol code for the host. `host/fakes/` replaces Arduino, `Wire` and the ESP32 libraries.
+
+```bash
+cd firmware/mainboard
+python -m pytest host/replay     # replays protocol/transcripts/ against Protocol.cpp + ProtocolCommands.cpp
+pio test -e native               # Unity tests in test/ (WireProtocol encoding)
+```
+
+- **Transcript replay:** `host/replay/replay.cpp` links the real `Protocol.cpp` and `ProtocolCommands.cpp` with stubbed `StateMachine`, `BalanceBoard` and `LEDController` methods. `test_firmware_replay.py` builds it (`pio run -e native`) and drives it over stdin/stdout. Each case's `firmware` field sets how the stubs behave. The firmware must answer with exactly the recorded lines (rules in the test's docstring). Needs `pytest` and `pyyaml`.
+- **Stubs:** when `ProtocolCommands.cpp` calls a new `StateMachine`/`BalanceBoard`/`LEDController` method, add a stub to `replay.cpp`, or the native build fails to link. Give stub variables a `stub_` prefix: inside the stubbed methods, a plain name like `ping_result` means the real class's private member.
+- **What it doesn't cover:** the real `StateMachine` (movement, pumps, I2C to the boards) and the timing of real hardware. The real-board check is B-028.
+- **Folder name:** don't name a folder in `mainboard/` `native`. PlatformIO then takes it for the `native` platform and fails with "Unknown development platform".
+
 ## Mainboard architecture
 
-- **Two tasks:** `main.cpp` starts a FreeRTOS task on core 0 that handles the Bluetooth protocol and the LEDs. `loop()` on core 1 runs `StateMachine::update()`.
+- **Two tasks:** `main.cpp` starts a FreeRTOS task on core 0 that handles the Bluetooth protocol and the LEDs (`updateProtocol()` in `ProtocolCommands.cpp`, then the LED update). `loop()` on core 1 runs `StateMachine::update()`.
+- **Command table:** `src/ProtocolCommands.cpp` holds `addCommands()` (every Pi command with its parameter checks) and `updateProtocol()`. They are kept out of `main.cpp` so the native replay can build them.
 - **Non-blocking:** `StateMachine` (`BarBotState_t`) is a non-blocking state machine. The `start_*()` methods set the state, and `update()` advances it. Don't add blocking waits to `update()`.
 - **Board classes:** each extension board has a wrapper class (`BalanceBoard`, `MixerBoard`, …) built on `WireProtocol`.
 - **Config:** pins, positions (mm from home), weight limits and timeouts are in `include/Configuration.h`.
@@ -60,7 +76,7 @@ The protocol is plain text over Bluetooth serial. The device name is `"Bar Bot 4
 - **Error codes:** they come from `BarBotState_t` values above `Error = 32`.
 
 To add a command:
-1. Register it in `addCommands()` in `main.cpp` and validate the parameter count and ranges.
+1. Register it in `addCommands()` in `src/ProtocolCommands.cpp` and validate the parameter count and ranges. Add a success and a failure case to `protocol/transcripts/` (both sides replay them), and stubs to `host/replay/replay.cpp` for any new hardware calls.
 2. Mirror it on the Python side (see "Changes that touch both sides" in the root `CLAUDE.md`).
 3. Add new error states at the end of `BarBotState_t`. Never insert or reorder them, because Python maps them by number.
 
