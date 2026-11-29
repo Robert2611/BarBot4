@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-029.
+free ID; IDs are never reused. The next free ID is B-030.
 
 ## Test strategy (agreed 2026-11-28)
 

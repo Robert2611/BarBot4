@@ -58,6 +58,44 @@ test enforces this).
 
 A PR should be green before it is merged. When you add a new kind of check, add it as a job there.
 
+## Automatic review and merge
+
+Pull requests from `claude/*` branches merge without a human review:
+
+1. **Review:** `.github/workflows/claude-review.yml` runs an independent Claude
+   on every push to a PR from a branch of this repository (never forks). It
+   follows `.github/REVIEW.md`, posts inline comments (**Blocking:** or **Nit:**)
+   and a summary comment. The "Claude review" check fails if anything blocks.
+2. **Fixing:** the agent that opened the PR subscribes to its activity and
+   handles every review comment:
+   - fix it and push, or reply why not
+   - resolve the thread once it's handled, including nits
+   - never skip or weaken a test to get green
+   Each push starts the next review round.
+3. **Merging:** `.github/workflows/auto-merge.yml` turns on GitHub auto-merge for
+   `claude/*` PRs. GitHub merges once every required check is green and every
+   conversation is resolved. Agents never merge or approve.
+4. **Round limit:** after 3 rounds without passing, the review check stays red
+   and the PR gets the label `needs-human`. A human then reviews and merges by
+   hand.
+5. **Changes to the reviewer:** the review action only runs when
+   `claude-review.yml` is identical to the version on `master`. A PR that
+   changes it gets a red check and `needs-human`, so a PR can never change its
+   own reviewer.
+
+PRs from other branches get the review too, but are merged by hand. Merging is
+not releasing: releases still need a tag pushed by a human (see Releases).
+
+**One-time setup (repository settings, done by the owner):**
+- Secret `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`).
+- Settings → General → Pull Requests: "Allow auto-merge".
+- A ruleset (or branch protection) for `master`:
+  - require status checks: all CI jobs ("Python tests (3.11)", "Python tests (3.13)", the six "Firmware build (…)", "Firmware native tests") and "Claude review"
+  - require conversation resolution before merging
+  - no required approvals: agents never approve, and the owner can't approve PRs opened under their own account
+
+  The auto-merge workflow refuses to run while `master` doesn't require these checks.
+
 ## Releases
 
 Pushing a tag runs `.github/workflows/raspberry_archive.yml`. The workflow:
