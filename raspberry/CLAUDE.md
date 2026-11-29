@@ -28,7 +28,7 @@ barbot-demo                                      # run the GUI against the mocku
   - `idle_task.py`: work queued for the idle state.
 - **`logic/communication/`:**
   - `mainboard.py`: `Mainboard` implements `do`/`set`/`get` with retries (`MAX_RETRIES = 3`) on top of a `MainboardConnection`.
-  - `connection/bluetooth.py`: the real connection. It uses native RFCOMM sockets and finds the mainboard with `bluetoothctl`.
+  - `connection/bluetooth.py`: the real connection. It uses native RFCOMM sockets and finds the mainboard with `bluetoothctl`. It keeps a receive buffer: `read_line()` returns every line once and in order, however the bytes arrive. Only a `STATUS` heartbeat followed by a newer complete line is dropped, so heartbeats that pile up while idle don't queue up (`test_bluetooth_connection.py`).
   - `connection/mockup.py`: the demo/test connection. Its `commands` table lists every firmware command with its type and parameter count, and `command_history` records what was sent.
   - `common.py`: protocol enums and codes that must match the firmware (see the table in the root `CLAUDE.md`).
 - **`logic/config/`:**

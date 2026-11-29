@@ -10,12 +10,16 @@ from ..common import RawResponse, ResponseTypes
 logger = logging.getLogger(__name__)
 
 CONNECTION_TIMEOUT = 1
+# a line without line end longer than this is discarded as garbage
+MAX_LINE_LENGTH = 4096
 
 class MainboardConnectionBluetooth(MainboardConnection):
     """Implementation of the MaimboardConnection using native bluetooth sockets"""
     def __init__(self):
         self._conn : socket.socket = None
         self._is_connected = False
+        # received bytes that were not returned as a line yet
+        self._buffer = b''
 
     @staticmethod
     def _get_known_devices() -> list[str]:
@@ -94,42 +98,51 @@ class MainboardConnectionBluetooth(MainboardConnection):
             logger.error("Failed to pair/trust device %s: %s", mac_address, e)
             return False
 
-    def _read_line_unsave(self):
-        data = b''
-        # make sure to read everything there is
+    def _read_line_unsave(self) -> str:
+        """Return the next line from the receive buffer, receiving more data if needed.
+
+        Every line is returned once and in order, also when several lines
+        arrive in one chunk or one line is split across chunks. Only a STATUS
+        heartbeat that is followed by another complete line is skipped: the
+        newer line supersedes it, and this keeps heartbeats that piled up
+        while nobody was reading from queueing up (the board sends one every
+        300 ms). Empty lines are skipped.
+        """
         while True:
-            # read up to 1024 bytes
+            line = self._pop_line()
+            if line is not None:
+                return line
             received = self._conn.recv(1024)
             if not received:
                 raise ConnectionError("Connection closed by peer")
-            data += received
-            # we received a new line character
-            if data[-1:] == b'\n':
-                break
-            # arbitrary limit to prevent infinite loops on corrupted data
-            if len(data) > 4096:
-                logger.warning("read_line: Buffer overflow, more than 4096 bytes read!")
-                break
-                
-        try:
-            decoded_data: str = data.decode('utf-8', errors='replace')
-        except UnicodeDecodeError as e:
-            logger.debug("Decoding received bytes failed: %s", e, exc_info=True)
-            decoded_data = ''
-        # normalize and split into lines, drop empty trailing item from split
-        lines = decoded_data.replace('\r', '').split('\n')
-        # remove empty strings
-        non_empty = [l for l in lines if l != '']
-        if len(non_empty) == 0:
-            logger.debug("_read_line_unsave: no non-empty lines received: %r", repr(decoded_data))
-            return ''
-        # return the last non-empty line
-        return non_empty[-1]
+            self._buffer += received
+            if b'\n' not in self._buffer and len(self._buffer) > MAX_LINE_LENGTH:
+                logger.warning("read_line: no line end in %i bytes, discarding them", len(self._buffer))
+                self._buffer = b''
+                return ''
+
+    def _pop_line(self) -> Optional[str]:
+        """Take the next line from the receive buffer, None if there is no complete line."""
+        while b'\n' in self._buffer:
+            raw, self._buffer = self._buffer.split(b'\n', 1)
+            line = raw.decode('utf-8', errors='replace').replace('\r', '').strip()
+            if line == '':
+                continue
+            if line.split()[0] == ResponseTypes.STATUS.name and self._has_complete_line():
+                # a newer line is already there, this heartbeat is stale
+                continue
+            return line
+        return None
+
+    def _has_complete_line(self) -> bool:
+        """Whether the receive buffer holds a complete line that is not empty."""
+        complete_lines = self._buffer.split(b'\n')[:-1]
+        return any(line.strip() for line in complete_lines)
 
     def read_line(self) -> str:
-        """Read the last line that was received on the manboard connection.
+        """Read the next line received on the mainboard connection.
         This command is blocking!
-        :returns: The last line received. None, if the mainboard is not connected."""
+        :returns: The next line received. None, if the mainboard is not connected."""
         if self._conn is None:
             self._is_connected = False
             return None
@@ -152,6 +165,7 @@ class MainboardConnectionBluetooth(MainboardConnection):
         mac_address = identifier
         if self._conn is not None:
             self._conn.close()
+        self._buffer = b''
         try:
             # Create a native Bluetooth RFCOMM socket
             self._conn = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
@@ -195,6 +209,7 @@ class MainboardConnectionBluetooth(MainboardConnection):
                 pass
             self._conn = None
         self._is_connected = False
+        self._buffer = b''
 
     @property
     def is_connected(self) -> bool:
