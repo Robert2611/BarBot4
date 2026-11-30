@@ -1,4 +1,6 @@
 import logging
+import math
+import re
 from .common import (
     ErrorType, CommunicationResult, RawResponse, ResponseTypes, 
     FirmwareVersion, decode_firmware_version, is_mainboard_error
@@ -6,6 +8,29 @@ from .common import (
 from .connection import MainboardConnection
 
 MAX_RETRIES = 3
+
+_INTEGER_TEXT = re.compile(r"-?[0-9]+")
+
+
+def format_parameter(parameter) -> str | None:
+    """Format a command parameter the way the firmware reads it, or return None.
+
+    The firmware ends a line at "." or "\\r", splits parameters at spaces and
+    reads them with atoi, so only whole numbers can be sent. Whole floats
+    (200.0) are sent as integers; anything else is refused (B-027).
+    """
+    if isinstance(parameter, bool):
+        return None
+    if isinstance(parameter, int):
+        return str(parameter)
+    if isinstance(parameter, float):
+        if math.isfinite(parameter) and parameter.is_integer():
+            return str(int(parameter))
+        return None
+    if isinstance(parameter, str) and _INTEGER_TEXT.fullmatch(parameter):
+        return parameter
+    return None
+
 
 class Mainboard:
     """Class representing the mainboard of the barbot, it is used to handle the communication"""
@@ -66,7 +91,7 @@ class Mainboard:
         """Find available mainboards, get the first one """
         return self._connection.find_bar_bot()
 
-    def send_command_and_read_response(self, command, *parameters:str) -> CommunicationResult:
+    def send_command_and_read_response(self, command, *parameters: int | str) -> CommunicationResult:
         """Send a command and read back its response from the mainboard.
         
         :param command: Command name
@@ -102,7 +127,7 @@ class Mainboard:
                 result.error = ErrorType.WRONG_ANSWER
         return result
 
-    def do(self, command, *parameters:str) -> CommunicationResult:
+    def do(self, command, *parameters: int | str) -> CommunicationResult:
         """
         Send a DO command to the controller and wait for it to finish
         
@@ -141,7 +166,7 @@ class Mainboard:
         # if it failed, the last error is still in the result variable
         return result
 
-    def set(self, command, *parameters:str) -> CommunicationResult:
+    def set(self, command, *parameters: int | str) -> CommunicationResult:
         """
         Send a SET command to the controller
         
@@ -163,7 +188,7 @@ class Mainboard:
         # if it failed, the last error is still in the result variable
         return result
 
-    def get(self, command, *parameters:str) -> CommunicationResult:
+    def get(self, command, *parameters: int | str) -> CommunicationResult:
         """
         Send a GET command to the controller
         
@@ -192,13 +217,20 @@ class Mainboard:
         """Send a command to abort the currently running command"""
         self.send_command("ABORT")
 
-    def send_command(self, command, *parameters:str):
+    def send_command(self, command, *parameters: int | str) -> bool:
         """Send a command to the mainboard.
-        This will not wait for any response."""
+        This will not wait for any response.
+        Parameters must be whole numbers, see format_parameter(); otherwise
+        nothing is sent and False is returned."""
+        formatted = [format_parameter(p) for p in parameters]
+        if None in formatted:
+            logging.error(
+                "Refused to send '%s' with parameters %r: the firmware only reads whole numbers",
+                command, parameters,
+            )
+            return False
         if self.is_connected:
-            line = command
-            for p in parameters:
-                line += " " + str(p)
+            line = " ".join([command, *formatted])
             if command != "IsIdle":
                 logging.debug("-> '%s'", line)
             try:

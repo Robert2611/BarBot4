@@ -23,7 +23,7 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-030 (hardware run) → B-027 → B-017 →
+Work order: B-030 (hardware run) → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
@@ -60,17 +60,6 @@ for two equal answers. Covered by `firmware/mainboard/test/test_state_machine`.
 Open: flash the board, run the hardware replay (the strict xfail on
 `mix_success` then fails because the case passes), and remove `mix_success`
 from `KNOWN_FIRMWARE_BUGS`.
-
-## B-027: The Pi could send decimal numbers the firmware splits
-**Area:** raspberry, protocol · **Priority:** medium
-
-The firmware ends a line at `.` as well as `\r` (transcript `dot_ends_a_line`):
-`SetSpeed 200.5` runs `SetSpeed 200` and then answers `NAK 5`, which arrives as
-the answer to the next command. `Mainboard.send_command()` formats parameters with
-`str()`, so a float from the config or a calculation would be sent as is. Today
-every call site passes integers.
-
-**Done when:** `Mainboard.send_command()` refuses (or rounds and logs) non-integer parameters, with a test. B-017 can then take over parameter types and ranges from the spec.
 
 ## B-017: Shared protocol spec with generated code
 **Area:** protocol · **Priority:** high · **After:** B-015, B-016
