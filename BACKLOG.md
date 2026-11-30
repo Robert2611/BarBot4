@@ -24,7 +24,7 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-020 → B-021 → B-017 → B-032 → B-023.
+B-021 → B-017 → B-032 → B-023.
 B-030 still needs its hardware run. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
@@ -73,17 +73,6 @@ The transcripts don't pin parameter limits yet: in B-016, making `Draft` accept
 min/max (just inside and just outside each limit), so both replays check them.
 
 **Done when:** both sides use the generated files, the "Changes that touch both sides" table in `CLAUDE.md` is replaced by a pointer to the spec, CI fails when generated files are out of date, boundary cases for every parameter exist, and **B-015 and B-016 pass unchanged**.
-
-## B-020: Dialog table tests
-**Area:** raspberry tests, GUI · **Priority:** high · **After:** B-018 (not B-032)
-
-One table, one test per row: mainboard situation → `UserMessageType` shown →
-text and buttons in the busy view → what each button does next (commands sent,
-state reached). Cover all 19 `UserMessageType` values, abort at every step,
-glass removed while drafting, and each board missing. Use `qtbot.waitUntil`
-instead of fixed sleeps.
-
-**Done when:** every `UserMessageType` has a row, and each row drives the real `BarBot` and `MainWindow` with the scriptable fake mainboard.
 
 ## B-021: GUI user flow tests
 **Area:** raspberry tests, GUI · **Priority:** medium · **After:** B-018

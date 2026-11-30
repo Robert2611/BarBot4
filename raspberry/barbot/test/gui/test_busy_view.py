@@ -152,8 +152,6 @@ def test_busy_view_message_handling_all_variants(qtbot, mock_barbot, mock_recipe
     messages = [
         UserMessageType.PLACE_GLAS,
         UserMessageType.MIXING_DONE_REMOVE_GLAS,
-        UserMessageType.ASK_FOR_STRAW,
-        UserMessageType.ASK_FOR_ICE,
         UserMessageType.STRAWS_EMPTY,
         UserMessageType.CLEANING_ADAPTER,
         UserMessageType.I2C_ERROR,

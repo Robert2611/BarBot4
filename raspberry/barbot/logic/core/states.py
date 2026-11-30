@@ -263,11 +263,8 @@ class BarBotState(ABC):
         # remove message
         self._context.remove_message()
 
-        # check user input
-        if self._context.user_input != UserInputType.UNDEFINED:
-            return True
-
-        return False
+        # only "Erneut versuchen" tries again, "Egal" goes on without a straw
+        return self._context.user_input == UserInputType.YES
 
 
 class ConnectingState(BarBotState):
@@ -480,12 +477,16 @@ class MixingState(BarBotState):
         self._context.reset_user_input()
 
         # Process each recipe item
+        # an ingredient the user gave up on (empty, glass removed, an error)
+        # stops the cocktail: no ice, no straw, not counted as made
+        stopped = False
         for item in self._context.current_mixing_options.recipe.items:
             if self._context.should_abort_mixing:
                 break
 
             self._context.current_recipe_item = item
             if not self._draft_one(item):
+                stopped = True
                 break
 
             progress += 1
@@ -495,6 +496,7 @@ class MixingState(BarBotState):
         if (
             self._context.current_mixing_options.add_ice
             and not self._context.should_abort_mixing
+            and not stopped
         ):
             ice_to_add = self._config.ice_amount
             while True:
@@ -517,6 +519,7 @@ class MixingState(BarBotState):
         if (
             self._context.current_mixing_options.add_straw
             and not self._context.should_abort_mixing
+            and not stopped
         ):
             while True:
                 if self._context.should_abort_mixing:
@@ -530,8 +533,8 @@ class MixingState(BarBotState):
             progress += 1
             self._context.mixing_progress = progress
 
-        # Mixing complete only if not aborted
-        if not self._context.should_abort_mixing:
+        # Mixing complete only if not aborted or stopped
+        if not self._context.should_abort_mixing and not stopped:
             self._finish_mixing()
 
         return IdleState

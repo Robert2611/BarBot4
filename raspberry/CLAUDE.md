@@ -30,7 +30,7 @@ barbot-demo                                      # run the GUI against the mocku
 - **`logic/communication/`:**
   - `mainboard.py`: `Mainboard` implements `do`/`set`/`get` with retries (`MAX_RETRIES = 3`) on top of a `MainboardConnection`. Retries only happen before the board acknowledged a command: once a Do command got its `ACK`, the Pi never sends it again and only waits for `DONE` or `ERROR`, skipping its heartbeats and up to `MAX_UNEXPECTED_LINES` other lines in a row (noise, stale answers). `ERROR` codes are read as numbers (`ErrorType` 33 and up). Unparseable lines are `ResponseTypes.INVALID` (→ `WRONG_ANSWER`); only a missing line or lost connection is `COMM_ERROR`. Parameters must be whole numbers (`int`, integer text, or a whole `float`): the firmware ends a line at `.`, so `send_command()` refuses anything else and logs an error (`format_parameter()`).
   - `connection/bluetooth.py`: the real connection. It uses native RFCOMM sockets and finds the mainboard with `bluetoothctl`. It keeps a receive buffer: `read_line()` returns every line once and in order, however the bytes arrive. Only a `STATUS` heartbeat followed by a newer complete line is dropped, so heartbeats that pile up while idle don't queue up (`test_bluetooth_connection.py`).
-  - `connection/mockup.py`: the demo/test connection. Its `commands` table lists every firmware command with its type and parameter count, and `command_history` records what was sent. It waits in real time by default (`barbot-demo`); tests pass `clock=InstantClock()` so commands take their duration in simulated time without waiting. `script(command, *answers)` makes the next send of a command answer with exactly the given lines (NAK, ERROR with any code, garbage, heartbeats, `NO_ANSWER`, `DISCONNECT`); `sent_lines` records what the Pi sent and `on_read_line` runs before each read. `test_scripted_mainboard.py` and `test_state_protocol_errors.py` use it. Wait for the bot in GUI tests with `qtbot.waitUntil`, not `time.sleep`.
+  - `connection/mockup.py`: the demo/test connection. Its `commands` table lists every firmware command with its type and parameter count, and `command_history` records what was sent. It waits in real time by default (`barbot-demo`); tests pass `clock=InstantClock()` so commands take their duration in simulated time without waiting. `script(command, *answers)` makes the next send of a command answer with exactly the given lines (NAK, ERROR with any code, garbage, heartbeats, `NO_ANSWER`, `DISCONNECT`, and `HOLD`, which keeps a command running until the Pi sends its next line, e.g. `ABORT`); `sent_lines` records what the Pi sent and `on_read_line` runs before each read. `test_scripted_mainboard.py` and `test_state_protocol_errors.py` use it. Wait for the bot in GUI tests with `qtbot.waitUntil`, not `time.sleep`.
   - `common.py`: protocol enums and codes that must match the firmware (see the table in the root `CLAUDE.md`).
 - **`logic/config/`:**
   - `BarBotConfig`: machine settings. `pump_power` and `pump_power_sirup` are percentages 1..100 (`PUMP_POWER_MIN`/`PUMP_POWER_MAX`), the range the mainboard's `SetPumpPower` accepts. `load()` limits stored values to that range with a warning, and the settings screen uses the same constants.
@@ -74,6 +74,17 @@ BARBOT_HARDWARE=30:AE:A4:9C:9E:7A python -m pytest -rs barbot/test/hardware  # P
   - `crusher_cover_open`: glass on the platform, crusher cover open. Runs `crush_cover_open`.
   - `board_starting`: `test_commands_ignored_during_startup_on_hardware`. Move the platform to the far end (`Move 800`), start the test, switch the board off once it has connected and on again right away. Homing from the far end takes about 10 s. Windows needs about 15 s to reconnect when the board was off for 5 s, so a long power-off misses the window. The failure message prints a timeline.
 - **What it relaxes:** heartbeat counts, and numbers that depend on the machine (weights, connected boards, the weight left in an `ERROR`). Everything else must match the transcript exactly.
+
+## Dialog table (GUI)
+
+`barbot/test/gui/test_dialogs.py` has one row per dialog: the mainboard
+situation, the `UserMessageType` shown, its text and buttons, the button the
+user presses and what follows (commands sent, orders saved, back to idle). Every
+row runs the real `BarBot` and `MainWindow` on the scriptable fake mainboard; a
+test checks that every `UserMessageType` has a row, so a new message needs one.
+It also aborts every running step (draft, stirring, ice, straw, cleaning). The
+state machine's own waits run on a fake `time` (`FastTime`), and the screen is
+recorded on every message, so short-lived messages are checked too.
 
 ## Coverage (CI)
 

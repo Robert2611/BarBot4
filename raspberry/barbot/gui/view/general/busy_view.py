@@ -112,18 +112,6 @@ class BusyView(View):
                     )
                     message_label.setText(text)
 
-        elif message == UserMessageType.ASK_FOR_STRAW:
-            message_label.setText("Möchtest du einen Strohhalm haben?")
-
-            add_button("Ja", UserInputType.YES)
-            add_button("Nein", UserInputType.NO)
-
-        elif message == UserMessageType.ASK_FOR_ICE:
-            message_label.setText("Möchtest du Eis in deinem Cocktail haben?")
-
-            add_button("Ja", UserInputType.YES)
-            add_button("Nein", UserInputType.NO)
-
         elif message == UserMessageType.STRAWS_EMPTY:
             message_label.setText("Strohhalm konnte nicht hinzugefügt werden.")
 
