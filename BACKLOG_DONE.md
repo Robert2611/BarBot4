@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-027: The Pi could send decimal numbers the firmware splits
-**Area:** raspberry, protocol · **Closed:** 2026-11-30 in PR #TBD
+**Area:** raspberry, protocol · **Closed:** 2026-11-30 in PR #20
 
 The firmware ends a line at `.` as well as `\r` (transcript `dot_ends_a_line`):
 `SetSpeed 200.5` runs `SetSpeed 200` and then answers `NAK 5`, which arrives as
