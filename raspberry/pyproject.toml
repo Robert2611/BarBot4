@@ -35,4 +35,7 @@ include-package-data = true
 
 [tool.pytest.ini_options]
 testpaths = ["barbot/test"]
-markers = ["timeout: mark test to fail after a timeout"]
+markers = [
+    "timeout: mark test to fail after a timeout",
+    "hardware: needs the real mainboard, skipped unless BARBOT_HARDWARE is set (B-028)",
+]

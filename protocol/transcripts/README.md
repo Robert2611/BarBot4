@@ -13,6 +13,11 @@ against them:
   natively with stubbed hardware. The firmware must answer with exactly the
   recorded lines.
 
+- **Real board** (`raspberry/barbot/test/hardware/`, run by hand): the Pi
+  lines are sent to a connected mainboard, which must answer as recorded,
+  apart from heartbeat counts and machine dependent numbers. Cases that need
+  liquid or a hardware fault are left out.
+
 If both sides pass, a new Pi app still works with a mainboard running v4.6.0,
 and new mainboard firmware still works with the current Pi app.
 

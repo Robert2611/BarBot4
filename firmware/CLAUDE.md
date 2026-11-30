@@ -49,7 +49,7 @@ pio test -e native               # Unity tests in test/ (WireProtocol encoding, 
   - **Timeout:** each harness instruction must finish within 10 s. An endless loop in the firmware fails the case instead of hanging CI.
 - **Fakes:** `host/fakes/` formats numbers like the Arduino core on the 32-bit ESP32 (`println` ends with `\r\n`, `long` is 32 bits, floats use Arduino's rounding). `test/test_fakes` pins this, so extend it when the firmware starts printing a new kind of value.
 - **Stubs:** when `ProtocolCommands.cpp` calls a new `StateMachine`/`BalanceBoard`/`LEDController` method, add a stub to `replay.cpp`, or the native build fails to link. Give stub variables a `stub_` prefix: inside the stubbed methods, a plain name like `ping_result` means the real class's private member.
-- **What it doesn't cover:** the real `StateMachine` (movement, pumps, I2C to the boards) and the timing of real hardware. The real-board check is B-028.
+- **What it doesn't cover:** the real `StateMachine` (movement, pumps, I2C to the boards) and the timing of real hardware. The hardware replay in `raspberry/barbot/test/hardware/` runs the same transcripts against a real board (see `raspberry/CLAUDE.md`).
 - **Folder name:** don't name a folder in `mainboard/` `native`. PlatformIO then takes it for the `native` platform and fails with "Unknown development platform".
 
 ## Mainboard architecture
