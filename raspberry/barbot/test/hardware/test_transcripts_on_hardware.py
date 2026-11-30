@@ -15,7 +15,8 @@ After each case the board must stay quiet for a moment apart from heartbeats.
 
 The platform moves and the pumps run (dry). Cases that need a physical
 situation are skipped unless it is there: glass or no glass on the platform,
-an extension board. Cases that need a fault (a broken I2C bus, liquid, a
+an extension board. Situations the board can't report (the crusher cover
+open) are declared with BARBOT_HARDWARE_SETUP, see SETUPS. Cases that need a fault (a broken I2C bus, liquid, a
 board that has just been reset) are never run, see NOT_ON_HARDWARE.
 Known firmware bugs are expected failures, see KNOWN_FIRMWARE_BUGS.
 """
@@ -33,6 +34,8 @@ from ..protocol.transcripts import load_cases, sent_line
 from .board_link import BoardLink, open_board_link
 
 HARDWARE = os.environ.get("BARBOT_HARDWARE", "")
+# situations set up by hand for this run, comma separated (see SETUPS)
+HARDWARE_SETUP = {name.strip() for name in os.environ.get("BARBOT_HARDWARE_SETUP", "").split(",") if name.strip()}
 
 pytestmark = [
     pytest.mark.hardware,
@@ -45,6 +48,8 @@ ANSWER_TIMEOUT_SEC = 30
 QUIET_SEC = 1.0
 # the board sends a heartbeat at least this often
 HEARTBEAT_TIMEOUT_SEC = 2
+# how long the startup test keeps trying to connect while the board is power-cycled
+STARTUP_CONNECT_TIMEOUT_SEC = 180
 
 NOT_ON_HARDWARE = {
     "draft_success": "needs liquid",
@@ -54,14 +59,13 @@ NOT_ON_HARDWARE = {
     "sugar_success": "needs sugar",
     "draft_balance_communication": "needs a balance that stops sending data",
     "draft_i2c_error": "needs a broken I2C bus",
-    "straw_empty": "needs an empty straw dispenser",
+    "straw_empty": "the straw board has no empty detection yet (straw/src/main.cpp always reports success)",
     "mix_failed": "needs a mixer fault",
-    "crush_cover_open": "needs the crusher cover open",
     "crush_timeout": "needs a crusher fault",
     "sugar_timeout": "needs a sugar dispenser fault",
     "platform_led_balance_error": "needs a balance that doesn't answer",
     "get_connected_boards_i2c_error": "needs a broken I2C bus",
-    "commands_ignored_during_startup": "needs a board that is still homing after a reset",
+    "commands_ignored_during_startup": "has its own test, test_commands_ignored_during_startup_on_hardware",
     "connect_stamped_version": "describes a later release that stamps its version",
     "connect_legacy_firmware": "describes firmware older than v4.6.0",
 }
@@ -75,7 +79,13 @@ KNOWN_FIRMWARE_BUGS = {
 # what has to be on or at the machine for a case
 GLASS = "glass on the platform"
 NO_GLASS = "no glass on the platform"
+# situations the test can't detect, declared in BARBOT_HARDWARE_SETUP
+SETUPS = {
+    "crusher_cover_open": "the crusher cover open",
+    "board_starting": "the platform at the far end, and the board switched off and on once the test has connected",
+}
 NEEDS = {
+    "crush_cover_open": [BoardType.CRUSHER, GLASS, "crusher_cover_open"],
     "draft_ingredient_empty": [GLASS],
     "draft_aborted": [GLASS],
     "draft_glas_removed": [NO_GLASS],
@@ -137,10 +147,17 @@ class Board:
                 return line
 
     def command(self, line: str, timeout: float = 5) -> Optional[str]:
-        """Send a line and return the board's first answer that isn't a heartbeat"""
+        """Send a line and return the board's answer to it.
+        For the test's own setup only: answers to other commands (a late answer
+        to an earlier try) are skipped, which the replay never does."""
         self.link.drain()
         self.link.send_line(line)
-        return self.next_line(timeout)
+        name = line.split()[0]
+        deadline = time.monotonic() + timeout
+        while (answer := self.next_line(max(0.0, deadline - time.monotonic()))) is not None:
+            if len(answer.split()) > 1 and answer.split()[1] == name:
+                return answer
+        return None
 
     def run_to_end(self, line: str):
         """Send a Do command and wait for its DONE or ERROR"""
@@ -206,6 +223,9 @@ def skip_unless_possible(case: dict, board: Board):
         if isinstance(need, BoardType):
             if not board.connected_boards & (1 << need.value):
                 pytest.skip(f"needs the {need.name.lower()} board")
+        elif need in SETUPS:
+            if need not in HARDWARE_SETUP:
+                pytest.skip(f"needs {SETUPS[need]}, then BARBOT_HARDWARE_SETUP={need}")
         elif need in (GLASS, NO_GLASS) and board.has_glass() != (need == GLASS):
             pytest.skip(f"needs {need}")
 
@@ -217,15 +237,9 @@ def required_heartbeat(steps: list, index: int) -> bool:
     return all("board" in step and is_heartbeat(str(step["board"])) for step in steps)
 
 
-@pytest.mark.parametrize("case", CASES, ids=case_id)
-def test_transcript_on_hardware(case, board, request):
-    skip_unless_possible(case, board)
-    if case["name"] in KNOWN_FIRMWARE_BUGS:
-        request.applymarker(pytest.mark.xfail(reason=KNOWN_FIRMWARE_BUGS[case["name"]], strict=True))
-    for line in PREPARE.get(case["name"], []):
-        board.run_to_end(line)
+def replay(board: Board, case: dict):
+    """Send the case's Pi lines and check the board's answers"""
     board.link.drain()
-
     steps = case["exchange"]
     for index, step in enumerate(steps):
         where = f"step {index} {step!r}"
@@ -250,3 +264,67 @@ def test_transcript_on_hardware(case, board, request):
 
     unexpected = board.quiet_lines(QUIET_SEC)
     assert not unexpected, f"lines after the end of the transcript: {unexpected}"
+
+
+# Runs before the module's board fixture exists, so it gets the board while it
+# is still homing: it connects, waits until the board is switched off, and
+# reconnects as soon as it is back. Homing from the far end takes about 10 s,
+# a Bluetooth connect about 3 s.
+@pytest.mark.skipif("board_starting" not in HARDWARE_SETUP,
+                    reason=f"needs {SETUPS['board_starting']}, then BARBOT_HARDWARE_SETUP=board_starting")
+def test_commands_ignored_during_startup_on_hardware():
+    case = next(case for case in CASES if case["name"] == "commands_ignored_during_startup")
+    started = time.monotonic()
+    deadline = started + STARTUP_CONNECT_TIMEOUT_SEC
+    timeline = []
+
+    def note(event: str):
+        timeline.append(f"{time.monotonic() - started:6.1f} s  {event}")
+
+    def connect() -> BoardLink:
+        while True:
+            note("connecting")
+            try:
+                link = open_board_link(HARDWARE)
+                note("connected")
+                return link
+            except ConnectionError as error:
+                note(f"connect failed: {error}")
+                if time.monotonic() > deadline:
+                    raise
+
+    # wait for the power-off: the heartbeat stops
+    link = connect()
+    try:
+        while link.read_line(HEARTBEAT_TIMEOUT_SEC) is not None:
+            assert time.monotonic() < deadline, "the board was not switched off"
+    except ConnectionError:
+        pass
+    finally:
+        note("heartbeat stopped, board is off")
+        link.close()
+
+    link = connect()
+    try:
+        board = Board(link)
+        try:
+            replay(board, case)
+        except AssertionError as error:
+            note(f"replay failed: {str(error).splitlines()[0]}")
+            timeline_text = "\n".join(timeline)
+            if "ACK" in str(error):
+                pytest.fail("the board answered, so homing had already finished when the link came up: "
+                            f"move the platform to the far end (Move 800) and try again\n{timeline_text}")
+            raise AssertionError(f"{error}\n{timeline_text}") from error
+    finally:
+        link.close()
+
+
+@pytest.mark.parametrize("case", CASES, ids=case_id)
+def test_transcript_on_hardware(case, board, request):
+    skip_unless_possible(case, board)
+    if case["name"] in KNOWN_FIRMWARE_BUGS:
+        request.applymarker(pytest.mark.xfail(reason=KNOWN_FIRMWARE_BUGS[case["name"]], strict=True))
+    for line in PREPARE.get(case["name"], []):
+        board.run_to_end(line)
+    replay(board, case)
