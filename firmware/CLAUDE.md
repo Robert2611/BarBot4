@@ -40,7 +40,7 @@ The `native` env in `mainboard/platformio.ini` builds the protocol code for the 
 ```bash
 cd firmware/mainboard
 python -m pytest host/replay     # replays protocol/transcripts/ against Protocol.cpp + ProtocolCommands.cpp
-pio test -e native               # Unity tests in test/ (line handling, WireProtocol encoding, the fakes)
+pio test -e native               # Unity tests in test/ (line handling, the state machine, WireProtocol encoding, the fakes)
 ```
 
 - **Transcript replay:** `host/replay/replay.cpp` links the real `Protocol.cpp` and `ProtocolCommands.cpp` with stubbed `StateMachine`, `BalanceBoard` and `LEDController` methods. `test_firmware_replay.py` builds it and drives it over stdin/stdout. Each case's `firmware` field sets how the stubs behave. The firmware must answer with exactly the recorded lines (rules in the test's docstring). Needs `pytest` and `pyyaml`.
@@ -49,7 +49,8 @@ pio test -e native               # Unity tests in test/ (line handling, WireProt
   - **Timeout:** each harness instruction must finish within 10 s. An endless loop in the firmware fails the case instead of hanging CI.
 - **Fakes:** `host/fakes/` formats numbers like the Arduino core on the 32-bit ESP32 (`println` ends with `\r\n`, `long` is 32 bits, floats use Arduino's rounding). `test/test_fakes` pins this, so extend it when the firmware starts printing a new kind of value.
 - **Stubs:** when `ProtocolCommands.cpp` calls a new `StateMachine`/`BalanceBoard`/`LEDController` method, add a stub to `replay.cpp`, or the native build fails to link. Give stub variables a `stub_` prefix: inside the stubbed methods, a plain name like `ping_result` means the real class's private member.
-- **What it doesn't cover:** the real `StateMachine` (movement, pumps, I2C to the boards) and the timing of real hardware. The hardware replay in `raspberry/barbot/test/hardware/` runs the same transcripts against a real board (see `raspberry/CLAUDE.md`).
+- **State machine tests:** `test/test_state_machine` runs the real `StateMachine` and board classes against simulated extension boards (`Wire.on_transmission`/`Wire.on_request` in the fake `Wire`), a fake MCP23X17 and a stepper without timing (`host/fakes/AccelStepper.h`, one step per `run()`). Let the idle loop read the balance before starting a command, as on the machine, or the target weight is wrong.
+- **What it doesn't cover:** the timing of real hardware (acceleration, I2C and HX711 timing). The hardware replay in `raspberry/barbot/test/hardware/` runs the same transcripts against a real board (see `raspberry/CLAUDE.md`).
 - **Folder name:** don't name a folder in `mainboard/` `native`. PlatformIO then takes it for the `native` platform and fails with "Unknown development platform".
 
 ## Mainboard architecture

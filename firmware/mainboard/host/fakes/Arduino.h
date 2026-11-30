@@ -26,9 +26,20 @@ void delay(unsigned long ms);
 void yield();
 void pinMode(uint8_t pin, uint8_t mode);
 void digitalWrite(uint8_t pin, uint8_t value);
+int digitalRead(uint8_t pin);
+
+// ESP32 LEDC (PWM)
+double ledcSetup(uint8_t channel, double freq, uint8_t resolution_bits);
+void ledcAttachPin(uint8_t pin, uint8_t channel);
+void ledcWrite(uint8_t channel, uint32_t duty);
+
+#define bitWrite(value, bit, bitvalue) ((bitvalue) ? ((value) |= (1UL << (bit))) : ((value) &= ~(1UL << (bit))))
 
 // fake clock control for tests
 void fakeAdvanceMillis(unsigned long ms);
+// fake pins for tests: what digitalRead() returns, the last LEDC duty
+void fakeSetPinInput(uint8_t pin, int value);
+uint32_t fakeLedcDuty(uint8_t channel);
 
 template <class T> inline T min(T a, T b) { return b < a ? b : a; }
 template <class T> inline T max(T a, T b) { return a < b ? b : a; }
