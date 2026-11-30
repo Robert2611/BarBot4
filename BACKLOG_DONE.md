@@ -3,6 +3,22 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-014: Fake mainboard waits in real time
+**Area:** raspberry tests · **Closed:** 2026-11-30 in PR #21
+
+`MainboardConnectionMockup` uses `time.sleep` for DO/GET/SET durations, so
+scenario tests are slow and timing-dependent.
+
+**Done when:** tests can run the fake mainboard without real waiting (injectable clock or zero durations), and the existing suite gets faster without losing tests. `barbot-demo` keeps its realistic delays.
+
+**Resolution:** `MainboardConnectionMockup` takes a clock. `InstantClock`
+advances a simulated time in `sleep()` without waiting, so commands still
+"take" their durations but a test runs through them at once. The default
+`RealClock` keeps `barbot-demo` realistic. The GUI tests use `InstantClock` and
+`qtbot.waitUntil` instead of fixed sleeps; the suite went from about 19.5 s to
+5.5 s with no test removed. The state machine's own waits (for example
+`_delay_and_keep_communicating`) are unchanged.
+
 ## B-027: The Pi could send decimal numbers the firmware splits
 **Area:** raspberry, protocol · **Closed:** 2026-11-30 in PR #20
 
