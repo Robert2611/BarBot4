@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-010: Mainboard protocol buffer has no length check
-**Area:** firmware · **Closed:** 2026-11-30 in PR #TBD
+**Area:** firmware · **Closed:** 2026-11-30 in PR #17
 
 `Protocol::update()` in `firmware/mainboard/src/Protocol.cpp` copies every
 incoming character into `msg[PROTOCOL_MAX_MSG_SIZE]` (60 bytes) with
