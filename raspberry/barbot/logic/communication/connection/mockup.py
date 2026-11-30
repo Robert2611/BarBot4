@@ -1,8 +1,16 @@
 """Mockups for testing and demo"""
 
 import time
+from collections import deque
+from typing import Callable, Optional
+
 from .base import MainboardConnection
 from ..common import BoardType
+
+
+# script items besides answer lines (see MainboardConnectionMockup.script)
+NO_ANSWER = "<no answer>"
+DISCONNECT = "<disconnect>"
 
 
 class RealClock:
@@ -42,9 +50,16 @@ class MainboardConnectionMockup(MainboardConnection):
     The result of a GET command can be set.
     Pass clock=InstantClock() in tests to skip the delays; the default waits
     in real time, as barbot-demo needs.
+    Tests can script the answers to a command with script() (B-018).
     """
     def __init__(self, clock: RealClock | InstantClock | None = None):
         self.clock = clock if clock is not None else RealClock()
+        self._scripts: dict[str, deque] = {}
+        self._scripted_lines: deque = deque()
+        self._connected = True
+        self.sent_lines: list[str] = []
+        # called at the start of every read_line(), e.g. to play the user
+        self.on_read_line: Optional[Callable[[], None]] = None
         self._last_line_sent = None
         self._current_command = None
         self._last_received_time = None
@@ -95,6 +110,16 @@ class MainboardConnectionMockup(MainboardConnection):
         """Clear the list of commands that have been sent"""
         self._command_history = []
 
+    def script(self, command: str, *answers: str):
+        """Answer the next send of `command` with exactly these lines instead of
+        the normal behaviour. Each call scripts one more send of the command.
+        Besides lines (any text: NAK, ERROR with any code, garbage, heartbeats),
+        an answer can be NO_ANSWER (read_line() returns None, still connected)
+        or DISCONNECT (the connection is lost). After the scripted lines the
+        fake answers "STATUS IDLE" like an idle board."""
+        assert command in self.commands, f"unknown command {command}"
+        self._scripts.setdefault(command, deque()).append(list(answers))
+
     def set_result_for_getter(self, getter_command: str, value:int):
         """Set the result that the next call of a get command should return"""
         self._getter_results[getter_command] = int(value)
@@ -108,12 +133,26 @@ class MainboardConnectionMockup(MainboardConnection):
 
     def connect(self, identifier: str = "") -> bool:
         """Connect, return true if successful"""
+        self._connected = True
         return self.is_connected
 
     def disconnect(self):
         pass
 
-    def read_line(self) -> str:
+    def read_line(self) -> Optional[str]:
+        if self.on_read_line is not None:
+            self.on_read_line()
+        if not self._connected:
+            return None
+        if self._scripted_lines:
+            line = self._scripted_lines.popleft()
+            if line == NO_ANSWER:
+                return None
+            if line == DISCONNECT:
+                self._connected = False
+                self._scripted_lines.clear()
+                return None
+            return line
         if self._current_command is None:
             return "STATUS IDLE"
         self.time_since_last_command_sent = self.clock.time() - self._last_received_time
@@ -157,9 +196,10 @@ class MainboardConnectionMockup(MainboardConnection):
 
     @property
     def is_connected(self) -> bool:
-        return True
+        return self._connected
 
     def send(self, line:str):
+        self.sent_lines.append(line)
         self._last_line_sent = line
         line_items = line.split(" ")
         self._current_command = line_items[0]
@@ -169,3 +209,7 @@ class MainboardConnectionMockup(MainboardConnection):
         self._current_command_type, expected_parameter_count = self.commands[self._current_command]
         assert len(line_items) == expected_parameter_count + 1
         self._was_ack_sent = False
+        script = self._scripts.get(self._current_command)
+        if script:
+            self._scripted_lines = deque(script.popleft())
+            self._current_command = None

@@ -75,13 +75,14 @@ class TestMainboard(unittest.TestCase):
         self.mock_conn.is_connected = True
         self.mock_conn.read_line.return_value = "INVALID Command"
         msg = self.mainboard.read_message()
-        self.assertEqual(msg.message_type, ResponseTypes.COMM_ERROR)
+        # a line that isn't a message, not a lost connection (B-018)
+        self.assertEqual(msg.message_type, ResponseTypes.INVALID)
 
     def test_read_message_wrong_format(self):
         self.mock_conn.is_connected = True
         self.mock_conn.read_line.return_value = "ACK"
         msg = self.mainboard.read_message()
-        self.assertEqual(msg.message_type, ResponseTypes.COMM_ERROR)
+        self.assertEqual(msg.message_type, ResponseTypes.INVALID)
 
     def test_do_command_success(self):
         # Mock send_command_and_read_response for the initial call
@@ -152,11 +153,11 @@ class TestMainboard(unittest.TestCase):
              patch.object(Mainboard, 'read_non_status_message') as mock_read:
             
             mock_send.return_value = True
-            # Simulate "ERROR INGREDIENT_EMPTY"
+            # the firmware sends the error number: "ERROR TestCmd 33 0" (B-018)
             mock_read.return_value = MagicMock(
-                message_type=ResponseTypes.ERROR, 
+                message_type=ResponseTypes.ERROR,
                 command="TestCmd",
-                parameters=["INGREDIENT_EMPTY"]
+                parameters=["33", "0"]
             )
             
             res = self.mainboard.send_command_and_read_response("TestCmd")
