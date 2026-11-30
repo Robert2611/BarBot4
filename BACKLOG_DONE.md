@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-014: Fake mainboard waits in real time
-**Area:** raspberry tests · **Closed:** 2026-11-30 in PR #TBD
+**Area:** raspberry tests · **Closed:** 2026-11-30 in PR #21
 
 `MainboardConnectionMockup` uses `time.sleep` for DO/GET/SET durations, so
 scenario tests are slow and timing-dependent.
