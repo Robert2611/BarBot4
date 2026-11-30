@@ -22,6 +22,9 @@ class Order(NamedTuple):
 def get_order_from_json(data: dict):
     """Create a Order object from serialized json data dict.
     :param data: The parsed JSON data
-    :returns: A new Order with data from the JSON"""
+    :returns: A new Order with data from the JSON
+    :raises KeyError, TypeError, ValueError: if the data is not a valid order"""
+    if not isinstance(data, dict) or not isinstance(data['items'], list):
+        raise ValueError("an order is a mapping with a list of items")
     items = [OrderItem(line['amount'], line['ingredient']) for line in data['items']]
     return Order(data['recipe'], data['date'], items)

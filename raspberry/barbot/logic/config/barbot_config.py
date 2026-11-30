@@ -20,6 +20,16 @@ PUMP_POWER_MAX = 100
 _PUMP_POWER_FIELDS = ("pump_power", "pump_power_sirup")
 
 
+def _same_kind(value, default) -> bool:
+    """Whether a loaded value can replace the default: text for text, true/false
+    for flags, and any number (not a flag) for numbers"""
+    if isinstance(default, bool):
+        return isinstance(value, bool)
+    if isinstance(default, (int, float)):
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, type(default))
+
+
 # pylint: disable=locally-disabled, too-many-instance-attributes
 class BarBotConfig:
     """Configuration for the barbot"""
@@ -111,29 +121,44 @@ class BarBotConfig:
             return False
         return len(self.mac_address.strip()) == 17
 
-    def load(self, input_stream: TextIOWrapper = None):
-        """Load the config from file"""
-        # load data
-        result = True
-        data: dict[int, str]
+    def load(self, input_stream: TextIOWrapper = None) -> bool:
+        """Load the config from file.
+
+        A broken file never raises: unreadable files, broken YAML and values
+        of the wrong kind are logged as warnings and keep their defaults.
+        :returns: False only if there is no file to read"""
         try:
             if input_stream is not None:
-                data = yaml.safe_load(input_stream)
+                text = input_stream.read()
             else:
-                with open(self._filename, 'r', encoding="utf-8") as configfile:
-                    data = yaml.safe_load(configfile)
+                with open(self._filename, 'r', encoding="utf-8-sig") as configfile:
+                    text = configfile.read()
+        except UnicodeDecodeError as ex:
+            logging.warning("Config can't be read, using defaults: %s", ex)
+            text = ""
         except OSError:
-            result = False
-
-        # update config
-        if result is True:
-            # update fields with values from
-            if data is not None:
-                for field in self._fields:
-                    if field in data.keys():
-                        setattr(self, field, data[field])
-            self._limit_pump_power()
-        return result
+            return False
+        try:
+            data = yaml.safe_load(text.lstrip("\ufeff"))
+        except yaml.YAMLError as ex:
+            logging.warning("Config is not valid YAML, using defaults: %s", ex)
+            data = None
+        if data is None:
+            data = {}
+        if not isinstance(data, dict):
+            logging.warning("Config is not a mapping, using defaults: %r", data)
+            data = {}
+        for field in self._fields:
+            if field not in data:
+                continue
+            value = data[field]
+            default = getattr(BarBotConfig, field)
+            if _same_kind(value, default):
+                setattr(self, field, value)
+            else:
+                logging.warning("Config '%s' is %r, using %r", field, value, default)
+        self._limit_pump_power()
+        return True
 
     def _limit_pump_power(self):
         """Keep the pump power within what the mainboard accepts. Values outside

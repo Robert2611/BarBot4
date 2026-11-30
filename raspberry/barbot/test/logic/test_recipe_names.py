@@ -1,0 +1,217 @@
+"""Recipe names and their files: saving, renaming, deleting (B-019)."""
+import os
+from datetime import datetime
+
+import pytest
+from hypothesis import given, strategies as st
+
+from barbot.logic.config import get_ingredient_by_identifier
+from barbot.logic.config.ingredients import get_all_ingredients
+from barbot.logic.recipes import recipe_collection
+from barbot.logic.recipes.recipe import (
+    Recipe, RecipeItem, clean_recipe_name, load_recipe_from_file, recipe_file_name,
+)
+from barbot.logic.recipes.recipe_collection import RecipeCollection
+
+
+@pytest.fixture(name="dirs")
+def fixture_dirs(tmp_path, monkeypatch):
+    """Empty recipe folders for one test"""
+    folders = {name: tmp_path / name for name in ("recipes", "fixed", "old")}
+    for folder in folders.values():
+        folder.mkdir()
+    monkeypatch.setattr(recipe_collection, "recipes_directory", str(folders["recipes"]))
+    monkeypatch.setattr(recipe_collection, "fixed_recipes_directory", str(folders["fixed"]))
+    monkeypatch.setattr(recipe_collection, "old_recipes_directory", str(folders["old"]))
+    return folders
+
+
+def make_recipe(name: str, amount: int = 4) -> Recipe:
+    recipe = Recipe()
+    recipe.name = name
+    recipe.created = datetime(2024, 5, 17, 10, 59, 49)
+    recipe.items = [RecipeItem(get_ingredient_by_identifier("gin"), amount)]
+    return recipe
+
+
+def files(folder) -> list:
+    return sorted(os.listdir(folder))
+
+
+def reload_names(collection: RecipeCollection) -> list:
+    collection.load()
+    return sorted(r.name for r in collection._recipes)
+
+
+@pytest.mark.parametrize("name, cleaned", [
+    ("Mojito", "Mojito"),
+    ("Grüne Fee", "Grüne Fee"),
+    ("Piña Colada", "Piña Colada"),
+    ("Hey!", "Hey"),
+    ("AC/DC", "ACDC"),
+    ("../../etc/passwd", "....etcpasswd"),
+    ("  Space  ", "Space"),
+    ("Mai_Tai 2.0", "Mai_Tai 2.0"),
+    ("Mai-Tai", "Mai-Tai"),
+    ("Gin  &  Tonic", "Gin Tonic"),
+])
+def test_clean_recipe_name(name, cleaned):
+    assert clean_recipe_name(name) == cleaned
+    assert recipe_file_name(name) == cleaned + ".yaml"
+
+
+@pytest.mark.parametrize("name", ["Hey!", "AC/DC", "Grüne Fee", "  Space  ", "../../evil"])
+def test_saved_recipe_reloads_with_the_name_it_shows(dirs, name):
+    collection = RecipeCollection()
+    recipe = make_recipe(name)
+    assert collection.add(recipe)
+    # the name in memory is the one the file gets, so a reload shows the same
+    assert reload_names(collection) == [recipe.name]
+    assert files(dirs["recipes"]) == [recipe.name + ".yaml"]
+    # nothing written outside the recipes folder
+    assert files(dirs["fixed"]) == [] and files(dirs["old"]) == []
+
+
+@pytest.mark.parametrize("name", ["", "   ", "!!!", "/"])
+def test_name_without_usable_characters_is_refused(dirs, name):
+    collection = RecipeCollection()
+    assert not collection.add(make_recipe(name))
+    assert files(dirs["recipes"]) == []
+    assert collection._recipes == []
+
+
+def test_names_that_share_a_file_are_taken(dirs):
+    collection = RecipeCollection()
+    assert collection.add(make_recipe("Hey!", amount=4))
+    assert collection.name_is_taken("Hey?")
+    assert collection.name_is_taken("Hey")
+    assert not collection.name_is_taken("Hey you")
+
+
+def test_adding_a_name_that_shares_a_file_does_not_overwrite(dirs):
+    collection = RecipeCollection()
+    assert collection.add(make_recipe("Hey!", amount=4))
+    assert not collection.add(make_recipe("Hey?", amount=9))
+    recipe = load_recipe_from_file(str(dirs["recipes"]), "Hey.yaml")
+    assert recipe.items[0].amount == 4
+    assert len(collection._recipes) == 1
+
+
+def test_fixed_recipe_names_are_taken(dirs):
+    (dirs["fixed"] / "Mojito.yaml").write_text(make_recipe("Mojito").to_yaml(), encoding="utf-8")
+    collection = RecipeCollection()
+    collection.load()
+    assert collection.name_is_taken("Mojito")
+    assert not collection.add(make_recipe("Mojito"))
+    assert files(dirs["recipes"]) == []
+
+
+def test_a_recipe_does_not_block_its_own_name(dirs):
+    collection = RecipeCollection()
+    recipe = make_recipe("Hey")
+    collection.add(recipe)
+    assert not collection.name_is_taken("Hey", ignore=recipe)
+
+
+def test_rename_moves_the_old_file_away(dirs):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    collection.load()
+    original = collection._recipes[0]
+    # what the edit screen does (recipe_new_or_edit.py)
+    renamed = original.copy()
+    renamed.name = "Neu!"
+    collection.remove(original)
+    assert collection.add(renamed)
+    assert files(dirs["recipes"]) == ["Neu.yaml"]
+    assert files(dirs["old"]) == ["Alt_001.yaml"]
+    assert reload_names(collection) == ["Neu"]
+
+
+def test_removing_a_hand_made_file_moves_exactly_that_file(dirs):
+    # a file name the app would not create itself
+    (dirs["recipes"] / "Mai-Tai & Co.yaml").write_text(make_recipe("x").to_yaml(), encoding="utf-8")
+    collection = RecipeCollection()
+    collection.load()
+    recipe = collection._recipes[0]
+    assert recipe.name == "Mai-Tai & Co"
+    collection.remove(recipe)
+    assert files(dirs["recipes"]) == []
+    assert files(dirs["old"]) == ["Mai-Tai & Co_001.yaml"]
+
+
+def test_editing_a_hand_made_file_keeps_no_copy_behind(dirs):
+    (dirs["recipes"] / "Mai-Tai & Co.yaml").write_text(make_recipe("x").to_yaml(), encoding="utf-8")
+    collection = RecipeCollection()
+    collection.load()
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.items[0] = RecipeItem(edited.items[0].ingredient, 6)
+    collection.remove(original)
+    assert collection.add(edited)
+    assert files(dirs["recipes"]) == ["Mai-Tai Co.yaml"]
+    assert reload_names(collection) == ["Mai-Tai Co"]
+
+
+def test_delete_keeps_every_old_version(dirs):
+    collection = RecipeCollection()
+    for amount in (2, 3):
+        collection.add(make_recipe("Mojito", amount))
+        collection.load()
+        collection.remove(collection._recipes[0])
+    assert files(dirs["recipes"]) == []
+    assert files(dirs["old"]) == ["Mojito_001.yaml", "Mojito_002.yaml"]
+    assert reload_names(collection) == []
+
+
+def test_fixed_recipe_cannot_be_saved_or_deleted(dirs):
+    path = dirs["fixed"] / "Mojito.yaml"
+    content = make_recipe("Mojito").to_yaml()
+    path.write_text(content, encoding="utf-8")
+    collection = RecipeCollection()
+    collection.load()
+    fixed = collection._recipes[0]
+    assert fixed.is_fixed
+    fixed.items[0] = RecipeItem(fixed.items[0].ingredient, 9)
+    assert not fixed.save(str(dirs["fixed"]))
+    collection.remove(fixed)
+    assert path.read_text(encoding="utf-8") == content
+    assert files(dirs["old"]) == []
+    assert reload_names(collection) == ["Mojito"]
+
+
+# --- round trip with generated recipes ---
+
+TEXT = st.text(st.characters(blacklist_categories=("Cs",)), max_size=40)
+NAMES = TEXT.map(clean_recipe_name).filter(bool)
+RECIPES = st.builds(
+    lambda name, created, pre, post, items: _recipe(name, created, pre, post, items),
+    NAMES,
+    st.datetimes(datetime(1970, 1, 1), datetime(2100, 1, 1)),
+    TEXT, TEXT,
+    st.lists(st.builds(RecipeItem, st.sampled_from(get_all_ingredients()),
+                       st.integers(1, 30) | st.floats(0.5, 30, allow_nan=False)),
+             min_size=1, max_size=10),
+)
+
+
+def _recipe(name, created, pre, post, items):
+    recipe = Recipe()
+    recipe.name, recipe.created = name, created
+    recipe.pre_instruction, recipe.post_instruction = pre, post
+    recipe.items = items
+    return recipe
+
+
+@given(RECIPES)
+def test_recipe_round_trip(tmp_path_factory, recipe):
+    folder = tmp_path_factory.mktemp("roundtrip")
+    assert recipe.save(str(folder))
+    loaded = load_recipe_from_file(str(folder), recipe_file_name(recipe.name))
+    assert loaded is not None
+    assert loaded.name == recipe.name
+    assert loaded.created == recipe.created
+    assert loaded.pre_instruction == recipe.pre_instruction
+    assert loaded.post_instruction == recipe.post_instruction
+    assert [(i.ingredient, i.amount) for i in loaded.items] == \
+        [(i.ingredient, i.amount) for i in recipe.items]

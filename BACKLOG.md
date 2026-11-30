@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-033.
+free ID; IDs are never reused. The next free ID is B-034.
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -24,7 +24,7 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-019 → B-018 → B-020 → B-021 → B-017 → B-032 → B-023.
+B-018 → B-020 → B-021 → B-017 → B-032 → B-023.
 B-030 still needs its hardware run. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
@@ -87,20 +87,6 @@ for now. Test `Mainboard.do`/`set`/`get` retries and how each state in
 `logic/core/states.py` reacts. Use `InstantClock` (B-014) so nothing waits.
 
 **Done when:** a test can script every kind of answer above, and every error code in `ErrorType` and every `Mainboard` retry path has at least one test through the state machine.
-
-## B-019: Recipe and config file tests
-**Area:** raspberry tests · **Priority:** high
-
-- Save/reload round trips with generated data (Hypothesis) for `Recipe`,
-  `PortConfiguration`, `BarBotConfig` and party orders.
-- A corpus of broken files (missing keys, broken YAML, empty, unknown
-  ingredient, BOM, umlauts): skip and log, never crash (see B-009).
-- Recipe names: `/`, `!`, umlauts, two names that map to the same file name,
-  renaming (old file must not stay behind), deleting (moves to `old_recipes`),
-  fixed recipes that can't be changed.
-- Every file in `recipe-collections/` loads and uses only known ingredients.
-
-**Done when:** these tests exist and pass, and every bug they find is fixed or added here as a new item.
 
 ## B-020: Dialog table tests
 **Area:** raspberry tests, GUI · **Priority:** high · **After:** B-018 (not B-032)
@@ -167,3 +153,13 @@ generate per-command cases from it: valid, boundary and invalid values, wrong
 parameter counts.
 
 **Done when:** every command and every error code from the spec has at least one test through the state machine, and `mockup.py`'s hand-written `commands` table is gone.
+
+## B-033: GitHub Actions still target Node.js 20
+**Area:** CI · **Priority:** low
+
+Every workflow run warns that `actions/checkout@v4` and `actions/setup-python@v5`
+target Node.js 20, which GitHub has deprecated; the runner forces them onto
+Node.js 24 for now. Check the other actions in `.github/workflows/` too
+(`actions/cache@v4`, the Claude review action).
+
+**Done when:** all workflows use action versions that run on a supported Node.js and the deprecation warning is gone from the CI logs.

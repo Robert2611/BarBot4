@@ -2,9 +2,10 @@
 
 __all__ = ["PartyStatistics", "Party", "PartyCollection"]
 
+import logging
 import os
 from datetime import datetime, timedelta
-from typing import NamedTuple, List, Dict
+from typing import NamedTuple, List, Dict, Optional
 import yaml
 
 from ..config import IngredientType, get_ingredient_by_identifier, orders_directory
@@ -29,9 +30,10 @@ class PartyStatistics(NamedTuple):
 
 class Party:
     """Class that aggregates orders by parties"""
-    def __init__(self, start=datetime.now()):
+    def __init__(self, start: Optional[datetime] = None):
         self.orders: List[Order] = []
-        self.start: datetime = start
+        # default taken now, not when the module was imported
+        self.start: datetime = start if start is not None else datetime.now()
 
     def add_order(self, recipe: Recipe):
         """Add a new order to the list and save it"""
@@ -79,6 +81,10 @@ class Party:
             _increase_entry(cocktails_by_time, hour)
             for item in order.items:
                 ing = get_ingredient_by_identifier(item.ingredient)
+                if ing is None:
+                    logging.warning("Order of '%s': unknown ingredient %r not counted",
+                                    order.recipe, item.ingredient)
+                    continue
                 if ing.type != IngredientType.STIRR:
                     _increase_entry(ingredients_amount, ing.name, item.amount)
         return PartyStatistics(
@@ -122,12 +128,17 @@ class PartyCollection(List[Party]):
             if os.path.getsize(full_path) == 0:
                 continue
             str_datetime = file[len(ORDERS_FILENAME_PREFIX):-len(ORDERS_FILENAME_EXTENSION)]
-            file_datetime = datetime.strptime(str_datetime, ORDERS_FILENAME_TIMEFORMAT)
+            try:
+                file_datetime = datetime.strptime(str_datetime, ORDERS_FILENAME_TIMEFORMAT)
+            except ValueError:
+                logging.warning("Orders file '%s' skipped, its name has no valid date", file)
+                continue
             # ignore dates that are too long ago
             if datetime.now() - file_datetime > STATISTICS_MAX_DISTANCE:
                 continue
-            with open(full_path, "r", encoding="utf-8") as file:
-                orders_data = yaml.safe_load(file)
+            orders = _load_orders(full_path)
+            if not orders:
+                continue
             # start a new party
             if current_party is None \
                     or file_datetime - current_party.start > PARTY_MAX_DURATION:
@@ -137,9 +148,31 @@ class PartyCollection(List[Party]):
                 # create a new party
                 current_party = Party(start=file_datetime)
             # add all orders from the file
-            for order in orders_data:
-                current_party.orders.append(get_order_from_json(order))
+            current_party.orders.extend(orders)
         # also add the last party
         if current_party is not None:
             all_parties.append(current_party)
         return all_parties
+
+
+def _load_orders(path: str) -> List[Order]:
+    """The valid orders in an orders file. Broken files and entries are skipped
+    with a warning, so statistics never stop the app."""
+    name = os.path.basename(path)
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            data = yaml.safe_load(file)
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as ex:
+        logging.warning("Orders file '%s' skipped, it can't be read: %s", name, ex)
+        return []
+    if not isinstance(data, list):
+        logging.warning("Orders file '%s' skipped, it is not a list", name)
+        return []
+    orders = []
+    for entry in data:
+        try:
+            orders.append(get_order_from_json(entry))
+        except (KeyError, TypeError, ValueError) as ex:
+            logging.warning("Orders file '%s': entry skipped, it is not valid: %r (%s)",
+                            name, entry, ex)
+    return orders

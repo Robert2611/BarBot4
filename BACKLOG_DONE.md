@@ -3,6 +3,49 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-019: Recipe and config file tests
+**Area:** raspberry tests · **Closed:** 2026-11-30 in PR #23
+
+- Save/reload round trips with generated data (Hypothesis) for `Recipe`,
+  `PortConfiguration`, `BarBotConfig` and party orders.
+- A corpus of broken files (missing keys, broken YAML, empty, unknown
+  ingredient, BOM, umlauts): skip and log, never crash (see B-009).
+- Recipe names: `/`, `!`, umlauts, two names that map to the same file name,
+  renaming (old file must not stay behind), deleting (moves to `old_recipes`),
+  fixed recipes that can't be changed.
+- Every file in `recipe-collections/` loads and uses only known ingredients.
+
+**Done when:** these tests exist and pass, and every bug they find is fixed or added here as a new item.
+
+**Resolution:** new tests in `test_recipe_names.py`, `test_config_files.py`,
+`test_party_files.py` and `gui/test_recipe_edit_view.py`: Hypothesis round
+trips for recipes, config, ports and party orders, a corpus of broken files
+for each, and the recipe-name cases. Every shipped recipe was already loaded
+with only known ingredients by `test_shipped_recipes_load`. Bugs found and
+fixed here:
+- `remove()` looked for `<name>.yaml` although `save()` drops characters such
+  as `!` or `/`: deleting or renaming "Hey!" left `Hey.yaml` behind. Recipes
+  now remember their file, and `remove()` moves that file.
+- "Hey!" and "Hey?" both saved to `Hey.yaml`, the second overwriting the
+  first, and after a reload the recipe was called "Hey". Names are now cleaned
+  before saving, and a name whose file is taken is refused (also in the edit
+  screen, which reports a failed save).
+- Broken YAML, a list instead of a mapping, or undecodable bytes in
+  `config.yaml`, `ports.yaml` or an orders file raised at startup, like B-009
+  did for recipes. A broken `config.yaml`/`ports.yaml` was then overwritten
+  with defaults (losing e.g. the mac address). Now they warn, keep defaults,
+  and leave the file alone.
+- Config values of the wrong kind (`max_speed: schnell`, `max_speed: true`)
+  were taken as they were; they now keep their default with a warning.
+- `ports.yaml` accepted ports outside 0..11 and silently emptied a port with
+  an unknown ingredient; both now warn. Two old tests in `test_ports.py` put
+  15 ingredients on ports 0..14 and now check that only the 12 real ports load.
+- An unknown ingredient in an order crashed the statistics screen; it is now
+  skipped with a warning. An orders file whose name has no valid date crashed
+  startup; it is now skipped.
+- `Party(start=datetime.now())` took its default when the module was
+  imported; it is now taken when the party is created.
+
 ## B-022: Branch coverage in CI
 **Area:** CI · **Closed:** 2026-11-30 in PR #22
 

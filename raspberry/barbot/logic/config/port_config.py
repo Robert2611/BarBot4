@@ -70,31 +70,46 @@ class PortConfiguration:
             result = False
         return result
 
-    def load(self, input_stream: TextIOWrapper = None):
-        """Load the current port configuration
-        :return: True if loading was successful, False otherwise
+    def load(self, input_stream: TextIOWrapper = None) -> bool:
+        """Load the current port configuration.
+
+        A broken file never raises: unreadable files, broken YAML, unknown
+        ports and unknown ingredients are logged as warnings and left empty.
+        :return: False only if there is no file to read
         """
-        # load data
-        result = True
-        data: dict[int, str] = None
         try:
             if input_stream is not None:
-                data = yaml.safe_load(input_stream)
+                text = input_stream.read()
             else:
-                with open(self._filepath, 'r', encoding="utf-8") as file:
-                    data = yaml.safe_load(file)
+                with open(self._filepath, 'r', encoding="utf-8-sig") as file:
+                    text = file.read()
+        except UnicodeDecodeError as ex:
+            logging.warning("Port configuration can't be read, all ports empty: %s", ex)
+            text = ""
         except OSError:
-            result = False
-        # parse data
-        if result is True:
-            self._list = {}
-            if data is not None:
-                for port, identifier in data.items():
-                    if identifier is None or identifier == "":
-                        self._list[port] = None
-                    else:
-                        self._list[port] = get_ingredient_by_identifier(identifier)
-        return result
+            return False
+        try:
+            data = yaml.safe_load(text.lstrip("\ufeff"))
+        except yaml.YAMLError as ex:
+            logging.warning("Port configuration is not valid YAML, all ports empty: %s", ex)
+            data = None
+        if data is None:
+            data = {}
+        if not isinstance(data, dict):
+            logging.warning("Port configuration is not a mapping, all ports empty: %r", data)
+            data = {}
+        self._list = {i: None for i in range(PORT_COUNT)}
+        for port, identifier in data.items():
+            if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port < PORT_COUNT:
+                logging.warning("Port %r doesn't exist, ignored", port)
+                continue
+            if identifier is None or identifier == "":
+                continue
+            ingredient = get_ingredient_by_identifier(identifier) if isinstance(identifier, str) else None
+            if ingredient is None:
+                logging.warning("Port %i: unknown ingredient %r, left empty", port, identifier)
+            self._list[port] = ingredient
+        return True
 
     @property
     def connected_ingredients(self) -> List[Ingredient]:

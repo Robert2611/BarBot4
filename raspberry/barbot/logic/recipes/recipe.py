@@ -7,6 +7,8 @@ __all__ = [
     "Recipe",
     "load_recipe_from_yaml",
     "load_recipe_from_file",
+    "clean_recipe_name",
+    "recipe_file_name",
 ]
 
 from enum import Enum, auto
@@ -19,7 +21,7 @@ from typing import List, Optional
 import yaml
 
 from ..config import Ingredient, IngredientType, get_ingredient_by_identifier
-from ..config import recipes_directory
+from ..config import directories
 from ..config import BarBotConfig, PortConfiguration
 
 
@@ -40,6 +42,23 @@ class RecipeFilter:
     descending: bool = False
 
 
+# characters a recipe name (and so its file name) may contain, besides
+# letters and digits; anything else is dropped, so a name can't leave its folder
+_NAME_EXTRA_CHARACTERS = " ._-"
+
+
+def clean_recipe_name(name: str) -> str:
+    """The name as the recipe's file can hold it: letters, digits and " ._-",
+    runs of spaces collapsed, no spaces at the ends. Empty if nothing is left."""
+    kept = "".join(c for c in name if c.isalnum() or c in _NAME_EXTRA_CHARACTERS)
+    return " ".join(kept.split())
+
+
+def recipe_file_name(name: str) -> str:
+    """File name of the recipe with this name, e.g. 'Hey!' -> 'Hey.yaml'"""
+    return clean_recipe_name(name) + ".yaml"
+
+
 @dataclass
 class RecipeItem:
     """Single line in a recipe containing an ingredient and amount"""
@@ -56,16 +75,24 @@ class Recipe:
         self.pre_instruction = ""
         self.post_instruction = ""
         self.is_fixed = False
+        # the file it was loaded from or saved to, None if it has none yet
+        self.filename: Optional[str] = None
 
-    def save(self, folder: str = recipes_directory):
-        """Save the recipe to the drive"""
+    def save(self, folder: Optional[str] = None) -> bool:
+        """Save the recipe to the drive, as recipe_file_name(name) in the folder
+        (default: the user's recipes folder)
+
+        :returns: True if it was saved; False for a fixed recipe, a name without
+            usable characters, or a write error (a warning is logged)"""
         # fixed recipes cannot be modified
         if self.is_fixed:
             return False
-        
-        # sanitize filename to prevent directory traversal
-        filename = "".join(c for c in self.name if c.isalnum() or c in " ._").rstrip() + ".yaml"
-
+        if not clean_recipe_name(self.name):
+            logging.warning("Recipe name %r has no usable characters, not saved", self.name)
+            return False
+        if folder is None:
+            folder = directories.recipes_directory
+        filename = recipe_file_name(self.name)
         filepath = os.path.join(folder, filename)
         data = self.to_yaml()
         result = True
@@ -75,6 +102,8 @@ class Recipe:
         except OSError as ex:
             logging.warning("Error in recipe save: %s", ex)
             result = False
+        if result:
+            self.filename = filename
         return result
 
     def to_yaml(self):
@@ -281,6 +310,8 @@ def load_recipe_from_file(folder: str, filename: str, fix_date_format: bool = Fa
     name = os.path.splitext(filename)[0]
 
     recipe = load_recipe_from_yaml(yaml_data, name)
+    if recipe is not None:
+        recipe.filename = filename
     if recipe is not None and fix_date_format:
         _fix_date_format_in_file(filepath, yaml_data, recipe)
     return recipe
