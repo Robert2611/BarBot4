@@ -1,5 +1,5 @@
 from PyQt5 import QtWidgets, QtCore
-from barbot.logic.recipes import RecipeItem, Recipe, RecipeFilter
+from barbot.logic.recipes import RecipeItem, Recipe, clean_recipe_name
 from barbot.logic.config import IngredientType
 from barbot.logic import RecipeCollection, BarBot
 from ...common import InputMethod
@@ -156,21 +156,14 @@ class RecipeNewOrEdit(UserView):
                 amount_widget.setVisible(should_be_visible)
 
     def _save(self):
-        # check data
-        self._recipe.name = self._name_widget.text()
-        if self._recipe.name is None or self._recipe.name == "":
+        # check data: the name is stored as its file can hold it (B-019)
+        self._recipe.name = clean_recipe_name(self._name_widget.text() or "")
+        if self._recipe.name == "":
             self.show_message_trigger.emit("Bitte einen Namen eingeben")
             return
-        if self._is_new_cocktail or self._recipe.name != self._original_recipe.name:
-            # name changed or new recipe
-            names = [
-                recipe.name
-                for recipe
-                in self.recipes.get_filtered(self.barbot_.ports, self.barbot_.config, RecipeFilter(only_available=False))
-            ]
-            if self._recipe.name in names:
-                self.show_message_trigger.emit("Ein Cocktail mit diesem Namen existiert bereits")
-                return
+        if self.recipes.name_is_taken(self._recipe.name, ignore=self._original_recipe):
+            self.show_message_trigger.emit("Ein Cocktail mit diesem Namen existiert bereits")
+            return
         size = self._get_cocktail_size()
         if size > self.barbot_.config.max_cocktail_size:
             self.show_message_trigger.emit("Dein Cocktail ist zu groß.")
@@ -201,7 +194,9 @@ class RecipeNewOrEdit(UserView):
         # save copy or new recipe
         if not self._is_new_cocktail:
             self.recipes.remove(self._original_recipe)
-        self.recipes.add(self._recipe)
+        if not self.recipes.add(self._recipe):
+            self.show_message_trigger.emit("Rezept konnte nicht gespeichert werden")
+            return
         if self._is_new_cocktail:
             self._reload_with_message("Neues Rezept gespeichert")
         else:

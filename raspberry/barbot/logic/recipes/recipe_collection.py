@@ -2,12 +2,15 @@
 
 __all__ = ["RecipeCollection"]
 
+import logging
 import os
-from typing import List
+from typing import List, Optional
 
 from ..config import fixed_recipes_directory, recipes_directory, old_recipes_directory
 from ..config import BarBotConfig, PortConfiguration
-from .recipe import Recipe, RecipeFilter, load_recipe_from_file
+from .recipe import (
+    Recipe, RecipeFilter, clean_recipe_name, load_recipe_from_file, recipe_file_name,
+)
 
 
 class RecipeCollection:
@@ -58,27 +61,57 @@ class RecipeCollection:
         filtered.sort(key=lambda r: r.created, reverse=desc)
         return filtered
 
+    def name_is_taken(self, name: str, ignore: Optional[Recipe] = None) -> bool:
+        """Whether another recipe (user or fixed) already has a name that maps to
+        the same file as this one, e.g. 'Hey!' and 'Hey?' both use 'Hey.yaml'.
+        :param name: The name to check
+        :param ignore: A recipe that doesn't count, e.g. the one being edited"""
+        filename = recipe_file_name(name)
+        return any(
+            recipe_file_name(recipe.name) == filename
+            for recipe in self._recipes
+            if recipe is not ignore
+        )
+
     def remove(self, recipe: Recipe):
         """Remove a recipe from the collection.
         The removed recipe will not be displayed anymore
         but the file will be backed up in the old_recipes folder.
+        Fixed recipes can't be removed.
         :param recipe: The recipe to remove"""
-        old_name = os.path.join(recipes_directory, f"{recipe.name}.yaml")
+        if recipe.is_fixed:
+            logging.warning("Fixed recipe '%s' can't be removed", recipe.name)
+            return
+        filename = recipe.filename or recipe_file_name(recipe.name)
+        old_name = os.path.join(recipes_directory, filename)
         if os.path.isfile(old_name):
+            stem = os.path.splitext(filename)[0]
             index = 0
             # make sure file does not exist
             while True:
                 index += 1
-                filename = f"{recipe.name}_{index:03d}.yaml"
-                new_name = os.path.join(old_recipes_directory, filename)
+                new_name = os.path.join(old_recipes_directory, f"{stem}_{index:03d}.yaml")
                 if not os.path.isfile(new_name):
                     break
             os.rename(old_name, new_name)
         if recipe in self._recipes:
             self._recipes.remove(recipe)
 
-    def add(self, recipe: Recipe):
-        """Add a new recipe to the list and save it.
-        :param recipe: The recipe to add"""
-        recipe.save()
+    def add(self, recipe: Recipe) -> bool:
+        """Add a new recipe to the list and save it. Its name is cleaned first
+        (see clean_recipe_name), so it shows the name its file has.
+        :param recipe: The recipe to add
+        :returns: False if the name is empty or taken, or saving failed"""
+        name = clean_recipe_name(recipe.name)
+        if not name:
+            logging.warning("Recipe name %r has no usable characters", recipe.name)
+            return False
+        if self.name_is_taken(name, ignore=recipe) \
+                or os.path.exists(os.path.join(recipes_directory, recipe_file_name(name))):
+            logging.warning("Recipe name '%s' is taken, not saved", name)
+            return False
+        recipe.name = name
+        if not recipe.save(recipes_directory):
+            return False
         self._recipes.append(recipe)
+        return True

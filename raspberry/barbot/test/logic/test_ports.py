@@ -3,6 +3,7 @@ from io import StringIO, TextIOWrapper
 import unittest
 from barbot.logic.config import (
     PortConfiguration,
+    PORT_COUNT,
     get_ingredient_by_identifier,
     get_all_ingredients,
 )
@@ -40,8 +41,10 @@ class TestPorts(unittest.TestCase):
         ports.load(input_stream=self.get_test_data_yaml_stream())
 
         # check ports
+        # the file lists 15 ports, the machine has 12: ports 12..14 are dropped
         read_ingredients = ports.connected_ingredients
-        for i, name in enumerate(self.ingredients):
+        self.assertEqual(len(read_ingredients), PORT_COUNT)
+        for i, name in enumerate(self.ingredients[:PORT_COUNT]):
             ingredient = get_ingredient_by_identifier(name)
             self.assertEqual(read_ingredients[i], ingredient)
 
@@ -61,7 +64,8 @@ class TestPorts(unittest.TestCase):
 
         # check ports
         read_ingredients = ports_new.connected_ingredients
-        for i, name in enumerate(self.ingredients):
+        self.assertEqual(len(read_ingredients), PORT_COUNT)
+        for i, name in enumerate(self.ingredients[:PORT_COUNT]):
             ingredient = get_ingredient_by_identifier(name)
             self.assertEqual(read_ingredients[i], ingredient)
 
