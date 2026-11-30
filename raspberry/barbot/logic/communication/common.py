@@ -71,6 +71,12 @@ class ResponseTypes(Enum):
     STATUS = auto()
     COMM_ERROR = auto()
     TIMEOUT = auto()
+    # a line that isn't a valid message (Pi side only, the board never sends it)
+    INVALID = auto()
+
+
+# the message types the mainboard actually sends
+WIRE_RESPONSE_TYPES = ("ACK", "NAK", "DONE", "ERROR", "STATUS")
 
 @total_ordering
 @dataclass

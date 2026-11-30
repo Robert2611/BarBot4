@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-034.
+free ID; IDs are never reused. The next free ID is B-036.
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -24,7 +24,7 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-018 → B-020 → B-021 → B-017 → B-032 → B-023.
+B-020 → B-021 → B-017 → B-032 → B-023.
 B-030 still needs its hardware run. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
@@ -73,20 +73,6 @@ The transcripts don't pin parameter limits yet: in B-016, making `Draft` accept
 min/max (just inside and just outside each limit), so both replays check them.
 
 **Done when:** both sides use the generated files, the "Changes that touch both sides" table in `CLAUDE.md` is replaced by a pointer to the spec, CI fails when generated files are out of date, boundary cases for every parameter exist, and **B-015 and B-016 pass unchanged**.
-
-## B-018: Scriptable fake mainboard and protocol error scenarios
-**Area:** raspberry tests, protocol · **Priority:** high
-
-Split on 2026-11-30: this item is the part that doesn't need the spec. The
-spec-driven part is B-032.
-
-Let each test script the fake mainboard's answers: NAK, ERROR with each code,
-garbage lines, lines split across reads, interleaved STATUS, disconnect
-mid-command, no answer. Keep the hand-written `commands` table in `mockup.py`
-for now. Test `Mainboard.do`/`set`/`get` retries and how each state in
-`logic/core/states.py` reacts. Use `InstantClock` (B-014) so nothing waits.
-
-**Done when:** a test can script every kind of answer above, and every error code in `ErrorType` and every `Mainboard` retry path has at least one test through the state machine.
 
 ## B-020: Dialog table tests
 **Area:** raspberry tests, GUI · **Priority:** high · **After:** B-018 (not B-032)
@@ -163,3 +149,24 @@ Node.js 24 for now. Check the other actions in `.github/workflows/` too
 (`actions/cache@v4`, the Claude review action).
 
 **Done when:** all workflows use action versions that run on a supported Node.js and the deprecation warning is gone from the CI logs.
+
+## B-034: Editing a recipe moves the old file before the new one is saved
+**Area:** raspberry · **Priority:** low
+
+Found in the review of PR #23. `RecipeNewOrEdit._save()`
+(`raspberry/barbot/gui/view/user/recipe_new_or_edit.py`) calls
+`recipes.remove(original)` before `recipes.add(edited)`. If saving then fails
+(a write error), the screen says "Rezept konnte nicht gespeichert werden", but
+the recipe is gone from the list; it is only in `old_recipes/`.
+
+**Done when:** the edited recipe is saved first and the old file moved only after that worked (or put back on failure), with a test that makes the save fail.
+
+## B-035: Waiting for the user spins while the connection is lost
+**Area:** raspberry · **Priority:** low
+
+Found while writing B-018. `_wait_for_user_input()` and `_wait_for_glass()` in
+`raspberry/barbot/logic/core/states.py` call `mainboard.read_message()` in a
+loop. While the Bluetooth connection is lost, `read_message()` returns at once,
+so the bot thread spins at full speed until the user taps the screen.
+
+**Done when:** these loops pause briefly (e.g. 0.1 s) when nothing was read, with a test.

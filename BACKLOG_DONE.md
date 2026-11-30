@@ -3,6 +3,45 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-018: Scriptable fake mainboard and protocol error scenarios
+**Area:** raspberry tests, protocol · **Closed:** 2026-11-30 in PR #24
+
+Split on 2026-11-30: this item is the part that doesn't need the spec. The
+spec-driven part is B-032.
+
+Let each test script the fake mainboard's answers: NAK, ERROR with each code,
+garbage lines, lines split across reads, interleaved STATUS, disconnect
+mid-command, no answer. Keep the hand-written `commands` table in `mockup.py`
+for now. Test `Mainboard.do`/`set`/`get` retries and how each state in
+`logic/core/states.py` reacts. Use `InstantClock` (B-014) so nothing waits.
+
+**Done when:** a test can script every kind of answer above, and every error code in `ErrorType` and every `Mainboard` retry path has at least one test through the state machine.
+
+**Resolution:** `MainboardConnectionMockup.script()` answers a command with
+exactly the given lines (`NO_ANSWER`, `DISCONNECT` besides text); `sent_lines`
+and `on_read_line` let tests check and react. Lines split across reads are a
+byte-level matter, covered by `test_bluetooth_connection.py`.
+`test_scripted_mainboard.py` covers every `Mainboard` retry path and every
+kind of answer; `test_state_protocol_errors.py` runs every `ErrorType` through
+`MixingState` (draft, ice, straw, sugar, stirring) with a simulated user.
+Bugs found and fixed in `Mainboard`:
+- an `ERROR` line as the first answer was looked up by name
+  (`ErrorType["33"]`), so it always became `WRONG_ANSWER`; it is read by
+  number now. A unit test that expected the name was changed to the number
+  the firmware sends.
+- a garbled line, a stale answer or a moment without data while a Do command
+  ran made the Pi send the command again (a second `Draft` while the first
+  was still pumping). After the `ACK` the Pi now only waits for `DONE` or
+  `ERROR`, skipping up to `MAX_UNEXPECTED_LINES` other lines in a row.
+- a lost connection was reported as `ANSWER_FOR_WRONG_COMMAND`, because the
+  command name was checked before the message type; it is `COMM_ERROR` now.
+  Unparseable lines get their own `ResponseTypes.INVALID` (→ `WRONG_ANSWER`),
+  and only the five types the board sends are parsed.
+- an unknown error number (`ERROR Draft 99 0`) is `WRONG_ANSWER` without a
+  retry.
+The rule "skip one heartbeat before an answer" is unchanged (transcript
+`commands_ignored_during_startup`). Found but left for later: B-034, B-035.
+
 ## B-019: Recipe and config file tests
 **Area:** raspberry tests · **Closed:** 2026-11-30 in PR #23
 

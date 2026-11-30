@@ -2,12 +2,14 @@ import logging
 import math
 import re
 from .common import (
-    ErrorType, CommunicationResult, RawResponse, ResponseTypes, 
+    ErrorType, CommunicationResult, RawResponse, ResponseTypes, WIRE_RESPONSE_TYPES,
     FirmwareVersion, decode_firmware_version, is_mainboard_error
 )
 from .connection import MainboardConnection
 
 MAX_RETRIES = 3
+# lines in a row that don't belong to a running Do command before giving up
+MAX_UNEXPECTED_LINES = 10
 
 _INTEGER_TEXT = re.compile(r"-?[0-9]+")
 
@@ -61,8 +63,9 @@ class Mainboard:
         """Read a response message.
         If a status message is read instead, discard it and continue listening"""
         message = self.read_message()
-        # if a status message is recived, just ignore it, but only once!
-        # it might have been in the buffer already
+        # skip one heartbeat, it may have been sent just before the command
+        # arrived. The board answers Set and Get at once, so a second one means
+        # it ignores commands (startup, transcript commands_ignored_during_startup)
         if message.message_type == ResponseTypes.STATUS:
             logging.info("Status message discarded")
             message = self.read_message()
@@ -102,30 +105,23 @@ class Mainboard:
             return CommunicationResult(error=ErrorType.SEND_FAILED)
         # wait for the response
         message = self.read_non_status_message()
-
-        result = CommunicationResult()
+        message_type = message.message_type
+        if message_type == ResponseTypes.COMM_ERROR:
+            # nothing arrived, or the connection is lost
+            return CommunicationResult(ErrorType.COMM_ERROR)
+        if message_type == ResponseTypes.INVALID:
+            return CommunicationResult(ErrorType.WRONG_ANSWER)
         # check if the result is for the command we sent
-        if result.was_successful and message.command != command:
-            result.error = ErrorType.ANSWER_FOR_WRONG_COMMAND
-
-        if result.was_successful:
-            if message.message_type == ResponseTypes.ACK:
-                # an ack can include more info
-                result.return_parameters = message.parameters
-            elif message.message_type == ResponseTypes.NAK:
-                result.error = ErrorType.NACK_RECEIVED
-            elif message.message_type == ResponseTypes.ERROR:
-                # first parameter is the error type
-                try:
-                    result.error = ErrorType[message.parameters[0]]
-                except (KeyError, IndexError):
-                    result.error = ErrorType.WRONG_ANSWER
-                result.return_parameters = message.parameters[1:]
-            elif message.message_type == ResponseTypes.COMM_ERROR:
-                result.error = ErrorType.COMM_ERROR
-            else:
-                result.error = ErrorType.WRONG_ANSWER
-        return result
+        if message.command != command:
+            return CommunicationResult(ErrorType.ANSWER_FOR_WRONG_COMMAND)
+        if message_type == ResponseTypes.ACK:
+            # an ack can include more info
+            return CommunicationResult(return_parameters=message.parameters)
+        if message_type == ResponseTypes.NAK:
+            return CommunicationResult(ErrorType.NACK_RECEIVED)
+        if message_type == ResponseTypes.ERROR:
+            return _error_result(message)
+        return CommunicationResult(ErrorType.WRONG_ANSWER)
 
     def do(self, command, *parameters: int | str) -> CommunicationResult:
         """
@@ -139,32 +135,41 @@ class Mainboard:
         # make sure to always run the loop once
         while retries_left > 0:
             result = self.send_command_and_read_response(command, *parameters)
-
-            # ACK was received for the command, so wait until it finished
-            while result.was_successful:
-                message = self.read_message()
-                if result.was_successful and message.command != command:
-                    result.error = ErrorType.ANSWER_FOR_WRONG_COMMAND
-                if result.was_successful and message.message_type == ResponseTypes.ERROR:
-                    try:
-                        result.error = ErrorType(int(message.parameters[0]))
-                    except (ValueError, IndexError):
-                        result.error = ErrorType.WRONG_ANSWER
-                    result.return_parameters = message.parameters[1:]
-                if result.was_successful:
-                    if message.message_type == ResponseTypes.DONE:
-                        break
-                    if message.message_type != ResponseTypes.STATUS:
-                        result.error = ErrorType.WRONG_ANSWER
-            if result.was_successful or is_mainboard_error(result.error):
-                # at success, exit the loop
+            if result.was_successful:
+                # acknowledged: the board runs the command now. Never send it
+                # again from here on, only wait for its end.
+                return self._wait_until_done(command)
+            if is_mainboard_error(result.error):
                 break
             logging.warning("try_do with '%s', failed attempt: %s", command, result.error.name)
             retries_left -= 1
 
-        # at success or when no retries are left
-        # if it failed, the last error is still in the result variable
+        # when no retries are left the last error is still in the result variable
         return result
+
+    def _wait_until_done(self, command: str) -> CommunicationResult:
+        """Wait for DONE or ERROR of an acknowledged Do command. Heartbeats of the
+        command are expected; other lines (noise, stale answers, nothing read)
+        are logged and skipped, up to MAX_UNEXPECTED_LINES in a row."""
+        unexpected = 0
+        while True:
+            message = self.read_message()
+            if message.message_type == ResponseTypes.COMM_ERROR and not self.is_connected:
+                return CommunicationResult(ErrorType.COMM_ERROR)
+            if message.command == command:
+                if message.message_type == ResponseTypes.DONE:
+                    return CommunicationResult()
+                if message.message_type == ResponseTypes.ERROR:
+                    return _error_result(message)
+                if message.message_type == ResponseTypes.STATUS:
+                    unexpected = 0
+                    continue
+            unexpected += 1
+            logging.warning("Waiting for '%s' to finish, unexpected message: %s %s %s",
+                            command, message.message_type.name, message.command,
+                            " ".join(message.parameters))
+            if unexpected >= MAX_UNEXPECTED_LINES:
+                return CommunicationResult(ErrorType.WRONG_ANSWER)
 
     def set(self, command, *parameters: int | str) -> CommunicationResult:
         """
@@ -260,16 +265,26 @@ class Mainboard:
         self._last_message_was_status_idle = is_idle_message
 
         # expected format: <Type> <Command> [Parameter1] [Parameter2] ...
-        try:
-            msg_type = ResponseTypes[tokens[0]]
-            if len(tokens) < 2:
-                return RawResponse(ResponseTypes.COMM_ERROR, "wrong format")
-            return RawResponse(msg_type, tokens[1], tokens[2:])
-        except KeyError:
-            return RawResponse(ResponseTypes.COMM_ERROR, "unknown type")
+        if tokens[0] not in WIRE_RESPONSE_TYPES:
+            return RawResponse(ResponseTypes.INVALID, "unknown type", tokens)
+        if len(tokens) < 2:
+            return RawResponse(ResponseTypes.INVALID, "wrong format", tokens)
+        return RawResponse(ResponseTypes[tokens[0]], tokens[1], tokens[2:])
 
     def _is_status_message(self, tokens):
         return tokens == ["STATUS", "IDLE"]
 
     def _is_is_idle_message(self, tokens):
         return tokens == ["ACK", "IsIdle", "1"]
+
+
+def _error_result(message: RawResponse) -> CommunicationResult:
+    """The result of an ERROR line: `ERROR <command> <code> <parameter>`, where
+    code is one of the mainboard's error numbers (ErrorType 33 and up)"""
+    try:
+        error = ErrorType(int(message.parameters[0]))
+    except (ValueError, IndexError):
+        return CommunicationResult(ErrorType.WRONG_ANSWER)
+    if not is_mainboard_error(error):
+        return CommunicationResult(ErrorType.WRONG_ANSWER)
+    return CommunicationResult(error, message.parameters[1:])
