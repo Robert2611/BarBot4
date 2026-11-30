@@ -10,7 +10,7 @@ import pytest
 from barbot.logic.communication import Mainboard
 from barbot.logic.communication.common import ErrorType, is_mainboard_error
 from barbot.logic.communication.connection.mockup import (
-    DISCONNECT, NO_ANSWER, InstantClock, MainboardConnectionMockup,
+    DISCONNECT, HOLD, NO_ANSWER, InstantClock, MainboardConnectionMockup,
 )
 from barbot.logic.communication.mainboard import MAX_RETRIES
 
@@ -59,6 +59,17 @@ def test_script_no_answer_and_disconnect(fake):
     assert not fake.is_connected
     assert fake.connect("00:00:00:00:00:00")
     assert fake.is_connected
+
+
+def test_hold_repeats_the_last_line_until_the_pi_sends(fake):
+    # a running command that only ends when the Pi sends something, e.g. ABORT
+    fake.script("Draft", "ACK Draft", "STATUS Draft", HOLD, "ERROR Draft 41 0")
+    fake.send("Draft 0 10")
+    assert [fake.read_line() for _ in range(5)] == \
+        ["ACK Draft", "STATUS Draft", "STATUS Draft", "STATUS Draft", "STATUS Draft"]
+    fake.send("ABORT")
+    assert fake.read_line() == "ERROR Draft 41 0"
+    assert fake.read_line() == "STATUS IDLE"
 
 
 def test_on_read_line_hook_runs_before_every_read(fake):

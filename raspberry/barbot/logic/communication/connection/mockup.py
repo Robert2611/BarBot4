@@ -11,6 +11,10 @@ from ..common import BoardType
 # script items besides answer lines (see MainboardConnectionMockup.script)
 NO_ANSWER = "<no answer>"
 DISCONNECT = "<disconnect>"
+# repeat the previous line (a heartbeat) until the Pi sends its next line
+HOLD = "<hold>"
+# real time a held read takes, so a held board doesn't spin the CPU
+_HOLD_SECONDS = 0.001
 
 
 class RealClock:
@@ -56,6 +60,7 @@ class MainboardConnectionMockup(MainboardConnection):
         self.clock = clock if clock is not None else RealClock()
         self._scripts: dict[str, deque] = {}
         self._scripted_lines: deque = deque()
+        self._last_scripted_line: Optional[str] = None
         self._connected = True
         self.sent_lines: list[str] = []
         # called at the start of every read_line(), e.g. to play the user
@@ -114,9 +119,11 @@ class MainboardConnectionMockup(MainboardConnection):
         """Answer the next send of `command` with exactly these lines instead of
         the normal behaviour. Each call scripts one more send of the command.
         Besides lines (any text: NAK, ERROR with any code, garbage, heartbeats),
-        an answer can be NO_ANSWER (read_line() returns None, still connected)
-        or DISCONNECT (the connection is lost). After the scripted lines the
-        fake answers "STATUS IDLE" like an idle board."""
+        an answer can be NO_ANSWER (read_line() returns None, still connected),
+        DISCONNECT (the connection is lost) or HOLD (repeat the previous line
+        until the Pi sends its next line, e.g. ABORT, then go on with the
+        script). After the scripted lines the fake answers "STATUS IDLE" like
+        an idle board."""
         assert command in self.commands, f"unknown command {command}"
         self._scripts.setdefault(command, deque()).append(list(answers))
 
@@ -145,6 +152,9 @@ class MainboardConnectionMockup(MainboardConnection):
         if not self._connected:
             return None
         if self._scripted_lines:
+            if self._scripted_lines[0] == HOLD:
+                time.sleep(_HOLD_SECONDS)
+                return self._last_scripted_line
             line = self._scripted_lines.popleft()
             if line == NO_ANSWER:
                 return None
@@ -152,6 +162,7 @@ class MainboardConnectionMockup(MainboardConnection):
                 self._connected = False
                 self._scripted_lines.clear()
                 return None
+            self._last_scripted_line = line
             return line
         if self._current_command is None:
             return "STATUS IDLE"
@@ -200,6 +211,11 @@ class MainboardConnectionMockup(MainboardConnection):
 
     def send(self, line:str):
         self.sent_lines.append(line)
+        if self._scripted_lines and self._scripted_lines[0] == HOLD:
+            # the held command goes on with its script, whatever was sent
+            self._scripted_lines.popleft()
+            assert line.split(" ")[0] in self.commands
+            return
         self._last_line_sent = line
         line_items = line.split(" ")
         self._current_command = line_items[0]

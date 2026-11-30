@@ -3,6 +3,33 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-020: Dialog table tests
+**Area:** raspberry tests, GUI · **Closed:** 2026-11-30 in PR #25
+
+One table, one test per row: mainboard situation → `UserMessageType` shown →
+text and buttons in the busy view → what each button does next (commands sent,
+state reached). Cover all 19 `UserMessageType` values, abort at every step,
+glass removed while drafting, and each board missing. Use `qtbot.waitUntil`
+instead of fixed sleeps.
+
+**Done when:** every `UserMessageType` has a row, and each row drives the real `BarBot` and `MainWindow` with the scriptable fake mainboard.
+
+**Resolution:** `raspberry/barbot/test/gui/test_dialogs.py`: 25 rows over all
+17 message types (each board missing, glass removed while drafting, both
+buttons where there are two), plus an abort test for every running step
+(draft, stirring, ice, straw, cleaning). Each row drives the real `BarBot` and
+`MainWindow` on the scriptable fake mainboard, which got `HOLD` for commands
+that run until the Pi aborts them. Bugs found and fixed:
+- a cocktail stopped at an ingredient (empty and "Cocktail abbrechen", glass
+  removed, an unknown error) still added ice and a straw, said "Der Cocktail
+  ist fertig gemischt" and was saved as an order in the statistics. It now
+  stops there, moves home and isn't counted.
+- "Egal" on "Strohhalm konnte nicht hinzugefügt werden" tried again anyway,
+  like "Erneut versuchen"; only "Erneut versuchen" retries now.
+- `ASK_FOR_STRAW` and `ASK_FOR_ICE` were never shown (the order screen asks
+  with check boxes), so they and their busy-view texts were removed; 17 message
+  types are left.
+
 ## B-018: Scriptable fake mainboard and protocol error scenarios
 **Area:** raspberry tests, protocol · **Closed:** 2026-11-30 in PR #24
 
