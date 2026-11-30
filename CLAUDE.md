@@ -54,6 +54,7 @@ test enforces this).
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `master`:
 - the Python suite headless on Python 3.11 and 3.13 (the versions on Raspberry Pi OS Bookworm and Trixie)
+- branch coverage of the Python app, in the 3.13 job: on a PR it also measures the base commit and fails when coverage dropped (`raspberry/ci/compare_coverage.py`, table in the job summary)
 - each of the six firmware builds, with the same environments as the release workflow
 - the firmware native tests: the transcript replay and the Unity tests (see `firmware/CLAUDE.md`)
 
