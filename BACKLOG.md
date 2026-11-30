@@ -23,7 +23,7 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-030 → B-027 → B-017 →
+Work order: B-030 (hardware run) → B-027 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
@@ -53,6 +53,13 @@ While there: `MixerBoard::IsMixing()` returns after the first attempt, so its
 retries and the "two similar results" check never happen.
 
 **Done when:** a good mix ends with `DONE Mix` and a timed-out one with `ERROR Mix 38`, the transcripts still pass, and `mix_success` is removed from `KNOWN_FIRMWARE_BUGS` in `raspberry/barbot/test/hardware/` after a hardware run passes on the flashed board.
+
+**Status (2026-11-30):** fixed in the firmware (PR #TBD): `StateMachine` treats
+the mixer's flag as "successful", and `MixerBoard::IsMixing()` retries and waits
+for two equal answers. Covered by `firmware/mainboard/test/test_state_machine`.
+Open: flash the board, run the hardware replay (the strict xfail on
+`mix_success` then fails because the case passes), and remove `mix_success`
+from `KNOWN_FIRMWARE_BUGS`.
 
 ## B-027: The Pi could send decimal numbers the firmware splits
 **Area:** raspberry, protocol · **Priority:** medium

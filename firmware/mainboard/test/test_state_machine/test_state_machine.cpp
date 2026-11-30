@@ -1,6 +1,7 @@
-// Native tests for the real StateMachine (B-026), with simulated I2C boards.
+// Native tests for the real StateMachine (B-026, B-030), with simulated I2C boards.
 // Run from firmware/mainboard: pio test -e native
 #include <unity.h>
+#include <deque>
 #include <new>
 #include <vector>
 
@@ -30,6 +31,15 @@ struct Boards
     // crusher: the commands it received, in order
     std::vector<uint8_t> crusher_commands;
     uint8_t crusher_error = CRUSHER_ERROR_NO_ERROR;
+    // mixer: answers to MIXER_CMD_GET_IS_MIXING, then `mixing` once they
+    // are used up. `mix_failed` is the board's error flag, which it reports
+    // inverted as MIXER_CMD_GET_SUCCESSFUL (firmware/mixer/src/main.cpp).
+    std::deque<uint8_t> is_mixing_answers;
+    bool mixing = false;
+    bool mix_failed = false;
+    int mixer_transmissions_to_fail = 0;
+    int is_mixing_requests = 0;
+    std::vector<uint8_t> mixer_start;
 
     // the getter command each board was last sent
     uint8_t last_command[WIREPROTOCOL_MAX_BOARDS] = {};
@@ -37,6 +47,13 @@ struct Boards
     uint8_t transmission(uint8_t address, const std::vector<uint8_t> &bytes)
     {
         if (bytes.empty() || address >= WIREPROTOCOL_MAX_BOARDS) return 2;
+        if (address == MIXER_BOARD_ADDRESS && mixer_transmissions_to_fail > 0)
+        {
+            mixer_transmissions_to_fail--;
+            return 2; // address not acknowledged
+        }
+        if (address == MIXER_BOARD_ADDRESS && bytes[0] == MIXER_CMD_START_MIXING)
+            mixer_start = bytes;
         last_command[address] = bytes[0];
         if (address == CRUSHER_BOARD_ADDRESS && bytes[0] != CRUSHER_CMD_GET_ERROR)
             crusher_commands.push_back(bytes[0]);
@@ -59,6 +76,16 @@ struct Boards
         }
         if (address == CRUSHER_BOARD_ADDRESS && command == CRUSHER_CMD_GET_ERROR)
             return {crusher_error};
+        if (address == MIXER_BOARD_ADDRESS && command == MIXER_CMD_GET_IS_MIXING)
+        {
+            is_mixing_requests++;
+            if (is_mixing_answers.empty()) return {(uint8_t)mixing};
+            uint8_t answer = is_mixing_answers.front();
+            is_mixing_answers.pop_front();
+            return {answer};
+        }
+        if (address == MIXER_BOARD_ADDRESS && command == MIXER_CMD_GET_SUCCESSFUL)
+            return {(uint8_t)!mix_failed};
         return {};
     }
 };
@@ -177,11 +204,99 @@ void test_abort_while_drafting_stops_the_pumps()
     TEST_ASSERT_EQUAL_UINT32(0, fakeLedcDuty(LEDC_CHANNEL_PUMP));
 }
 
+// --- mixing (B-030) ---
+
+static void start_mixing(long seconds)
+{
+    boards->mixing = true;
+    sm->start_mixing(seconds);
+    run_until(Mixing);
+    run_updates(1); // sends the start command
+    TEST_ASSERT_EQUAL_UINT8(2, boards->mixer_start.size());
+    TEST_ASSERT_EQUAL_UINT8(seconds, boards->mixer_start[1]);
+    run_updates(3 * CHILD_UPDATE_PERIOD);
+    TEST_ASSERT_EQUAL_INT(Mixing, sm->get_state());
+}
+
+void test_a_good_mix_ends_idle()
+{
+    start_mixing(3);
+    boards->mixing = false;
+    run_until(Idle, 10 * CHILD_UPDATE_PERIOD);
+}
+
+void test_a_failed_mix_ends_with_mixing_failed()
+{
+    start_mixing(3);
+    boards->mix_failed = true; // e.g. the stirrer didn't reach the bottom in time
+    boards->mixing = false;
+    run_until(ErrorMixingFailed, 10 * CHILD_UPDATE_PERIOD);
+}
+
+void test_one_wrong_is_mixing_answer_does_not_end_the_mix()
+{
+    start_mixing(3);
+    boards->is_mixing_answers = {0, 1, 1};
+    run_updates(5 * CHILD_UPDATE_PERIOD);
+    TEST_ASSERT_EQUAL_INT(Mixing, sm->get_state());
+}
+
+void test_is_mixing_waits_for_two_equal_answers()
+{
+    boards->is_mixing_answers = {1, 0, 0};
+    bool is_mixing = true;
+    TEST_ASSERT_TRUE(mixer->IsMixing(&is_mixing));
+    TEST_ASSERT_FALSE(is_mixing);
+    TEST_ASSERT_EQUAL_INT(3, boards->is_mixing_requests);
+}
+
+void test_is_mixing_retries_failed_transmissions()
+{
+    boards->mixer_transmissions_to_fail = 3;
+    boards->mixing = true;
+    bool is_mixing = false;
+    TEST_ASSERT_TRUE(mixer->IsMixing(&is_mixing));
+    TEST_ASSERT_TRUE(is_mixing);
+    TEST_ASSERT_EQUAL_INT(2, boards->is_mixing_requests);
+}
+
+void test_is_mixing_fails_when_the_board_never_answers()
+{
+    boards->mixer_transmissions_to_fail = 1000;
+    bool is_mixing = false;
+    TEST_ASSERT_FALSE(mixer->IsMixing(&is_mixing));
+    TEST_ASSERT_EQUAL_INT(1000 - MIXER_SEND_RETRIES, boards->mixer_transmissions_to_fail);
+}
+
+void test_is_mixing_fails_when_the_answers_never_agree()
+{
+    for (int i = 0; i < MIXER_SEND_RETRIES; i++)
+        boards->is_mixing_answers.push_back(i % 2);
+    bool is_mixing = false;
+    TEST_ASSERT_FALSE(mixer->IsMixing(&is_mixing));
+    TEST_ASSERT_EQUAL_INT(MIXER_SEND_RETRIES, boards->is_mixing_requests);
+}
+
+void test_mixer_that_stops_answering_ends_with_i2c_error()
+{
+    start_mixing(3);
+    boards->mixer_transmissions_to_fail = 1000;
+    run_until(ErrorI2C, 10 * CHILD_UPDATE_PERIOD);
+}
+
 int main(int, char **)
 {
     UNITY_BEGIN();
     RUN_TEST(test_crushing_stops_the_crusher_when_the_weight_is_reached);
     RUN_TEST(test_abort_while_crushing_stops_the_crusher);
     RUN_TEST(test_abort_while_drafting_stops_the_pumps);
+    RUN_TEST(test_a_good_mix_ends_idle);
+    RUN_TEST(test_a_failed_mix_ends_with_mixing_failed);
+    RUN_TEST(test_one_wrong_is_mixing_answer_does_not_end_the_mix);
+    RUN_TEST(test_is_mixing_waits_for_two_equal_answers);
+    RUN_TEST(test_is_mixing_retries_failed_transmissions);
+    RUN_TEST(test_is_mixing_fails_when_the_board_never_answers);
+    RUN_TEST(test_is_mixing_fails_when_the_answers_never_agree);
+    RUN_TEST(test_mixer_that_stops_answering_ends_with_i2c_error);
     return UNITY_END();
 }

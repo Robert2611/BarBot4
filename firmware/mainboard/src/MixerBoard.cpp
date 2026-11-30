@@ -6,19 +6,22 @@ MixerBoard::MixerBoard()
 
 bool MixerBoard::IsMixing(bool *is_mixing)
 {
-    bool first_result;
-    bool verifying = false;
+    bool last_result = false;
+    bool has_last_result = false;
     for (int i = 0; i < MIXER_SEND_RETRIES; i++)
     {
-        if (WireProtocol::getBool(MIXER_BOARD_ADDRESS, MIXER_CMD_GET_IS_MIXING, is_mixing))
+        bool result;
+        if (WireProtocol::getBool(MIXER_BOARD_ADDRESS, MIXER_CMD_GET_IS_MIXING, &result))
         {
-            // we wait for two similar results to be sure
-            if (verifying && first_result == (*is_mixing))
+            // wait for two equal results in a row to be sure
+            if (has_last_result && last_result == result)
+            {
+                *is_mixing = result;
                 return true;
-            first_result = (*is_mixing);
-            verifying = true;
+            }
+            last_result = result;
+            has_last_result = true;
         }
-        return true;
     }
     return false;
 }

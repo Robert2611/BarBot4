@@ -412,17 +412,17 @@ void StateMachine::update()
 			}
 			if (!is_mixing)
 			{
-				bool dispense_successful;
-				transmit_successful = mixer->Wassuccessful(&dispense_successful);
+				bool mixing_successful;
+				transmit_successful = mixer->Wassuccessful(&mixing_successful);
 				if (!transmit_successful)
 				{
 					set_state(BarBotState_t::ErrorI2C);
 					break;
 				}
-				if (dispense_successful)
-					set_state(BarBotState_t::ErrorMixingFailed);
-				else
+				if (mixing_successful)
 					set_state(BarBotState_t::Idle);
+				else
+					set_state(BarBotState_t::ErrorMixingFailed);
 			}
 			else
 				child_last_check_millis = millis();
