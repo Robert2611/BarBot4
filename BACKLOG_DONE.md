@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-022: Branch coverage in CI
-**Area:** CI · **Closed:** 2026-11-30 in PR #TBD
+**Area:** CI · **Closed:** 2026-11-30 in PR #22
 
 Report branch coverage (`pytest-cov`) in CI and fail a PR when coverage drops.
 Add `.coverage` and `htmlcov/` to `raspberry/.gitignore`.
