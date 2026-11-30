@@ -54,7 +54,7 @@ retries and the "two similar results" check never happen.
 
 **Done when:** a good mix ends with `DONE Mix` and a timed-out one with `ERROR Mix 38`, the transcripts still pass, and `mix_success` is removed from `KNOWN_FIRMWARE_BUGS` in `raspberry/barbot/test/hardware/` after a hardware run passes on the flashed board.
 
-**Status (2026-11-30):** fixed in the firmware (PR #TBD): `StateMachine` treats
+**Status (2026-11-30):** fixed in the firmware (PR #19): `StateMachine` treats
 the mixer's flag as "successful", and `MixerBoard::IsMixing()` retries and waits
 for two equal answers. Covered by `firmware/mainboard/test/test_state_machine`.
 Open: flash the board, run the hardware replay (the strict xfail on
