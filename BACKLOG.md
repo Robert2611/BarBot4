@@ -24,7 +24,7 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-022 → B-019 → B-018 → B-020 → B-021 → B-017 → B-032 → B-023.
+B-019 → B-018 → B-020 → B-021 → B-017 → B-032 → B-023.
 B-030 still needs its hardware run. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
@@ -121,14 +121,6 @@ single ingredient, admin login, balance calibration, cleaning, port setup,
 settings. Assert the commands sent and the files written.
 
 **Done when:** each flow has a test that clicks through the real views and checks the result.
-
-## B-022: Branch coverage in CI
-**Area:** CI · **Priority:** medium
-
-Report branch coverage (`pytest-cov`) in CI and fail a PR when coverage drops.
-Add `.coverage` and `htmlcov/` to `raspberry/.gitignore`.
-
-**Done when:** PRs show branch coverage and a drop fails the check.
 
 ## B-023: Occasional mutation testing
 **Area:** raspberry tests · **Priority:** low

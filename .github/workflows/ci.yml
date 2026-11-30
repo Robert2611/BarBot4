@@ -36,10 +36,46 @@ jobs:
         python -m pip install --upgrade pip
         pip install -e ".[dev]"
     - name: Run tests
+      if: matrix.python-version != '3.13'
       working-directory: raspberry
       env:
         QT_QPA_PLATFORM: offscreen
       run: python -m pytest -q
+    # Branch coverage (B-022), on 3.13 only: measure this change, then the
+    # base commit of the PR with the same settings, and fail if it dropped.
+    # The result is in the job summary.
+    - name: Run tests with coverage
+      if: matrix.python-version == '3.13'
+      working-directory: raspberry
+      env:
+        QT_QPA_PLATFORM: offscreen
+      run: python -m pytest -q --cov --cov-report=term --cov-report=json:"$RUNNER_TEMP/coverage-head.json"
+    - name: Measure coverage of the base commit
+      if: matrix.python-version == '3.13' && github.event_name == 'pull_request'
+      env:
+        QT_QPA_PLATFORM: offscreen
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        git fetch --no-tags --depth=1 origin "$BASE_SHA"
+        git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+        cd "$RUNNER_TEMP/base/raspberry"
+        # "python -m" puts the base checkout first on sys.path, so its barbot
+        # is measured, not the installed one of this change
+        python -m pytest -q -p no:cacheprovider --cov \
+          --cov-config="$GITHUB_WORKSPACE/raspberry/pyproject.toml" \
+          --cov-report=json:"$RUNNER_TEMP/coverage-base.json" \
+          || echo "::warning::Tests failed on the base commit, its coverage may be too low"
+    - name: Compare coverage with the base commit
+      if: matrix.python-version == '3.13'
+      working-directory: raspberry
+      env:
+        BASE_ARG: ${{ github.event_name == 'pull_request' && '--base' || '' }}
+      run: |
+        if [ -n "$BASE_ARG" ]; then
+          python ci/compare_coverage.py "$RUNNER_TEMP/coverage-head.json" --base "$RUNNER_TEMP/coverage-base.json" --summary "$GITHUB_STEP_SUMMARY"
+        else
+          python ci/compare_coverage.py "$RUNNER_TEMP/coverage-head.json" --summary "$GITHUB_STEP_SUMMARY"
+        fi
 
   firmware:
     name: Firmware build (${{ matrix.board }})

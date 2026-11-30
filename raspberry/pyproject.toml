@@ -25,7 +25,7 @@ barbot-tools = "barbot.barbottools:main"
 barbot-setup = "barbot.setup:main"
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-qt"]
+dev = ["pytest", "pytest-qt", "pytest-cov"]
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -39,3 +39,15 @@ markers = [
     "timeout: mark test to fail after a timeout",
     "hardware: needs the real mainboard, skipped unless BARBOT_HARDWARE is set (B-028)",
 ]
+
+# branch coverage of the app, reported in CI (B-022). CI also passes this file
+# with --cov-config when it measures the base commit, so keep the settings
+# independent of the working directory.
+[tool.coverage.run]
+branch = true
+source_pkgs = ["barbot"]
+omit = ["*/barbot/test/*"]
+
+[tool.coverage.report]
+show_missing = false
+skip_covered = true

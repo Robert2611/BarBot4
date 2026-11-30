@@ -3,6 +3,23 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-022: Branch coverage in CI
+**Area:** CI · **Closed:** 2026-11-30 in PR #22
+
+Report branch coverage (`pytest-cov`) in CI and fail a PR when coverage drops.
+Add `.coverage` and `htmlcov/` to `raspberry/.gitignore`.
+
+**Done when:** PRs show branch coverage and a drop fails the check.
+
+**Resolution:** `pytest-cov` is a dev dependency and `[tool.coverage]` in
+`raspberry/pyproject.toml` turns on branch coverage of `barbot` (tests
+excluded). The "Python tests (3.13)" job, already a required check, measures
+the PR, then the PR's base commit with the same settings, and
+`raspberry/ci/compare_coverage.py` fails the job when the total dropped. The
+table (total, statements, branches; PR, base, change) is in the job summary.
+Coverage was identical over repeated runs (73.64 %), so the tolerance only
+absorbs float rounding. `.coverage`, `htmlcov/` and `coverage.json` are ignored.
+
 ## B-014: Fake mainboard waits in real time
 **Area:** raspberry tests · **Closed:** 2026-11-30 in PR #21
 

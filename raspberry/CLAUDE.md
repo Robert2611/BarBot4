@@ -10,6 +10,7 @@ or Trixie with a rotated DSI touchscreen. The package is defined in
 pip install -e ".[dev]"                          # editable install + pytest, pytest-qt
 QT_QPA_PLATFORM=offscreen python -m pytest -q    # all tests (headless)
 python -m pytest -q barbot/test/logic            # logic-only tests, fast, no Qt display needed
+QT_QPA_PLATFORM=offscreen python -m pytest -q --cov --cov-report=term   # with branch coverage, as CI measures it
 barbot-demo                                      # run the GUI against the mockup mainboard
 ```
 
@@ -70,6 +71,15 @@ BARBOT_HARDWARE=30:AE:A4:9C:9E:7A python -m pytest -rs barbot/test/hardware  # P
   - `crusher_cover_open`: glass on the platform, crusher cover open. Runs `crush_cover_open`.
   - `board_starting`: `test_commands_ignored_during_startup_on_hardware`. Move the platform to the far end (`Move 800`), start the test, switch the board off once it has connected and on again right away. Homing from the far end takes about 10 s. Windows needs about 15 s to reconnect when the board was off for 5 s, so a long power-off misses the window. The failure message prints a timeline.
 - **What it relaxes:** heartbeat counts, and numbers that depend on the machine (weights, connected boards, the weight left in an `ERROR`). Everything else must match the transcript exactly.
+
+## Coverage (CI)
+
+The "Python tests (3.13)" job measures branch coverage of `barbot` (settings in
+`[tool.coverage]` in `pyproject.toml`, tests excluded). On a pull request it
+measures the base commit the same way and fails if the total (statements plus
+branches) is lower; `ci/compare_coverage.py` does the comparison and writes the
+table to the job summary. Coverage is deterministic here, so even one uncovered
+new line fails: add a test for it rather than lowering the bar.
 
 ## Conventions
 
