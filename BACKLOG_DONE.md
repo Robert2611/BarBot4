@@ -3,6 +3,23 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-010: Mainboard protocol buffer has no length check
+**Area:** firmware · **Closed:** 2026-11-30 in PR #TBD
+
+`Protocol::update()` in `firmware/mainboard/src/Protocol.cpp` copies every
+incoming character into `msg[PROTOCOL_MAX_MSG_SIZE]` (60 bytes) with
+`*msg_ptr++ = c` and never checks the length. A line longer than 60 characters,
+or Bluetooth noise without `\r`/`.`, overwrites memory on the ESP32.
+
+**Done when:** over-long input is discarded (or answered with NAK) without writing past the buffer, covered by a firmware native test (B-016). Do this after B-016 so the fix is tested and the characterization tests show nothing else changed.
+
+**Resolution:** `Protocol::update()` keeps one byte free for the terminating
+`\0` and drops the rest of a line that doesn't fit. At the line end it answers
+`NAK <first word>` (ignored before startup and while a command runs, like any
+other line) and backspace can't shorten a cut-off line. Covered by the Unity
+tests in `firmware/mainboard/test/test_protocol`, with guard bytes around the
+`Protocol` object. The transcripts pass unchanged.
+
 ## B-029: Automatic review and merge of agent PRs
 **Area:** CI · **Closed:** 2026-11-29 in PR #15
 

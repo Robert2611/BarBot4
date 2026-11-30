@@ -47,9 +47,11 @@ private:
     Stream *stream;
     uint8_t msg[PROTOCOL_MAX_MSG_SIZE];
     uint8_t *msg_ptr;
+    bool msg_overflow = false;
     Command_t *first_command;
     bool abort;
     void process();
+    void refuseOverlongLine();
     void sendNAK(const char *command);
     void sendACK(const char *command);
     void sendDone(const char *command);
