@@ -3,6 +3,25 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-026: Aborting while crushing ice starts the crusher
+**Area:** firmware · **Closed:** 2026-11-30 in PR #18
+
+In `StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`), the abort
+branch shared by Drafting, CrushingIce and DispensingSugar calls
+`crusher->StartCrushing()` for CrushingIce, where it should stop it
+(`StopCrushing()`). The wire protocol is unaffected (it still answers
+`ERROR Crush 41 …`).
+
+**Done when:** abort stops the crusher, covered by a firmware native test once B-016 exists, and the transcripts still pass.
+
+**Resolution:** the abort branch calls `crusher->StopCrushing()`. New native
+tests in `firmware/mainboard/test/test_state_machine` run the real
+`StateMachine` against simulated boards (the fake `Wire` got hooks for that,
+the fake `AccelStepper` became a stepper without timing). They cover abort
+while crushing and while drafting, and crushing up to the target weight. The
+transcripts pass unchanged. B-028 still asks for a check on the machine before
+the first release with this fix.
+
 ## B-010: Mainboard protocol buffer has no length check
 **Area:** firmware · **Closed:** 2026-11-30 in PR #17
 

@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-031.
+free ID; IDs are never reused. The next free ID is B-032.
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -23,7 +23,7 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-026 → B-030 → B-027 → B-017 →
+Work order: B-030 → B-027 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
@@ -37,17 +37,6 @@ B-010, B-026 or B-030).
 scenario tests are slow and timing-dependent.
 
 **Done when:** tests can run the fake mainboard without real waiting (injectable clock or zero durations), and the existing suite gets faster without losing tests. `barbot-demo` keeps its realistic delays.
-
-## B-026: Aborting while crushing ice starts the crusher
-**Area:** firmware · **Priority:** high
-
-In `StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`), the abort
-branch shared by Drafting, CrushingIce and DispensingSugar calls
-`crusher->StartCrushing()` for CrushingIce, where it should stop it
-(`StopCrushing()`). The wire protocol is unaffected (it still answers
-`ERROR Crush 41 …`).
-
-**Done when:** abort stops the crusher, covered by a firmware native test once B-016 exists, and the transcripts still pass.
 
 ## B-030: The mainboard reports a good mix as failed
 **Area:** firmware · **Priority:** high
@@ -174,3 +163,14 @@ crusher, and a normal drink still mixes.
 **Done when:** the hardware run is documented in `raspberry/CLAUDE.md`, has passed once on the user's machine against v4.6.0, and the manual check above has been done for the first release with B-010/B-026.
 
 **Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-030. On 2026-11-30 `crush_cover_open` passed as well (cover opened by hand, `BARBOT_HARDWARE_SETUP=crusher_cover_open`). `straw_empty` can't happen on the machine: the straw board has no empty detection. `commands_ignored_during_startup` has an opt-in test but hasn't passed yet: Windows took about 15 s to reconnect after a power cycle, and homing from the far end lasts about 10 s; the first ignored `Draft` was seen just before homing ended. Open: the manual check for the first release with B-010/B-026/B-030, and one run on the Pi to try the RFCOMM transport.
+
+## B-031: Sugar dispensing asks the crusher board for errors
+**Area:** firmware · **Priority:** low
+
+In `StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`), the
+`DispensingSugar` error check calls `crusher->GetError(&sugar_error)` instead of
+`sugar_board->GetError(...)`. A sugar dispenser timeout is never reported, and
+without a crusher board the check fails with `ErrorI2C`. The sugar board isn't
+released to users yet, so nobody has hit it.
+
+**Done when:** the check asks the sugar board, covered by a test in `firmware/mainboard/test/test_state_machine`.

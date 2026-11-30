@@ -189,7 +189,7 @@ void StateMachine::update()
 		if (abort)
 		{
 			if (state == BarBotState_t::CrushingIce)
-				crusher->StartCrushing();
+				crusher->StopCrushing();
 			else if (state == BarBotState_t::DispensingSugar)
 				sugar_board->StopDispensing();
 			else
