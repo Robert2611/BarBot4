@@ -1,6 +1,5 @@
 # pylint: disable=missing-module-docstring, missing-class-docstring, missing-function-docstring, protected-access
 import os
-import time
 import threading
 import pytest
 from pytestqt.qtbot import QtBot
@@ -11,7 +10,7 @@ from barbot.logic.recipes import RecipeCollection
 from barbot.logic.recipes.recipe import load_recipe_from_file
 from barbot.logic.config import get_ingredient_by_identifier
 from barbot.logic.communication import BoardType
-from barbot.logic.communication import MainboardConnectionMockup
+from barbot.logic.communication import MainboardConnectionMockup, InstantClock
 from barbot.gui.main_window import MainWindow
 from barbot.gui.view.user import ListRecipes, RecipeNewOrEdit
 from barbot.gui.view.user import SingleIngredient, Statistics, OrderRecipe
@@ -50,7 +49,9 @@ def create_test_recipes() -> RecipeCollection:
 class TestGui:
     @pytest.fixture
     def mainboard_connection_mockup(self) -> MainboardConnectionMockup:
-        result = MainboardConnectionMockup()
+        # simulated time: the fake mainboard answers as if each command took
+        # its duration, without waiting (B-014)
+        result = MainboardConnectionMockup(clock=InstantClock())
         result.duration_DO = 0.5
         result.duration_SET = 0.1
         result.duration_GET = 0.1
@@ -69,8 +70,7 @@ class TestGui:
         recipe_collection = create_test_recipes()
         bar_bot_thread = threading.Thread(target=bot.run)
         bar_bot_thread.start()
-        while bot.is_busy:
-            time.sleep(1)
+        qtbot.waitUntil(lambda: not bot.is_busy, timeout=10000)
         window = MainWindow(bot, recipe_collection)
         window.show()
         qtbot.addWidget(window)
@@ -79,7 +79,7 @@ class TestGui:
         bar_bot_thread.join(2)
 
     @pytest.mark.timeout(20)
-    def test_single_ingredient(self, main_window, mainboard_connection_mockup):
+    def test_single_ingredient(self, main_window, mainboard_connection_mockup, qtbot: QtBot):
         mainboard_connection_mockup.clear_command_history()
         view = SingleIngredient(main_window.barbot_, main_window.recipes)
         main_window.set_view(view)
@@ -88,10 +88,11 @@ class TestGui:
         print("Barbot is in state:", main_window.barbot_.state)
         view._start_button.click()
         mainboard_connection_mockup.set_result_for_getter("HasGlas", 1)
-        time.sleep(2)
-        while main_window.barbot_.is_busy:
-            time.sleep(1)
-        assert "Draft" in mainboard_connection_mockup.command_history
+        qtbot.waitUntil(
+            lambda: "Draft" in mainboard_connection_mockup.command_history
+            and not main_window.barbot_.is_busy,
+            timeout=15000,
+        )
 
     def test_admin_views(self, main_window: MainWindow, qtbot: QtBot):
         admin_views = [

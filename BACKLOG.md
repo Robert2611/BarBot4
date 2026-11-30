@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-032.
+free ID; IDs are never reused. The next free ID is B-033.
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -23,20 +23,13 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-030 (hardware run) → B-017 →
-B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023. B-028 needs the real
+Work order (changed 2026-11-30, so the tests don't wait for the spec):
+B-022 → B-019 → B-018 → B-020 → B-021 → B-017 → B-032 → B-023.
+B-030 still needs its hardware run. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
 
 ---
-
-## B-014: Fake mainboard waits in real time
-**Area:** raspberry tests · **Priority:** medium
-
-`MainboardConnectionMockup` uses `time.sleep` for DO/GET/SET durations, so
-scenario tests are slow and timing-dependent.
-
-**Done when:** tests can run the fake mainboard without real waiting (injectable clock or zero durations), and the existing suite gets faster without losing tests. `barbot-demo` keeps its realistic delays.
 
 ## B-030: The mainboard reports a good mix as failed
 **Area:** firmware · **Priority:** high
@@ -82,16 +75,18 @@ min/max (just inside and just outside each limit), so both replays check them.
 **Done when:** both sides use the generated files, the "Changes that touch both sides" table in `CLAUDE.md` is replaced by a pointer to the spec, CI fails when generated files are out of date, boundary cases for every parameter exist, and **B-015 and B-016 pass unchanged**.
 
 ## B-018: Scriptable fake mainboard and protocol error scenarios
-**Area:** raspberry tests, protocol · **Priority:** high · **After:** B-017
+**Area:** raspberry tests, protocol · **Priority:** high
 
-Build the fake mainboard from the spec (commands, parameter counts and ranges,
-error codes) and let each test script its answers: NAK, ERROR with each code,
+Split on 2026-11-30: this item is the part that doesn't need the spec. The
+spec-driven part is B-032.
+
+Let each test script the fake mainboard's answers: NAK, ERROR with each code,
 garbage lines, lines split across reads, interleaved STATUS, disconnect
-mid-command, no answer. Test `Mainboard.do`/`set`/`get` retries and how each
-state in `logic/core/states.py` reacts. Generate per-command cases from the spec
-(valid, boundary and invalid values, wrong parameter counts).
+mid-command, no answer. Keep the hand-written `commands` table in `mockup.py`
+for now. Test `Mainboard.do`/`set`/`get` retries and how each state in
+`logic/core/states.py` reacts. Use `InstantClock` (B-014) so nothing waits.
 
-**Done when:** every command and every error code from the spec has at least one test through the state machine, and `mockup.py`'s hand-written `commands` table is gone.
+**Done when:** a test can script every kind of answer above, and every error code in `ErrorType` and every `Mainboard` retry path has at least one test through the state machine.
 
 ## B-019: Recipe and config file tests
 **Area:** raspberry tests · **Priority:** high
@@ -108,7 +103,7 @@ state in `logic/core/states.py` reacts. Generate per-command cases from the spec
 **Done when:** these tests exist and pass, and every bug they find is fixed or added here as a new item.
 
 ## B-020: Dialog table tests
-**Area:** raspberry tests, GUI · **Priority:** high · **After:** B-018
+**Area:** raspberry tests, GUI · **Priority:** high · **After:** B-018 (not B-032)
 
 One table, one test per row: mainboard situation → `UserMessageType` shown →
 text and buttons in the busy view → what each button does next (commands sent,
@@ -170,3 +165,13 @@ without a crusher board the check fails with `ErrorI2C`. The sugar board isn't
 released to users yet, so nobody has hit it.
 
 **Done when:** the check asks the sugar board, covered by a test in `firmware/mainboard/test/test_state_machine`.
+
+## B-032: Fake mainboard built from the protocol spec
+**Area:** raspberry tests, protocol · **Priority:** medium · **After:** B-017, B-018
+
+The spec-driven part split off from B-018. Build the fake mainboard's command
+table (commands, parameter counts and ranges, error codes) from the spec, and
+generate per-command cases from it: valid, boundary and invalid values, wrong
+parameter counts.
+
+**Done when:** every command and every error code from the spec has at least one test through the state machine, and `mockup.py`'s hand-written `commands` table is gone.

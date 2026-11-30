@@ -4,12 +4,47 @@ import time
 from .base import MainboardConnection
 from ..common import BoardType
 
+
+class RealClock:
+    """Wall-clock time, so the mockup answers as slowly as the real mainboard."""
+
+    def time(self) -> float:
+        """Current time in seconds."""
+        return time.time()
+
+    def sleep(self, seconds: float):
+        """Wait in real time."""
+        time.sleep(seconds)
+
+
+class InstantClock:
+    """Simulated time for tests: sleep() only advances time(), nothing waits.
+
+    The mockup still answers as if every command took its duration, but a test
+    runs through it at once. Only the bot thread should call sleep().
+    """
+
+    def __init__(self, start: float = 0.0):
+        self._now = start
+
+    def time(self) -> float:
+        """Simulated time in seconds."""
+        return self._now
+
+    def sleep(self, seconds: float):
+        """Advance the simulated time without waiting."""
+        self._now += max(0.0, seconds)
+
+
 class MainboardConnectionMockup(MainboardConnection):
     """Mockup class for MainboardConnection.
     It executes delays instead of actual communication.
     The result of a GET command can be set.
+    Pass clock=InstantClock() in tests to skip the delays; the default waits
+    in real time, as barbot-demo needs.
     """
-    def __init__(self):
+    def __init__(self, clock: RealClock | InstantClock | None = None):
+        self.clock = clock if clock is not None else RealClock()
         self._last_line_sent = None
         self._current_command = None
         self._last_received_time = None
@@ -81,7 +116,7 @@ class MainboardConnectionMockup(MainboardConnection):
     def read_line(self) -> str:
         if self._current_command is None:
             return "STATUS IDLE"
-        self.time_since_last_command_sent = time.time() - self._last_received_time
+        self.time_since_last_command_sent = self.clock.time() - self._last_received_time
         if self._current_command_type == "DO":
             return self._handle_DO_command()
         elif self._current_command_type == "GET":
@@ -96,16 +131,16 @@ class MainboardConnectionMockup(MainboardConnection):
             self._was_ack_sent = True
             return f"ACK {self._current_command}"
         if time_left_for_command > 0.3:
-            time.sleep(0.3)
+            self.clock.sleep(0.3)
             return f"STATUS {self._current_command}"
-        time.sleep(time_left_for_command)
+        self.clock.sleep(time_left_for_command)
         result = f"DONE {self._current_command}"
         self._current_command = None
         return result
 
     def _handle_GET_command(self):
         if self.time_since_last_command_sent < self.duration_GET:
-            time.sleep(self.duration_GET - self.time_since_last_command_sent)
+            self.clock.sleep(self.duration_GET - self.time_since_last_command_sent)
         result = self._getter_results[self._current_command] \
                     if self._current_command in self._getter_results \
                     else 0
@@ -115,7 +150,7 @@ class MainboardConnectionMockup(MainboardConnection):
 
     def _handle_SET_command(self):
         if self.time_since_last_command_sent < self.duration_SET:
-            time.sleep(self.duration_SET - self.time_since_last_command_sent)
+            self.clock.sleep(self.duration_SET - self.time_since_last_command_sent)
         result = f"ACK {self._current_command}"
         self._current_command = None
         return result
@@ -128,7 +163,7 @@ class MainboardConnectionMockup(MainboardConnection):
         self._last_line_sent = line
         line_items = line.split(" ")
         self._current_command = line_items[0]
-        self._last_received_time = time.time()
+        self._last_received_time = self.clock.time()
         assert self._current_command in self.commands
         self._command_history.append(self._current_command)
         self._current_command_type, expected_parameter_count = self.commands[self._current_command]

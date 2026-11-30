@@ -1,9 +1,10 @@
+import time
 import unittest
 from unittest.mock import MagicMock, patch
 from barbot.logic.communication import (
     ErrorType, CommunicationResult, ResponseTypes, 
     FirmwareVersion, decode_firmware_version, is_mainboard_error,
-    Mainboard, MainboardConnectionBluetooth, MainboardConnectionMockup
+    Mainboard, MainboardConnectionBluetooth, MainboardConnectionMockup, InstantClock
 )
 from barbot.logic.communication.connection import MainboardConnection
 
@@ -203,21 +204,56 @@ class TestMainboard(unittest.TestCase):
 
 class TestMockup(unittest.TestCase):
     def test_mockup_flow(self):
-        conn = MainboardConnectionMockup()
+        clock = InstantClock()
+        conn = MainboardConnectionMockup(clock=clock)
         conn.send("Draft 1 20")
-        # First read is ACK
-        line = conn.read_line()
-        self.assertEqual(line, "ACK Draft")
-        # Subsequent reads are STATUS or DONE
-        # The mockup timing might need sleep if we don't mock time
-        with patch('time.sleep'):
-            line = conn.read_line()
-            # It might be STATUS or DONE depending on duration_DO
-            self.assertIn(line.split()[0], ["STATUS", "DONE"])
+        self.assertEqual(conn.read_line(), "ACK Draft")
+        # duration_DO is 0.5 s: one heartbeat after 0.3 s, then DONE
+        self.assertEqual(conn.read_line(), "STATUS Draft")
+        self.assertEqual(conn.read_line(), "DONE Draft")
+        self.assertAlmostEqual(clock.time(), 0.5)
+        self.assertEqual(conn.read_line(), "STATUS IDLE")
 
     def test_mockup_getter(self):
-        conn = MainboardConnectionMockup()
+        conn = MainboardConnectionMockup(clock=InstantClock())
         conn.set_result_for_getter("GetWeight", 100)
         conn.send("GetWeight")
         line = conn.read_line()
         self.assertEqual(line, "ACK GetWeight 100")
+
+    def test_instant_clock_does_not_wait(self):
+        clock = InstantClock()
+        conn = MainboardConnectionMockup(clock=clock)
+        conn.duration_DO = 60
+        with patch("time.sleep") as real_sleep:
+            started = time.monotonic()
+            conn.send("Home")
+            lines = [conn.read_line()]
+            while lines[-1] != "DONE Home" and len(lines) < 1000:
+                lines.append(conn.read_line())
+        self.assertLess(time.monotonic() - started, 1)
+        real_sleep.assert_not_called()
+        self.assertEqual(lines[0], "ACK Home")
+        self.assertEqual(lines[-1], "DONE Home")
+        # a heartbeat every 0.3 s of the minute
+        self.assertAlmostEqual(len(lines) - 2, 200, delta=1)
+        self.assertTrue(all(line == "STATUS Home" for line in lines[1:-1]))
+        self.assertAlmostEqual(clock.time(), 60)
+
+    def test_instant_clock_counts_time_between_commands(self):
+        # time spent elsewhere (here: the Pi sleeping) counts towards the command
+        clock = InstantClock()
+        conn = MainboardConnectionMockup(clock=clock)
+        conn.send("SetSpeed 200")
+        clock.sleep(1)
+        self.assertEqual(conn.read_line(), "ACK SetSpeed")
+        self.assertAlmostEqual(clock.time(), 1)
+
+    def test_default_clock_waits_in_real_time(self):
+        # barbot-demo uses the default and keeps its realistic delays
+        conn = MainboardConnectionMockup()
+        with patch("time.sleep") as real_sleep:
+            conn.send("GetWeight")
+            conn.read_line()
+        real_sleep.assert_called_once()
+        self.assertAlmostEqual(real_sleep.call_args[0][0], conn.duration_GET, delta=0.05)
