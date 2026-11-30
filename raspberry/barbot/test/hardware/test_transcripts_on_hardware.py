@@ -73,7 +73,7 @@ NOT_ON_HARDWARE = {
 # firmware bugs that make the real board differ from the transcript; strict
 # xfail, so the test reports when one is fixed and the entry can go
 KNOWN_FIRMWARE_BUGS = {
-    "mix_success": "B-029: the mainboard reads the mixer's success flag inverted (ERROR Mix 38 after a good mix)",
+    "mix_success": "B-030: the mainboard reads the mixer's success flag inverted (ERROR Mix 38 after a good mix)",
 }
 
 # what has to be on or at the machine for a case
