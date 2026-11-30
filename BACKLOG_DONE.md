@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-026: Aborting while crushing ice starts the crusher
-**Area:** firmware · **Closed:** 2026-11-30 in PR #TBD
+**Area:** firmware · **Closed:** 2026-11-30 in PR #18
 
 In `StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`), the abort
 branch shared by Drafting, CrushingIce and DispensingSugar calls
