@@ -40,7 +40,7 @@ The `native` env in `mainboard/platformio.ini` builds the protocol code for the 
 ```bash
 cd firmware/mainboard
 python -m pytest host/replay     # replays protocol/transcripts/ against Protocol.cpp + ProtocolCommands.cpp
-pio test -e native               # Unity tests in test/ (WireProtocol encoding, the fakes)
+pio test -e native               # Unity tests in test/ (line handling, WireProtocol encoding, the fakes)
 ```
 
 - **Transcript replay:** `host/replay/replay.cpp` links the real `Protocol.cpp` and `ProtocolCommands.cpp` with stubbed `StateMachine`, `BalanceBoard` and `LEDController` methods. `test_firmware_replay.py` builds it and drives it over stdin/stdout. Each case's `firmware` field sets how the stubs behave. The firmware must answer with exactly the recorded lines (rules in the test's docstring). Needs `pytest` and `pyyaml`.

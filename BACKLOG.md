@@ -23,22 +23,12 @@ possible. Decisions:
   codes keep their current numbers (33 and up), are written with **explicit**
   codes in the spec, and are never renumbered.
 
-Work order: B-010 → B-026 → B-030 → B-027 → B-017 →
+Work order: B-026 → B-030 → B-027 → B-017 →
 B-014 → B-018 → B-019 → B-020 → B-021 → B-022 → B-023. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
 
 ---
-
-## B-010: Mainboard protocol buffer has no length check
-**Area:** firmware · **Priority:** high
-
-`Protocol::update()` in `firmware/mainboard/src/Protocol.cpp` copies every
-incoming character into `msg[PROTOCOL_MAX_MSG_SIZE]` (60 bytes) with
-`*msg_ptr++ = c` and never checks the length. A line longer than 60 characters,
-or Bluetooth noise without `\r`/`.`, overwrites memory on the ESP32.
-
-**Done when:** over-long input is discarded (or answered with NAK) without writing past the buffer, covered by a firmware native test (B-016). Do this after B-016 so the fix is tested and the characterization tests show nothing else changed.
 
 ## B-014: Fake mainboard waits in real time
 **Area:** raspberry tests · **Priority:** medium

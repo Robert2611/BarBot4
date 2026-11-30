@@ -49,8 +49,12 @@ void Protocol::update()
             // terminate the msg and reset the msg ptr. then send
             // it to the handler for processing.
             *msg_ptr = '\0';
-            process();
+            if (msg_overflow)
+                refuseOverlongLine();
+            else
+                process();
             msg_ptr = msg;
+            msg_overflow = false;
             break;
 
         case '\n':
@@ -59,16 +63,21 @@ void Protocol::update()
             break;
 
         case '\b':
-            // backspace
-            if (msg_ptr > msg)
+            // backspace (an over-long line stays refused, it was cut off)
+            if (msg_ptr > msg && !msg_overflow)
             {
                 msg_ptr--;
             }
             break;
 
         default:
-            // normal character entered. add it to the buffer
-            *msg_ptr++ = c;
+            // normal character entered. add it to the buffer, keeping
+            // room for the terminating '\0'. The rest of an over-long
+            // line is dropped and the line refused at its end.
+            if (msg_ptr < msg + PROTOCOL_MAX_MSG_SIZE - 1)
+                *msg_ptr++ = c;
+            else
+                msg_overflow = true;
             break;
         }
     }
@@ -116,6 +125,18 @@ void Protocol::process()
             abort = true;
         }
     }
+}
+
+void Protocol::refuseOverlongLine()
+{
+    // answer like a command that failed to start, with what fitted of its
+    // name, so the Pi isn't left waiting. Ignored where process() would
+    // ignore it: before startup and while a command runs.
+    if (!accepts_commands || running_command != 0)
+        return;
+    char *command = strtok((char *)msg, " ");
+    if (command != NULL)
+        sendNAK(command);
 }
 
 void Protocol::onCommand(const char *command, int param_c, char **param_v)

@@ -68,5 +68,7 @@ Each file is a list of cases:
   answer. Before homing has finished, every line is ignored. The heartbeat
   (`STATUS IDLE` or `STATUS <running command>`) is sent in both cases.
 - `ABORT` while no command runs is answered with `NAK ABORT`.
-- Lines longer than 60 characters overflow the firmware buffer (B-010) and are
-  not part of the transcripts.
+- Lines of 60 characters or more overflow the v4.6.0 firmware buffer, so they
+  are not part of the transcripts. Since B-010, the firmware answers such a
+  line with `NAK <first word>` (or ignores it where it ignores every line) and
+  keeps working. `firmware/mainboard/test/test_protocol` covers this.
