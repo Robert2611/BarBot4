@@ -3,6 +3,23 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-027: The Pi could send decimal numbers the firmware splits
+**Area:** raspberry, protocol · **Closed:** 2026-11-30 in PR #TBD
+
+The firmware ends a line at `.` as well as `\r` (transcript `dot_ends_a_line`):
+`SetSpeed 200.5` runs `SetSpeed 200` and then answers `NAK 5`, which arrives as
+the answer to the next command. `Mainboard.send_command()` formats parameters with
+`str()`, so a float from the config or a calculation would be sent as is. Today
+every call site passes integers.
+
+**Done when:** `Mainboard.send_command()` refuses (or rounds and logs) non-integer parameters, with a test. B-017 can then take over parameter types and ranges from the spec.
+
+**Resolution:** `Mainboard.send_command()` formats every parameter with
+`format_parameter()`: ints and integer text as they are, whole floats
+(`200.0`) as ints. Anything else (`200.5`, `nan`, text, `True`, `None`) is
+refused: nothing is sent, an error is logged, and the command fails with
+`SEND_FAILED`. Covered in `barbot/test/logic/test_communication.py`.
+
 ## B-026: Aborting while crushing ice starts the crusher
 **Area:** firmware · **Closed:** 2026-11-30 in PR #18
 

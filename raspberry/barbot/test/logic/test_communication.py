@@ -174,9 +174,32 @@ class TestMainboard(unittest.TestCase):
 
     def test_send_command_success(self):
         self.mock_conn.is_connected = True
-        success = self.mainboard.send_command("Test", "P1")
+        success = self.mainboard.send_command("Test", 12, "-3")
         self.assertTrue(success)
-        self.mock_conn.send.assert_called_with("Test P1")
+        self.mock_conn.send.assert_called_with("Test 12 -3")
+
+    def test_send_command_sends_whole_floats_as_integers(self):
+        # "200.0" would be split by the firmware at the "." (B-027)
+        self.mock_conn.is_connected = True
+        self.assertTrue(self.mainboard.send_command("SetSpeed", 200.0))
+        self.mock_conn.send.assert_called_with("SetSpeed 200")
+
+    def test_send_command_refuses_parameters_the_firmware_would_misread(self):
+        # the firmware ends a line at "." or "\r", splits parameters at " "
+        # and reads them with atoi (B-027)
+        self.mock_conn.is_connected = True
+        for parameter in [200.5, float("nan"), float("inf"), "200.5", "P1", "1 2", "", "3\r", True, None]:
+            with self.subTest(parameter=parameter):
+                with self.assertLogs(level="ERROR"):
+                    self.assertFalse(self.mainboard.send_command("SetSpeed", parameter))
+        self.mock_conn.send.assert_not_called()
+
+    def test_refused_parameter_fails_the_command_without_sending(self):
+        self.mock_conn.is_connected = True
+        with self.assertLogs(level="ERROR"):
+            result = self.mainboard.send_command_and_read_response("SetSpeed", 200.5)
+        self.assertEqual(result.error, ErrorType.SEND_FAILED)
+        self.mock_conn.send.assert_not_called()
 
 class TestMockup(unittest.TestCase):
     def test_mockup_flow(self):
