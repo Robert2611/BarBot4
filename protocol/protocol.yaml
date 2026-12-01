@@ -1,0 +1,252 @@
+# The BarBot protocol spec: the one place for every value the Raspberry Pi,
+# the mainboard and the extension boards share.
+#
+# After changing this file, run from the repository root:
+#
+#     python protocol/generate.py
+#
+# It writes (and CI checks that these are up to date):
+#   firmware/shared/ProtocolSpec.h                       C++ for the mainboard and the AVR boards
+#   raspberry/barbot/logic/communication/protocol_spec.py  Python for the Pi
+#   protocol/PROTOCOL.md                                  the protocol page
+#   protocol/transcripts/boundaries.yaml                  boundary cases for both replays
+#
+# What each command does stays hand-written (firmware/mainboard/src/ProtocolCommands.cpp,
+# raspberry/barbot/logic/core/states.py). The spec holds names, parameter
+# counts and ranges, error codes, I2C addresses and command bytes, LED modes
+# and the firmware version encoding.
+#
+# Rules:
+# - Changing a name, a range or a code changes the protocol. Boards in the
+#   field run older firmware, so gate a new command on `since` and keep the
+#   transcripts in protocol/transcripts/ passing.
+# - Error codes are explicit and are never renumbered or reused.
+# - Parameter ranges are inclusive. A parameter without `min`/`max` has no
+#   limit on that side; `nonzero: true` rejects 0.
+
+firmware_version:
+  description: >
+    The version string `v<major>.<minor>.<patch>` (firmware/shared/Version.h)
+    travels as one number, the answer of GetFirmwareVersion.
+  major_factor: 10000
+  minor_factor: 100
+
+# The command that stops a running Do command. It is no command of its own:
+# the board answers NAK when nothing runs, and the running command ends with
+# an error (command_aborted).
+abort: ABORT
+
+commands:
+  # --- Do: ACK when started, later DONE or ERROR. One at a time. ---------------
+  - name: Delay
+    type: do
+    description: Test command, finishes after the given time.
+    parameters:
+      - {name: duration, unit: ms, min: 1, max: 4999, example: 100}
+
+  - name: Draft
+    type: do
+    description: Pump the weight from a port into the glass.
+    error_parameter: the weight still missing, in g
+    parameters:
+      - {name: port, min: 0, max: 11, example: 0}
+      - {name: weight, unit: g, min: 1, max: 399, example: 50}
+
+  - name: Crush
+    type: do
+    description: Crush ice into the glass.
+    error_parameter: the weight still missing, in g
+    parameters:
+      - {name: weight, unit: g, min: 1, max: 399, example: 30}
+
+  - name: Sugar
+    type: do
+    description: Dispense sugar into the glass.
+    error_parameter: the weight still missing, in g
+    parameters:
+      - {name: weight, unit: g, min: 1, max: 399, example: 10}
+
+  - name: Mix
+    type: do
+    description: Stir the drink. Durations above 255 s stir for 255 s.
+    parameters:
+      - {name: duration, unit: s, min: 1, example: 3}
+
+  - name: Clean
+    type: do
+    description: Run one pump for the given time, without weighing.
+    parameters:
+      - {name: port, min: 0, max: 11, example: 0}
+      - {name: duration, unit: ms, min: 101, max: 10000, example: 1000}
+
+  - name: Straw
+    type: do
+    description: Drop a straw into the glass.
+    parameters: []
+
+  - name: Home
+    type: do
+    description: Move the platform to its home position.
+    # the firmware doesn't check the parameter count of Home
+    checks_parameter_count: false
+    parameters: []
+
+  - name: Move
+    type: do
+    description: Move the platform to a position.
+    parameters:
+      - {name: position, unit: mm, min: 0, max: 4999, example: 100}
+
+  # --- Set: ACK or NAK -----------------------------------------------------------
+  - name: PlatformLED
+    type: set
+    description: >
+      Set the LED mode of the platform (platform_led_modes). The board waits
+      for the balance board; NAK if it doesn't answer.
+    parameters:
+      - {name: mode, min: 0, max: 9, example: 2}
+
+  - name: SetSpeed
+    type: set
+    description: Maximum speed of the platform.
+    parameters:
+      - {name: speed, unit: mm/s, min: 1, max: 4999, example: 200}
+
+  - name: SetAccel
+    type: set
+    description: Maximum acceleration of the platform.
+    parameters:
+      - {name: acceleration, unit: mm/s², min: 1, max: 4999, example: 300}
+
+  - name: SetBalanceCalibration
+    type: set
+    description: Calibration factor of the balance.
+    parameters:
+      - {name: factor, nonzero: true, example: -1040}
+
+  - name: SetBalanceOffset
+    type: set
+    description: Offset (tare) of the balance.
+    parameters:
+      - {name: offset, example: -119}
+
+  - name: SetPumpPower
+    type: set
+    description: Power of the pumps for the following drafts.
+    parameters:
+      - {name: power, unit: '%', min: 1, max: 100, example: 100}
+
+  - name: SetLED
+    type: set
+    description: Set the mode of the LED strip (led_modes).
+    parameters:
+      - {name: mode, min: 0, max: 9, example: 3}
+
+  # --- Get: ACK with the value. The firmware ignores extra parameters. -----------
+  - name: IsIdle
+    type: get
+    description: Whether no command runs.
+    result: 1 when idle, else 0
+    since: v4.4.0
+    checks_parameter_count: false
+    parameters: []
+
+  - name: GetFirmwareVersion
+    type: get
+    description: The firmware version.
+    result: the version encoded as in firmware_version
+    checks_parameter_count: false
+    parameters: []
+
+  - name: GetWeight
+    type: get
+    description: The weight on the balance.
+    result: the weight in g
+    checks_parameter_count: false
+    parameters: []
+
+  - name: HasGlas
+    type: get
+    description: Whether a glass stands on the platform.
+    result: 1 when the weight is above the glass minimum, else 0
+    checks_parameter_count: false
+    parameters: []
+
+  - name: GetConnectedBoards
+    type: get
+    description: Ping the extension boards.
+    result: one bit per answering board, bit n for I2C address n
+    checks_parameter_count: false
+    parameters: []
+
+# Errors the mainboard reports in `ERROR <command> <code> <parameter>`. In the
+# firmware they are the error states of BarBotState_t, after `Error = 32`.
+errors:
+  - {code: 33, cpp: ErrorIngredientEmpty, python: INGREDIENT_EMPTY, description: The weight stopped rising while drafting.}
+  - {code: 34, cpp: ErrorCommunicationToBalance, python: BALANCE_COMMUNICATION, description: The balance board sent no data.}
+  - {code: 35, cpp: ErrorI2C, python: I2C, description: An extension board did not answer on the I2C bus.}
+  - {code: 36, cpp: ErrorStrawsEmpty, python: STRAWS_EMPTY, description: The straw board reported no success.}
+  - {code: 37, cpp: ErrorGlasRemoved, python: GLAS_REMOVED, description: The glass was taken off the platform.}
+  - {code: 38, cpp: ErrorMixingFailed, python: MIXING_FAILED, description: The mixer reported no success.}
+  - {code: 39, cpp: ErrorCrusherCoverOpen, python: CRUSHER_COVER_OPEN, description: The crusher cover is open.}
+  - {code: 40, cpp: ErrorCrusherTimeout, python: CRUSHER_TIMEOUT, description: Crushing took too long.}
+  - {code: 41, cpp: ErrorCommandAborted, python: COMMAND_ABORTED, description: The Pi sent ABORT.}
+  - {code: 42, cpp: ErrorSugarDispenserTimeout, python: SUGAR_DISPENSER_TIMEOUT, description: Dispensing sugar took too long.}
+
+# Results the Pi reports itself, never sent on the wire. They share the
+# Python ErrorType with the mainboard errors, so they stay above 100.
+pi_errors:
+  - {code: 0, python: NONE, description: No error.}
+  - {code: 101, python: COMM_ERROR, description: Nothing arrived, or the connection is lost.}
+  - {code: 102, python: SEND_FAILED, description: The command could not be sent.}
+  - {code: 103, python: NO_RESULT_SENT, description: A Get command was acknowledged without a value.}
+  - {code: 104, python: WRONG_ANSWER, description: The answer was not a valid message.}
+  - {code: 105, python: NACK_RECEIVED, description: The board refused the command (NAK).}
+  - {code: 106, python: ANSWER_FOR_WRONG_COMMAND, description: The answer belongs to another command.}
+
+# Mainboard LED strip, the parameter of SetLED.
+led_modes:
+  - {value: 0, name: 'OFF'}  # quoted: YAML reads a bare OFF as false
+  - {value: 1, name: CONTINOUS}
+  - {value: 2, name: BLINK}
+  - {value: 3, name: RAINBOW}
+  - {value: 4, name: POSITION_WATERFALL}
+  - {value: 5, name: DRAFT_POSITION}
+
+# Platform LEDs on the balance board, the parameter of PlatformLED and the
+# data of the balance board's SET_LED_TYPE command.
+platform_led_modes:
+  - {value: 0, name: 'OFF'}  # quoted: YAML reads a bare OFF as false
+  - {value: 1, name: CONTINOUS}
+  - {value: 2, name: BLINK}
+  - {value: 3, name: ROTATE}
+  - {value: 4, name: PULSING}
+  - {value: 5, name: CHASE}
+
+# I2C between the mainboard (master) and the extension boards. Every board
+# answers the ping command with its own address.
+i2c:
+  ping_command: 254
+  boards:
+    - name: BALANCE
+      address: 0x01
+      description: HX711 load cell and the platform LEDs. Required.
+      commands: {HAS_NEW_DATA: 1, GET_DATA: 2, SET_LED_TYPE: 3, GET_DATA_RAW: 11}
+    - name: MIXER
+      address: 0x02
+      description: Stirrer.
+      commands: {START_MIXING: 1, GET_IS_MIXING: 2, GET_SUCCESSFUL: 3}
+    - name: STRAW
+      address: 0x03
+      description: Straw dispenser.
+      commands: {DISPENSE: 1, GET_IS_DISPENSING: 2, GET_SUCCESSFUL: 3}
+    - name: CRUSHER
+      address: 0x04
+      description: Ice crusher.
+      commands: {START_CRUSHING: 1, STOP_CRUSHING: 2, GET_ERROR: 3}
+      errors: {NO_ERROR: 0, COVER_OPEN: 1, TIMEOUT: 2}
+    - name: SUGAR
+      address: 0x05
+      description: Sugar dispenser.
+      commands: {START_DISPENSING: 1, STOP_DISPENSING: 2, GET_ERROR: 3}
+      errors: {NO_ERROR: 0, TIMEOUT: 1}

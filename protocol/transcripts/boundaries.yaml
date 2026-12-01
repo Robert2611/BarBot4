@@ -1,0 +1,731 @@
+# Generated from protocol/protocol.yaml by protocol/generate.py. Do not edit.
+# Every parameter limit of the spec, just inside (accepted) and just outside
+# (refused, the Pi tries three times). Other parameters use their example value.
+
+- name: boundary_delay_duration_min
+  description: Delay duration 1 is accepted (1..4999)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Delay 1
+    - board: ACK Delay
+    - board: DONE Delay
+  python:
+    call: [do, Delay, 1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_delay_duration_below_min
+  description: Delay duration 0 is refused (1..4999)
+  boundary: rejected
+  exchange:
+    - pi: Delay 0
+    - board: NAK Delay
+    - pi: Delay 0
+    - board: NAK Delay
+    - pi: Delay 0
+    - board: NAK Delay
+  python:
+    call: [do, Delay, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_delay_duration_max
+  description: Delay duration 4999 is accepted (1..4999)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Delay 4999
+    - board: ACK Delay
+    - board: DONE Delay
+  python:
+    call: [do, Delay, 4999]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_delay_duration_above_max
+  description: Delay duration 5000 is refused (1..4999)
+  boundary: rejected
+  exchange:
+    - pi: Delay 5000
+    - board: NAK Delay
+    - pi: Delay 5000
+    - board: NAK Delay
+    - pi: Delay 5000
+    - board: NAK Delay
+  python:
+    call: [do, Delay, 5000]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_draft_port_min
+  description: Draft port 0 is accepted (0..11)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Draft 0 50
+    - board: ACK Draft
+    - board: DONE Draft
+  python:
+    call: [do, Draft, 0, 50]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_draft_port_below_min
+  description: 'Draft port -1 is refused (0..11)'
+  boundary: rejected
+  exchange:
+    - pi: 'Draft -1 50'
+    - board: NAK Draft
+    - pi: 'Draft -1 50'
+    - board: NAK Draft
+    - pi: 'Draft -1 50'
+    - board: NAK Draft
+  python:
+    call: [do, Draft, -1, 50]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_draft_port_max
+  description: Draft port 11 is accepted (0..11)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Draft 11 50
+    - board: ACK Draft
+    - board: DONE Draft
+  python:
+    call: [do, Draft, 11, 50]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_draft_port_above_max
+  description: Draft port 12 is refused (0..11)
+  boundary: rejected
+  exchange:
+    - pi: Draft 12 50
+    - board: NAK Draft
+    - pi: Draft 12 50
+    - board: NAK Draft
+    - pi: Draft 12 50
+    - board: NAK Draft
+  python:
+    call: [do, Draft, 12, 50]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_draft_weight_min
+  description: Draft weight 1 is accepted (1..399)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Draft 0 1
+    - board: ACK Draft
+    - board: DONE Draft
+  python:
+    call: [do, Draft, 0, 1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_draft_weight_below_min
+  description: Draft weight 0 is refused (1..399)
+  boundary: rejected
+  exchange:
+    - pi: Draft 0 0
+    - board: NAK Draft
+    - pi: Draft 0 0
+    - board: NAK Draft
+    - pi: Draft 0 0
+    - board: NAK Draft
+  python:
+    call: [do, Draft, 0, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_draft_weight_max
+  description: Draft weight 399 is accepted (1..399)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Draft 0 399
+    - board: ACK Draft
+    - board: DONE Draft
+  python:
+    call: [do, Draft, 0, 399]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_draft_weight_above_max
+  description: Draft weight 400 is refused (1..399)
+  boundary: rejected
+  exchange:
+    - pi: Draft 0 400
+    - board: NAK Draft
+    - pi: Draft 0 400
+    - board: NAK Draft
+    - pi: Draft 0 400
+    - board: NAK Draft
+  python:
+    call: [do, Draft, 0, 400]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_crush_weight_min
+  description: Crush weight 1 is accepted (1..399)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Crush 1
+    - board: ACK Crush
+    - board: DONE Crush
+  python:
+    call: [do, Crush, 1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_crush_weight_below_min
+  description: Crush weight 0 is refused (1..399)
+  boundary: rejected
+  exchange:
+    - pi: Crush 0
+    - board: NAK Crush
+    - pi: Crush 0
+    - board: NAK Crush
+    - pi: Crush 0
+    - board: NAK Crush
+  python:
+    call: [do, Crush, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_crush_weight_max
+  description: Crush weight 399 is accepted (1..399)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Crush 399
+    - board: ACK Crush
+    - board: DONE Crush
+  python:
+    call: [do, Crush, 399]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_crush_weight_above_max
+  description: Crush weight 400 is refused (1..399)
+  boundary: rejected
+  exchange:
+    - pi: Crush 400
+    - board: NAK Crush
+    - pi: Crush 400
+    - board: NAK Crush
+    - pi: Crush 400
+    - board: NAK Crush
+  python:
+    call: [do, Crush, 400]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_sugar_weight_min
+  description: Sugar weight 1 is accepted (1..399)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Sugar 1
+    - board: ACK Sugar
+    - board: DONE Sugar
+  python:
+    call: [do, Sugar, 1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_sugar_weight_below_min
+  description: Sugar weight 0 is refused (1..399)
+  boundary: rejected
+  exchange:
+    - pi: Sugar 0
+    - board: NAK Sugar
+    - pi: Sugar 0
+    - board: NAK Sugar
+    - pi: Sugar 0
+    - board: NAK Sugar
+  python:
+    call: [do, Sugar, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_sugar_weight_max
+  description: Sugar weight 399 is accepted (1..399)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Sugar 399
+    - board: ACK Sugar
+    - board: DONE Sugar
+  python:
+    call: [do, Sugar, 399]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_sugar_weight_above_max
+  description: Sugar weight 400 is refused (1..399)
+  boundary: rejected
+  exchange:
+    - pi: Sugar 400
+    - board: NAK Sugar
+    - pi: Sugar 400
+    - board: NAK Sugar
+    - pi: Sugar 400
+    - board: NAK Sugar
+  python:
+    call: [do, Sugar, 400]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_mix_duration_min
+  description: 'Mix duration 1 is accepted (≥ 1)'
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Mix 1
+    - board: ACK Mix
+    - board: DONE Mix
+  python:
+    call: [do, Mix, 1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_mix_duration_below_min
+  description: 'Mix duration 0 is refused (≥ 1)'
+  boundary: rejected
+  exchange:
+    - pi: Mix 0
+    - board: NAK Mix
+    - pi: Mix 0
+    - board: NAK Mix
+    - pi: Mix 0
+    - board: NAK Mix
+  python:
+    call: [do, Mix, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_clean_port_min
+  description: Clean port 0 is accepted (0..11)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Clean 0 1000
+    - board: ACK Clean
+    - board: DONE Clean
+  python:
+    call: [do, Clean, 0, 1000]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_clean_port_below_min
+  description: 'Clean port -1 is refused (0..11)'
+  boundary: rejected
+  exchange:
+    - pi: 'Clean -1 1000'
+    - board: NAK Clean
+    - pi: 'Clean -1 1000'
+    - board: NAK Clean
+    - pi: 'Clean -1 1000'
+    - board: NAK Clean
+  python:
+    call: [do, Clean, -1, 1000]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_clean_port_max
+  description: Clean port 11 is accepted (0..11)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Clean 11 1000
+    - board: ACK Clean
+    - board: DONE Clean
+  python:
+    call: [do, Clean, 11, 1000]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_clean_port_above_max
+  description: Clean port 12 is refused (0..11)
+  boundary: rejected
+  exchange:
+    - pi: Clean 12 1000
+    - board: NAK Clean
+    - pi: Clean 12 1000
+    - board: NAK Clean
+    - pi: Clean 12 1000
+    - board: NAK Clean
+  python:
+    call: [do, Clean, 12, 1000]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_clean_duration_min
+  description: Clean duration 101 is accepted (101..10000)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Clean 0 101
+    - board: ACK Clean
+    - board: DONE Clean
+  python:
+    call: [do, Clean, 0, 101]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_clean_duration_below_min
+  description: Clean duration 100 is refused (101..10000)
+  boundary: rejected
+  exchange:
+    - pi: Clean 0 100
+    - board: NAK Clean
+    - pi: Clean 0 100
+    - board: NAK Clean
+    - pi: Clean 0 100
+    - board: NAK Clean
+  python:
+    call: [do, Clean, 0, 100]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_clean_duration_max
+  description: Clean duration 10000 is accepted (101..10000)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Clean 0 10000
+    - board: ACK Clean
+    - board: DONE Clean
+  python:
+    call: [do, Clean, 0, 10000]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_clean_duration_above_max
+  description: Clean duration 10001 is refused (101..10000)
+  boundary: rejected
+  exchange:
+    - pi: Clean 0 10001
+    - board: NAK Clean
+    - pi: Clean 0 10001
+    - board: NAK Clean
+    - pi: Clean 0 10001
+    - board: NAK Clean
+  python:
+    call: [do, Clean, 0, 10001]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_move_position_min
+  description: Move position 0 is accepted (0..4999)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Move 0
+    - board: ACK Move
+    - board: DONE Move
+  python:
+    call: [do, Move, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_move_position_below_min
+  description: 'Move position -1 is refused (0..4999)'
+  boundary: rejected
+  exchange:
+    - pi: 'Move -1'
+    - board: NAK Move
+    - pi: 'Move -1'
+    - board: NAK Move
+    - pi: 'Move -1'
+    - board: NAK Move
+  python:
+    call: [do, Move, -1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_move_position_max
+  description: Move position 4999 is accepted (0..4999)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Move 4999
+    - board: ACK Move
+    - board: DONE Move
+  python:
+    call: [do, Move, 4999]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_move_position_above_max
+  description: Move position 5000 is refused (0..4999)
+  boundary: rejected
+  exchange:
+    - pi: Move 5000
+    - board: NAK Move
+    - pi: Move 5000
+    - board: NAK Move
+    - pi: Move 5000
+    - board: NAK Move
+  python:
+    call: [do, Move, 5000]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_platform_led_mode_min
+  description: PlatformLED mode 0 is accepted (0..9)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: PlatformLED 0
+    - board: ACK PlatformLED
+  python:
+    call: [set, PlatformLED, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_platform_led_mode_below_min
+  description: 'PlatformLED mode -1 is refused (0..9)'
+  boundary: rejected
+  exchange:
+    - pi: 'PlatformLED -1'
+    - board: NAK PlatformLED
+    - pi: 'PlatformLED -1'
+    - board: NAK PlatformLED
+    - pi: 'PlatformLED -1'
+    - board: NAK PlatformLED
+  python:
+    call: [set, PlatformLED, -1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_platform_led_mode_max
+  description: PlatformLED mode 9 is accepted (0..9)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: PlatformLED 9
+    - board: ACK PlatformLED
+  python:
+    call: [set, PlatformLED, 9]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_platform_led_mode_above_max
+  description: PlatformLED mode 10 is refused (0..9)
+  boundary: rejected
+  exchange:
+    - pi: PlatformLED 10
+    - board: NAK PlatformLED
+    - pi: PlatformLED 10
+    - board: NAK PlatformLED
+    - pi: PlatformLED 10
+    - board: NAK PlatformLED
+  python:
+    call: [set, PlatformLED, 10]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_speed_speed_min
+  description: SetSpeed speed 1 is accepted (1..4999)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetSpeed 1
+    - board: ACK SetSpeed
+  python:
+    call: [set, SetSpeed, 1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_speed_speed_below_min
+  description: SetSpeed speed 0 is refused (1..4999)
+  boundary: rejected
+  exchange:
+    - pi: SetSpeed 0
+    - board: NAK SetSpeed
+    - pi: SetSpeed 0
+    - board: NAK SetSpeed
+    - pi: SetSpeed 0
+    - board: NAK SetSpeed
+  python:
+    call: [set, SetSpeed, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_speed_speed_max
+  description: SetSpeed speed 4999 is accepted (1..4999)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetSpeed 4999
+    - board: ACK SetSpeed
+  python:
+    call: [set, SetSpeed, 4999]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_speed_speed_above_max
+  description: SetSpeed speed 5000 is refused (1..4999)
+  boundary: rejected
+  exchange:
+    - pi: SetSpeed 5000
+    - board: NAK SetSpeed
+    - pi: SetSpeed 5000
+    - board: NAK SetSpeed
+    - pi: SetSpeed 5000
+    - board: NAK SetSpeed
+  python:
+    call: [set, SetSpeed, 5000]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_accel_acceleration_min
+  description: SetAccel acceleration 1 is accepted (1..4999)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetAccel 1
+    - board: ACK SetAccel
+  python:
+    call: [set, SetAccel, 1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_accel_acceleration_below_min
+  description: SetAccel acceleration 0 is refused (1..4999)
+  boundary: rejected
+  exchange:
+    - pi: SetAccel 0
+    - board: NAK SetAccel
+    - pi: SetAccel 0
+    - board: NAK SetAccel
+    - pi: SetAccel 0
+    - board: NAK SetAccel
+  python:
+    call: [set, SetAccel, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_accel_acceleration_max
+  description: SetAccel acceleration 4999 is accepted (1..4999)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetAccel 4999
+    - board: ACK SetAccel
+  python:
+    call: [set, SetAccel, 4999]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_accel_acceleration_above_max
+  description: SetAccel acceleration 5000 is refused (1..4999)
+  boundary: rejected
+  exchange:
+    - pi: SetAccel 5000
+    - board: NAK SetAccel
+    - pi: SetAccel 5000
+    - board: NAK SetAccel
+    - pi: SetAccel 5000
+    - board: NAK SetAccel
+  python:
+    call: [set, SetAccel, 5000]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_balance_calibration_factor_minus_one
+  description: 'SetBalanceCalibration factor -1 is accepted (not 0)'
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: 'SetBalanceCalibration -1'
+    - board: ACK SetBalanceCalibration
+  python:
+    call: [set, SetBalanceCalibration, -1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_balance_calibration_factor_zero
+  description: SetBalanceCalibration factor 0 is refused (not 0)
+  boundary: rejected
+  exchange:
+    - pi: SetBalanceCalibration 0
+    - board: NAK SetBalanceCalibration
+    - pi: SetBalanceCalibration 0
+    - board: NAK SetBalanceCalibration
+    - pi: SetBalanceCalibration 0
+    - board: NAK SetBalanceCalibration
+  python:
+    call: [set, SetBalanceCalibration, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_balance_calibration_factor_one
+  description: SetBalanceCalibration factor 1 is accepted (not 0)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetBalanceCalibration 1
+    - board: ACK SetBalanceCalibration
+  python:
+    call: [set, SetBalanceCalibration, 1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_pump_power_power_min
+  description: SetPumpPower power 1 is accepted (1..100)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetPumpPower 1
+    - board: ACK SetPumpPower
+  python:
+    call: [set, SetPumpPower, 1]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_pump_power_power_below_min
+  description: SetPumpPower power 0 is refused (1..100)
+  boundary: rejected
+  exchange:
+    - pi: SetPumpPower 0
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower 0
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower 0
+    - board: NAK SetPumpPower
+  python:
+    call: [set, SetPumpPower, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_pump_power_power_max
+  description: SetPumpPower power 100 is accepted (1..100)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetPumpPower 100
+    - board: ACK SetPumpPower
+  python:
+    call: [set, SetPumpPower, 100]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_pump_power_power_above_max
+  description: SetPumpPower power 101 is refused (1..100)
+  boundary: rejected
+  exchange:
+    - pi: SetPumpPower 101
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower 101
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower 101
+    - board: NAK SetPumpPower
+  python:
+    call: [set, SetPumpPower, 101]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_mode_min
+  description: SetLED mode 0 is accepted (0..9)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLED 0
+    - board: ACK SetLED
+  python:
+    call: [set, SetLED, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_mode_below_min
+  description: 'SetLED mode -1 is refused (0..9)'
+  boundary: rejected
+  exchange:
+    - pi: 'SetLED -1'
+    - board: NAK SetLED
+    - pi: 'SetLED -1'
+    - board: NAK SetLED
+    - pi: 'SetLED -1'
+    - board: NAK SetLED
+  python:
+    call: [set, SetLED, -1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_mode_max
+  description: SetLED mode 9 is accepted (0..9)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLED 9
+    - board: ACK SetLED
+  python:
+    call: [set, SetLED, 9]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_mode_above_max
+  description: SetLED mode 10 is refused (0..9)
+  boundary: rejected
+  exchange:
+    - pi: SetLED 10
+    - board: NAK SetLED
+    - pi: SetLED 10
+    - board: NAK SetLED
+    - pi: SetLED 10
+    - board: NAK SetLED
+  python:
+    call: [set, SetLED, 10]
+    result: {error: NACK_RECEIVED, return_parameters: []}

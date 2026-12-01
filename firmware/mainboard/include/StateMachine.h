@@ -2,6 +2,7 @@
 #define BAR_BOT_H
 
 #include "AccelStepper.h"
+#include "ProtocolSpec.h"
 #include "LEDController.h"
 #include "Configuration.h"
 #include "BalanceBoard.h"
@@ -35,18 +36,10 @@ enum BarBotState_t
 	AbortMovement,
 	MoveToSugarDispenser,
 	DispensingSugar,
-	//errors
+	//errors: codes from the protocol spec (protocol/protocol.yaml, ProtocolSpec.h),
+	//the Pi reads them by number
 	Error = 32,
-	ErrorIngredientEmpty,
-	ErrorCommunicationToBalance,
-	ErrorI2C,
-	ErrorStrawsEmpty,
-	ErrorGlasRemoved,
-	ErrorMixingFailed,
-	ErrorCrusherCoverOpen,
-	ErrorCrusherTimeout,
-	ErrorCommandAborted,
-	ErrorSugarDispenserTimeout,
+	PROTOCOL_ERROR_STATES
 };
 
 extern "C"

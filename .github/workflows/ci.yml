@@ -129,5 +129,17 @@ jobs:
       working-directory: firmware/mainboard
       run: pio test -e native
 
-  # Later addition (see BACKLOG.md): the generated-protocol-files check (B-017)
-  # goes here as a further job.
+  # B-017: the files generated from protocol/protocol.yaml must be committed
+  # and up to date (the Python suite checks this too, in more detail)
+  protocol-spec:
+    name: Protocol spec
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.12'
+    - name: Install PyYAML
+      run: pip install pyyaml
+    - name: Check the generated protocol files
+      run: python protocol/generate.py --check

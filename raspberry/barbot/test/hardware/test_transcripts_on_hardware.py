@@ -95,6 +95,11 @@ NEEDS = {
     "straw_success": [BoardType.STRAW],
 }
 
+# generated boundary cases (protocol/transcripts/boundaries.yaml): the refused
+# ones only get a NAK, so they always run. Accepted ones would move, pump or
+# change the settings the later cases rely on, so only these commands run them.
+BOUNDARY_ACCEPTED_ON_HARDWARE = {"Delay"}
+
 # lines sent (and finished) before a case, to start it from a known state
 PREPARE = {
     # Move 500 must still run when ABORT arrives
@@ -219,6 +224,9 @@ def skip_unless_possible(case: dict, board: Board):
     name = case["name"]
     if name in NOT_ON_HARDWARE:
         pytest.skip(NOT_ON_HARDWARE[name])
+    if case.get("boundary") == "accepted" and \
+            sent_line(case["exchange"][0]).split()[0] not in BOUNDARY_ACCEPTED_ON_HARDWARE:
+        pytest.skip("accepted boundary value: would move, pump or change the settings")
     for need in NEEDS.get(name, []):
         if isinstance(need, BoardType):
             if not board.connected_boards & (1 << need.value):

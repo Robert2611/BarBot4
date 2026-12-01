@@ -120,7 +120,7 @@ void Protocol::process()
             onCommand(command, param_c, param_v);
         }
         // some command is running and abort was requested
-        else if (strcmp(command, PROTOCOL_CMD_STR_ABORT) == 0)
+        else if (strcmp(command, PROTOCOL_CMD_ABORT) == 0)
         {
             abort = true;
         }
