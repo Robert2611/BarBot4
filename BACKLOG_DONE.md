@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-017: Shared protocol spec with generated code
-**Area:** protocol · **Closed:** 2026-12-01 on branch `claude/trusting-pasteur-mexp59`
+**Area:** protocol · **Closed:** 2026-12-01 in PR #30
 
 `protocol/protocol.yaml` plus a generator (`protocol/generate.py`) that writes
 committed files: a C++ header for the mainboard and AVR boards, a Python module,
