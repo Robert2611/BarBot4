@@ -273,3 +273,23 @@ def test_failed_save_keeps_the_original(dirs, monkeypatch):
     assert files(dirs["old"]) == []
     assert load_recipe_from_file(str(dirs["recipes"]), "Mojito.yaml").items[0].amount == 4
     assert collection._recipes == [original]
+
+
+@pytest.mark.parametrize("new_name", ["Mojito", "Neu"])
+def test_failed_swap_keeps_the_original(dirs, monkeypatch, new_name):
+    # the last step (moving the saved file into place) fails
+    collection = RecipeCollection()
+    collection.add(make_recipe("Mojito", 4))
+    collection.load()
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.name = new_name
+    edited.items[0] = RecipeItem(edited.items[0].ingredient, 6)
+
+    def fail(*_args):
+        raise OSError("disk gone")
+    monkeypatch.setattr(recipe_collection.os, "replace", fail)
+    assert not collection.replace(original, edited)
+    assert files(dirs["recipes"]) == ["Mojito.yaml"]
+    assert load_recipe_from_file(str(dirs["recipes"]), "Mojito.yaml").items[0].amount == 4
+    assert collection._recipes == [original]

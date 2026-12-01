@@ -29,9 +29,10 @@ the recipe is gone from the list; it is only in `old_recipes/`.
 **Done when:** the edited recipe is saved first and the old file moved only after that worked (or put back on failure), with a test that makes the save fail.
 
 **Resolution:** `RecipeCollection.replace(original, edited)` saves the edited
-recipe into a staging folder first, then moves the original to `old_recipes/`
-and the new file into place; on a refused name or a failed save the original
-stays in the folder and the list. The edit screen uses it. Tests in
+recipe into a staging folder first, copies the original to `old_recipes/`,
+swaps the new file in, and removes the original's file only after that worked;
+on a refused name, a failed save or a failed swap the original stays in the
+folder and the list (the swap case came from the review of PR #27). The edit screen uses it. Tests in
 `test_recipe_names.py` (same name, rename, taken name, failed save) and
 `gui/test_recipe_edit_view.py`.
 

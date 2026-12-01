@@ -87,15 +87,7 @@ class RecipeCollection:
         filename = recipe.filename or recipe_file_name(recipe.name)
         old_name = os.path.join(recipes_directory, filename)
         if os.path.isfile(old_name):
-            stem = os.path.splitext(filename)[0]
-            index = 0
-            # make sure file does not exist
-            while True:
-                index += 1
-                new_name = os.path.join(old_recipes_directory, f"{stem}_{index:03d}.yaml")
-                if not os.path.isfile(new_name):
-                    break
-            os.rename(old_name, new_name)
+            os.rename(old_name, _archive_path(filename))
         if recipe in self._recipes:
             self._recipes.remove(recipe)
 
@@ -118,15 +110,31 @@ class RecipeCollection:
             logging.warning("Recipe name '%s' is taken, not saved", name)
             return False
         edited.name = name
-        # save into a folder of its own next to the recipes, then swap the files
+        # Save into a folder of its own next to the recipes, archive a copy of
+        # the original, then swap the new file in. The original's file goes
+        # only after that worked, so no step can lose both versions.
+        original_path = os.path.join(recipes_directory, original_file)
+        has_original_file = os.path.isfile(original_path)
+        archive = None
         staging = tempfile.mkdtemp(prefix=".saving-", dir=recipes_directory)
         try:
             if not edited.save(staging):
                 return False
-            self.remove(original)
+            if has_original_file:
+                archive = _archive_path(original_file)
+                shutil.copy2(original_path, archive)
             os.replace(os.path.join(staging, filename), os.path.join(recipes_directory, filename))
+            if has_original_file and original_file != filename:
+                os.remove(original_path)
+        except OSError as ex:
+            logging.warning("Recipe '%s' not saved: %s", name, ex)
+            if archive is not None and os.path.isfile(archive):
+                os.remove(archive)
+            return False
         finally:
             shutil.rmtree(staging, ignore_errors=True)
+        if original in self._recipes:
+            self._recipes.remove(original)
         edited.filename = filename
         self._recipes.append(edited)
         return True
@@ -149,3 +157,15 @@ class RecipeCollection:
             return False
         self._recipes.append(recipe)
         return True
+
+
+def _archive_path(filename: str) -> str:
+    """A free path in old_recipes for an old version of this recipe file:
+    <name>_001.yaml, <name>_002.yaml, ..."""
+    stem = os.path.splitext(filename)[0]
+    index = 0
+    while True:
+        index += 1
+        path = os.path.join(old_recipes_directory, f"{stem}_{index:03d}.yaml")
+        if not os.path.isfile(path):
+            return path
