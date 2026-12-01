@@ -58,7 +58,7 @@ Each file is a list of cases:
   Cases without `python` are firmware-only. Cases with `legacy: true` describe
   older firmware and are only replayed on the Pi side.
 - Command names and error codes (33 and up) are the ones in
-  `protocol/protocol.yaml` (`protocol/PROTOCOL.md`), which v4.6.0 used
+  `protocol/protocol.yaml`, which v4.6.0 used
   in `main.cpp` and `StateMachine.h`.
 
 ## Notes on v4.6.0 behaviour

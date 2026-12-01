@@ -8,13 +8,21 @@
 # It writes (and CI checks that these are up to date):
 #   firmware/shared/ProtocolSpec.h                       C++ for the mainboard and the AVR boards
 #   raspberry/barbot/logic/communication/protocol_spec.py  Python for the Pi
-#   protocol/PROTOCOL.md                                  the protocol page
 #   protocol/transcripts/boundaries.yaml                  boundary cases for both replays
 #
 # What each command does stays hand-written (firmware/mainboard/src/ProtocolCommands.cpp,
 # raspberry/barbot/logic/core/states.py). The spec holds names, parameter
 # counts and ranges, error codes, I2C addresses and command bytes, LED modes
 # and the firmware version encoding.
+#
+# On the wire (Bluetooth serial, text lines; protocol/transcripts/ pins the details):
+# - The Pi sends `<Command> [p1] [p2]...`, ended by \r or `.`. Parameters are whole numbers.
+# - The board answers `ACK <cmd> [value]`, `NAK <cmd>`, `DONE <cmd>` or
+#   `ERROR <cmd> <code> <parameter>`, and sends `STATUS IDLE|<running cmd>`
+#   after 300 ms without a line.
+# - Do: ACK, later DONE or ERROR; one at a time, and while it runs every line
+#   except ABORT is ignored. Set: ACK or NAK. Get: ACK with the value.
+# - Until homing has finished, every line is ignored.
 #
 # Rules:
 # - Changing a name, a range or a code changes the protocol. Boards in the

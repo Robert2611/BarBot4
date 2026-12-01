@@ -21,7 +21,6 @@ SPEC_PATH = PROTOCOL_DIR / "protocol.yaml"
 
 CPP_HEADER = "firmware/shared/ProtocolSpec.h"
 PYTHON_MODULE = "raspberry/barbot/logic/communication/protocol_spec.py"
-MARKDOWN_PAGE = "protocol/PROTOCOL.md"
 BOUNDARY_TRANSCRIPT = "protocol/transcripts/boundaries.yaml"
 
 # the firmware's BarBotState_t: states below, errors above this value
@@ -324,7 +323,7 @@ def render_python(spec: dict) -> str:
     return "\n".join(out)
 
 
-# --- Markdown ---------------------------------------------------------------------
+# --- boundary transcript ------------------------------------------------------------
 
 def _range_text(parameter: dict) -> str:
     """'1..399', '≥ 1', 'not 0' or 'any'"""
@@ -340,89 +339,6 @@ def _range_text(parameter: dict) -> str:
         parts.append("not 0")
     return ", ".join(parts) or "any"
 
-
-def render_markdown(spec: dict) -> str:
-    """protocol/PROTOCOL.md"""
-    factors = spec["firmware_version"]
-    out = ["# BarBot protocol",
-           "",
-           f"<!-- {DO_NOT_EDIT} -->",
-           "",
-           "The Raspberry Pi talks to the mainboard over Bluetooth serial in text lines.",
-           "The mainboard talks to the extension boards over I2C. This page lists the",
-           "values both sides share. The transcripts in `transcripts/` pin the exact",
-           "exchange on the wire.",
-           "",
-           "## Lines",
-           "",
-           "- **Request:** `<Command> [p1] [p2]…`, ended by `\\r` or `.`. Parameters are whole numbers.",
-           "- **Answers:** `ACK <cmd> [value]`, `NAK <cmd>`, `DONE <cmd>`, `ERROR <cmd> <code> <parameter>`.",
-           "- **Heartbeat:** `STATUS IDLE` or `STATUS <running command>` after 300 ms without a line.",
-           "- **Do** commands answer `ACK`, later `DONE` or `ERROR`. Only one runs at a time; while it",
-           f"  runs, every line except `{spec['abort']}` is ignored. `{spec['abort']}` while nothing runs is answered with NAK.",
-           "- **Set** commands answer `ACK` or `NAK`. **Get** commands answer `ACK <cmd> <value>`.",
-           "- Until homing has finished, every line is ignored.",
-           "",
-           "## Commands",
-           "",
-           "Ranges are inclusive. A value outside them is answered with `NAK`.",
-           "",
-           "| Command | Type | Parameters | Since | Description |",
-           "|---|---|---|---|---|"]
-    for command in spec["commands"]:
-        parameters = "<br>".join(
-            f"`{parameter['name']}` {_range_text(parameter)}" + (f" {parameter['unit']}" if parameter.get("unit") else "")
-            for parameter in command["parameters"]) or "none"
-        if not checks_parameter_count(command):
-            parameters += " (more are ignored)"
-        description = command["description"].strip()
-        if "result" in command:
-            description += f" Value: {command['result']}."
-        if "error_parameter" in command:
-            description += f" `ERROR` parameter: {command['error_parameter']}."
-        out.append(f"| `{command['name']}` | {command['type'].capitalize()} | {parameters} | "
-                   f"{command.get('since', '')} | {description} |")
-    out += ["",
-            "## Error codes",
-            "",
-            "Sent by the mainboard in `ERROR <cmd> <code> <parameter>`. They are never renumbered.",
-            "",
-            "| Code | Firmware (`BarBotState_t`) | Python (`ErrorType`) | Meaning |",
-            "|---|---|---|---|"]
-    out += [f"| {error['code']} | `{error['cpp']}` | `{error['python']}` | {error['description']} |"
-            for error in spec["errors"]]
-    out += ["",
-            "The Pi reports these itself; they never appear on the wire:",
-            "",
-            "| Code | Python (`ErrorType`) | Meaning |",
-            "|---|---|---|"]
-    out += [f"| {error['code']} | `{error['python']}` | {error['description']} |" for error in spec["pi_errors"]]
-    for title, key, command in (("LED strip modes (`SetLED`)", "led_modes", "LED_TYPE_"),
-                                ("Platform LED modes (`PlatformLED`)", "platform_led_modes", "BALANCE_LED_TYPE_")):
-        out += ["", f"## {title}", "", "| Value | Name |", "|---|---|"]
-        out += [f"| {mode['value']} | `{command}{mode['name']}` |" for mode in spec[key]]
-    out += ["",
-            "## Firmware version",
-            "",
-            spec["firmware_version"]["description"].strip(),
-            f"The number is `major * {factors['major_factor']} + minor * {factors['minor_factor']} + patch`,",
-            f"so `v4.7.0` is `{4 * factors['major_factor'] + 7 * factors['minor_factor']}`.",
-            "",
-            "## I2C (mainboard ↔ extension boards)",
-            "",
-            f"Every board answers the ping command ({spec['i2c']['ping_command']}) with its own address.",
-            "",
-            "| Board | Address | Command bytes | Error values |",
-            "|---|---|---|---|"]
-    for board in spec["i2c"]["boards"]:
-        commands = ", ".join(f"`{name}` {value}" for name, value in board["commands"].items())
-        errors = ", ".join(f"`{name}` {value}" for name, value in board.get("errors", {}).items())
-        out.append(f"| {board['name'].capitalize()} | 0x{board['address']:02X} | {commands} | {errors} |")
-    out.append("")
-    return "\n".join(out)
-
-
-# --- boundary transcript ------------------------------------------------------------
 
 def boundary_values(parameter: dict) -> List[tuple]:
     """(label, value) just inside and just outside each limit"""
@@ -521,7 +437,6 @@ def render_all(spec: dict) -> Dict[str, str]:
     return {
         CPP_HEADER: render_cpp(spec),
         PYTHON_MODULE: render_python(spec),
-        MARKDOWN_PAGE: render_markdown(spec),
         BOUNDARY_TRANSCRIPT: render_boundaries(spec),
     }
 
