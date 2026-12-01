@@ -3,6 +3,23 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-033: GitHub Actions still target Node.js 20
+**Area:** CI · **Closed:** 2026-12-01 in PR #29
+
+Every workflow run warns that `actions/checkout@v4` and `actions/setup-python@v5`
+target Node.js 20, which GitHub has deprecated; the runner forces them onto
+Node.js 24 for now. Check the other actions in `.github/workflows/` too
+(`actions/cache@v4`, the Claude review action).
+
+**Done when:** all workflows use action versions that run on a supported Node.js and the deprecation warning is gone from the CI logs.
+
+**Resolution:** `ci.yml` and `raspberry_archive.yml` moved to
+`actions/checkout@v5`, `actions/setup-python@v6` and `actions/cache@v5` in
+PR #27; the CI runs since show no Node.js 20 warning. `claude-review.yml` moved
+to `actions/checkout@v5` in PR #29, merged by hand by the owner because a PR
+that changes the reviewer can't review itself. The release action only runs on
+a tag; checking it is B-036.
+
 ## B-035: Waiting for the user spins while the connection is lost
 **Area:** raspberry · **Closed:** 2026-12-01 in PR #27
 
