@@ -21,7 +21,7 @@ barbot-demo                                      # run the GUI against the mocku
 - **Threads:** `__main__.run()` starts `BarBot.run()` (the state machine) in a background thread, and the Qt GUI runs on the main thread.
   - The GUI calls methods on `BarBot`.
   - `BarBot` reports back through callbacks (`on_state_changed`, …). `MainWindow` connects these callbacks to `pyqtSignal.emit`, so the updates reach the GUI thread through queued signals.
-  - Never touch Qt widgets from the bot thread.
+  - Never touch Qt widgets from the bot thread. Callbacks that `BarBot` runs in its idle loop (e.g. `get_weight`) run on the bot thread: views use `View.get_weight()`, which hands the result to the GUI thread through a queued signal.
 - **`logic/core/`:**
   - `barbot.py`: `BarBot` owns the current state and its transitions.
   - `states.py`: one class per state, with `on_enter`/`update`/`on_exit`. `update()` returns the next state class or `None`.
@@ -74,6 +74,21 @@ BARBOT_HARDWARE=30:AE:A4:9C:9E:7A python -m pytest -rs barbot/test/hardware  # P
   - `crusher_cover_open`: glass on the platform, crusher cover open. Runs `crush_cover_open`.
   - `board_starting`: `test_commands_ignored_during_startup_on_hardware`. Move the platform to the far end (`Move 800`), start the test, switch the board off once it has connected and on again right away. Homing from the far end takes about 10 s. Windows needs about 15 s to reconnect when the board was off for 5 s, so a long power-off misses the window. The failure message prints a timeline.
 - **What it relaxes:** heartbeat counts, and numbers that depend on the machine (weights, connected boards, the weight left in an `ERROR`). Everything else must match the transcript exactly.
+
+## GUI tests with the real bot
+
+`barbot/test/gui/machine.py` builds the real `BarBot` and `MainWindow` on the
+scriptable fake mainboard (`Machine`), with every data folder in a temp
+directory (`use_temporary_data`), and acts as the user: `tap()` a button by its
+text, `tap_next_to()` a recipe's icon button, `type_text()` on the on-screen
+keyboard, `choose()` in a list selector, `enter_number()` on the numpad,
+`open_admin()`. It records the busy-view screens and the splash notes.
+
+- `test_flows.py`: the user flows end to end (order with ice and straw,
+  create/edit/delete a recipe, single ingredient, admin login, tare and
+  calibration, cleaning, ports, settings), checking the commands sent and the
+  files written.
+- `test_dialogs.py`: the dialog table, see below.
 
 ## Dialog table (GUI)
 

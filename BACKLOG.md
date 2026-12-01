@@ -24,7 +24,7 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-021 → B-017 → B-032 → B-023.
+B-017 → B-032 → B-023.
 B-030 still needs its hardware run. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
@@ -73,15 +73,6 @@ The transcripts don't pin parameter limits yet: in B-016, making `Draft` accept
 min/max (just inside and just outside each limit), so both replays check them.
 
 **Done when:** both sides use the generated files, the "Changes that touch both sides" table in `CLAUDE.md` is replaced by a pointer to the spec, CI fails when generated files are out of date, boundary cases for every parameter exist, and **B-015 and B-016 pass unchanged**.
-
-## B-021: GUI user flow tests
-**Area:** raspberry tests, GUI · **Priority:** medium · **After:** B-018
-
-End-to-end flows through the GUI: order a recipe, create/edit/delete a recipe,
-single ingredient, admin login, balance calibration, cleaning, port setup,
-settings. Assert the commands sent and the files written.
-
-**Done when:** each flow has a test that clicks through the real views and checks the result.
 
 ## B-023: Occasional mutation testing
 **Area:** raspberry tests · **Priority:** low

@@ -44,7 +44,7 @@ class BalanceCalibration(AdminView):
         center_box.layout().addWidget(row)
 
         ok_button = QtWidgets.QPushButton("OK")
-        ok_button.clicked.connect(lambda: self.barbot_.get_weight(self._tare))
+        ok_button.clicked.connect(lambda: self.get_weight(self._tare))
         row.layout().addWidget(ok_button)
 
         cancel_button = QtWidgets.QPushButton("Abbrechen")
@@ -147,7 +147,7 @@ class BalanceCalibration(AdminView):
                     self.barbot_.config.balance_calibration/self._entered_weight
                 self.barbot_.set_balance_calibration(self.new_offset, cal)
                 self.show_message_trigger.emit("Kalibrierung gespeichert")
-            self.barbot_.get_weight(set_calibration_and_save)
+            self.get_weight(set_calibration_and_save)
         else:
             self.show_message_trigger.emit("Bitte ein Gewicht eingeben")
         self._show_dialog_calibration_buttons()
@@ -172,7 +172,7 @@ class BalanceCalibration(AdminView):
 
     def _show_dialog_enter_weight(self):
         self._entered_weight = 0
-        self.update()
+        self._update_weight()
         self._dialog_remove_glas.setVisible(False)
         self._dialog_calibration_buttons.setVisible(False)
         self._dialog_enter_weight.setVisible(True)
