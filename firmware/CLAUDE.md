@@ -79,7 +79,7 @@ The protocol is plain text over Bluetooth serial. The device name is `"Bar Bot 4
   - **Do:** `ACK`, then later `DONE` or `ERROR`. Only one Do runs at a time. While it runs, the only command accepted is `ABORT`.
 - **Startup:** commands are ignored until homing has finished (`state_m.is_started()`).
 - **Error codes:** they are the error states of `BarBotState_t` above `Error = 32`, generated from `errors` in `protocol/protocol.yaml`.
-- **Spec:** names, parameter counts, ranges and codes live in `protocol/protocol.yaml`, generated into `shared/ProtocolSpec.h`. `protocol/PROTOCOL.md` is the readable page.
+- **Spec:** names, parameter counts, ranges and codes live in `protocol/protocol.yaml`, generated into `shared/ProtocolSpec.h`.
 
 To add a command:
 1. Add it to `protocol/protocol.yaml` (name, type, parameters with `min`/`max` and an `example`, `since` the first firmware version that has it) and run `python protocol/generate.py`. That generates the `PROTOCOL_CMD_*`, `PROTOCOL_*_PARAM_COUNT` and `PROTOCOL_*_MIN/_MAX` macros in `shared/ProtocolSpec.h`, the Python names and its boundary transcript cases.

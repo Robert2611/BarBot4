@@ -34,8 +34,8 @@ python protocol/generate.py
 ```
 
 and commit the generated files: `firmware/shared/ProtocolSpec.h`,
-`raspberry/barbot/logic/communication/protocol_spec.py`, `protocol/PROTOCOL.md`
-(the readable protocol page) and `protocol/transcripts/boundaries.yaml`. CI
+`raspberry/barbot/logic/communication/protocol_spec.py` and
+`protocol/transcripts/boundaries.yaml`. CI
 fails when they are out of date. Never edit them by hand. What each command
 does stays hand-written (`ProtocolCommands.cpp`, `logic/core/states.py`) and
 uses the generated names and ranges.

@@ -43,6 +43,10 @@ parsing the firmware source. CI job "Protocol spec" and
 exactly the spec's commands and uses every range. `test_transcripts.py` and
 `test_firmware_replay.py` pass unchanged.
 
+The generated Markdown page (`protocol/PROTOCOL.md`) was dropped afterwards:
+the commented spec reads well enough on its own, and its header now sums up
+the wire format.
+
 ## B-035: Waiting for the user spins while the connection is lost
 **Area:** raspberry · **Closed:** 2026-12-01 in PR #27
 
