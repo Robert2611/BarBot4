@@ -1,8 +1,8 @@
 #include "Arduino.h"
+#include "ProtocolSpec.h"
 
 #define PROTOCOL_MAX_MSG_SIZE 60
 #define PROTOCOL_LINK_TIME 300
-#define PROTOCOL_CMD_STR_ABORT "ABORT"
 #define PROTOCOL_PARAMETER_BUFFER_SIZE 32
 
 enum class CommandType_t

@@ -29,6 +29,7 @@ from barbot.logic.core.common import UserInputType, UserMessageType
 
 from ..communication import (
     BoardType,
+    Command,
     ResponseTypes,
     LEDMode,
     PlatformLEDMode,
@@ -92,7 +93,7 @@ class BarBotState(ABC):
         return True
 
     def _has_glas(self):
-        result = self._mainboard.get("HasGlas")
+        result = self._mainboard.get(Command.HAS_GLAS)
         return result.was_successful and result.return_parameters[0] == "1"
 
     def _wait_for_glass(self) -> bool:
@@ -103,7 +104,7 @@ class BarBotState(ABC):
 
         self._context.message = UserMessageType.PLACE_GLAS
         self._context.reset_user_input()
-        self._mainboard.set("PlatformLED", PlatformLEDMode.BLINK.value)
+        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.BLINK.value)
 
         # Wait until glas is present or user input is given
         success = False
@@ -129,7 +130,7 @@ class BarBotState(ABC):
             return False
         if item.ingredient.type == IngredientType.STIRR:
             logging.info("Start stirring")
-            self._mainboard.do("Mix", int(self._config.stirring_time / 1000))
+            self._mainboard.do(Command.MIX, int(self._config.stirring_time / 1000))
             return True
         if item.ingredient.type == IngredientType.SUGAR:
             # take sugar per unit from config
@@ -147,22 +148,22 @@ class BarBotState(ABC):
             )
         while True:
             if item.ingredient.type == IngredientType.SUGAR:
-                result = self._mainboard.do("Sugar", weight)
+                result = self._mainboard.do(Command.SUGAR, weight)
             else:
                 if item.ingredient.type == IngredientType.SIRUP:
                     result = self._mainboard.set(
-                        "SetPumpPower", self._config.pump_power_sirup
+                        Command.SET_PUMP_POWER, self._config.pump_power_sirup
                     )
                 else:
                     result = self._mainboard.set(
-                        "SetPumpPower", self._config.pump_power
+                        Command.SET_PUMP_POWER, self._config.pump_power
                     )
                 if not result.was_successful:
                     self._context.message = UserMessageType.UNKNOWN_ERROR
                     self._wait_for_user_input()
                     self._context.remove_message()
                     return False
-                result = self._mainboard.do("Draft", port, weight)
+                result = self._mainboard.do(Command.DRAFT, port, weight)
             # user aborted
             if self._context.should_abort_mixing:
                 return False
@@ -207,7 +208,7 @@ class BarBotState(ABC):
         start_time = time.time()
         while time.time() - start_time < seconds:
             time_at_send = time.time()
-            self._mainboard.get("IsIdle")
+            self._mainboard.get(Command.IS_IDLE)
             self._mainboard.read_message()
             time_diff = time.time() - time_at_send
             if time_diff < MIN_IDLE_TIME_SEC:
@@ -215,7 +216,7 @@ class BarBotState(ABC):
 
     def _add_ice_once(self, ice_to_add: int) -> Optional[int]:
         """Add ice using the crusher, return True if successful, False if aborted"""
-        result = self._mainboard.do("Crush", ice_to_add)
+        result = self._mainboard.do(Command.CRUSH, ice_to_add)
 
         if result.was_successful:
             return 0
@@ -257,7 +258,7 @@ class BarBotState(ABC):
     def _add_straw(self) -> bool:
         """Try to add a straw, return True if successful"""
         # Try to dispense straw
-        result = self._mainboard.do("Straw")
+        result = self._mainboard.do(Command.STRAW)
         return result.was_successful
 
     def _ask_for_straw_retry(self) -> bool:
@@ -321,7 +322,7 @@ class StartupState(BarBotState):
         return [b for b in BoardType if boards & 1 << b.value]
 
     def _update_connected_boards_list(self):
-        result = self._mainboard.get("GetConnectedBoards")
+        result = self._mainboard.get(Command.GET_CONNECTED_BOARDS)
         if result.was_successful and len(result.return_parameters) > 0:
             self._context.connected_boards = self._parse_connected_boards(
                 result.return_parameters[0]
@@ -385,14 +386,14 @@ class StartupState(BarBotState):
         self._context.remove_message()
 
         # Configure mainboard with config values
-        self._mainboard.set("SetLED", LEDMode.RAINBOW.value)
-        self._mainboard.set("SetSpeed", self._config.max_speed)
-        self._mainboard.set("SetAccel", self._config.max_accel)
-        self._mainboard.set("SetPumpPower", self._config.pump_power)
+        self._mainboard.set(Command.SET_LED, LEDMode.RAINBOW.value)
+        self._mainboard.set(Command.SET_SPEED, self._config.max_speed)
+        self._mainboard.set(Command.SET_ACCEL, self._config.max_accel)
+        self._mainboard.set(Command.SET_PUMP_POWER, self._config.pump_power)
         self._mainboard.set(
-            "SetBalanceCalibration", int(self._config.balance_calibration)
+            Command.SET_BALANCE_CALIBRATION, int(self._config.balance_calibration)
         )
-        self._mainboard.set("SetBalanceOffset", int(self._config.balance_offset))
+        self._mainboard.set(Command.SET_BALANCE_OFFSET, int(self._config.balance_offset))
 
         return IdleState
 
@@ -407,11 +408,11 @@ class IdleState(BarBotState):
         # reset current values
         self._context.current_mixing_options = None
         self._context.current_recipe_item = None
-        self._mainboard.set("SetLED", LEDMode.RAINBOW.value)
-        self._mainboard.set("PlatformLED", PlatformLEDMode.OFF.value)
+        self._mainboard.set(Command.SET_LED, LEDMode.RAINBOW.value)
+        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.OFF.value)
         # move to where zero should be, if no motor steps were skipped
-        self._mainboard.do("Move", 0)
-        self._mainboard.do("Home")
+        self._mainboard.do(Command.MOVE, 0)
+        self._mainboard.do(Command.HOME)
 
         # reset abort mixing flag
         self._context.should_abort_mixing = False
@@ -421,7 +422,7 @@ class IdleState(BarBotState):
         start_time = time.time()
 
         if self._mainboard.supports_is_idle_command:
-            result = self._mainboard.get("IsIdle")
+            result = self._mainboard.get(Command.IS_IDLE)
             if result.was_successful and len(result.return_parameters) == 1:
                 if result.return_parameters[0] != "1":
                     logging.warning("'IsIdle' returned false")
@@ -453,11 +454,11 @@ class MixingState(BarBotState):
     def _finish_mixing(self):
         """Handle mixing completion"""
         self._context.message = UserMessageType.MIXING_DONE_REMOVE_GLAS
-        self._mainboard.set("PlatformLED", PlatformLEDMode.BLINK.value)
-        self._mainboard.set("SetLED", LEDMode.POSITION_WATERFALL.value)
+        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.BLINK.value)
+        self._mainboard.set(Command.SET_LED, LEDMode.POSITION_WATERFALL.value)
 
         self._delay_and_keep_communicating(4)
-        self._mainboard.set("PlatformLED", PlatformLEDMode.OFF.value)
+        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.OFF.value)
 
         self._context.parties.current_party.add_order(
             self._context.current_mixing_options.recipe
@@ -479,10 +480,10 @@ class MixingState(BarBotState):
             # user aborted
             return IdleState
 
-        self._mainboard.set("PlatformLED", PlatformLEDMode.ROTATE.value)
+        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.ROTATE.value)
         self._delay_and_keep_communicating(1)
-        self._mainboard.set("PlatformLED", PlatformLEDMode.CHASE.value)
-        self._mainboard.set("SetLED", LEDMode.DRAFT_POSITION.value)
+        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.CHASE.value)
+        self._mainboard.set(Command.SET_LED, LEDMode.DRAFT_POSITION.value)
         self._context.reset_user_input()
 
         # Process each recipe item
@@ -522,7 +523,7 @@ class MixingState(BarBotState):
             self._context.mixing_progress = progress
 
         # Move to start position
-        self._mainboard.do("Move", 0)
+        self._mainboard.do(Command.MOVE, 0)
 
         # Add straw if requested
         if (
@@ -617,7 +618,7 @@ class CleaningCycleState(BarBotState):
         for pump_index in self._context.pumps_to_clean:
             if self._context.should_abort_mixing:
                 return IdleState
-            self._mainboard.do("Clean", pump_index, self._config.cleaning_time)
+            self._mainboard.do(Command.CLEAN, pump_index, self._config.cleaning_time)
 
         return IdleState
 

@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-036.
+free ID; IDs are never reused. The next free ID is B-037.
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -24,7 +24,7 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-017 → B-032 → B-023.
+B-032 → B-023. B-017 (the spec) is done.
 B-030 still needs its hardware run. B-028 needs the real
 machine and is done whenever it is available (before flashing a release with
 B-010, B-026 or B-030).
@@ -53,26 +53,6 @@ for two equal answers. Covered by `firmware/mainboard/test/test_state_machine`.
 Open: flash the board, run the hardware replay (the strict xfail on
 `mix_success` then fails because the case passes), and remove `mix_success`
 from `KNOWN_FIRMWARE_BUGS`.
-
-## B-017: Shared protocol spec with generated code
-**Area:** protocol · **Priority:** high · **After:** B-015, B-016
-
-`protocol/protocol.yaml` plus a generator (`protocol/generate.py`) that writes
-committed files: a C++ header for the mainboard and AVR boards, a Python module,
-and a Markdown protocol page. The spec holds: commands (type, parameters with
-min/max, `since` firmware version), error codes with explicit numbers, board I2C
-addresses and their command bytes, LED modes, the firmware version encoding.
-
-Hand-written code keeps the behaviour (what each command does) and uses the
-generated names, ranges and codes. `BarBotState_t` stays one enum; its error
-entries take their values from the generated header. Python version gates
-(`supports_*`) are generated from `since`.
-
-The transcripts don't pin parameter limits yet: in B-016, making `Draft` accept
-0 g still passed every test. Generate boundary transcript cases from the spec's
-min/max (just inside and just outside each limit), so both replays check them.
-
-**Done when:** both sides use the generated files, the "Changes that touch both sides" table in `CLAUDE.md` is replaced by a pointer to the spec, CI fails when generated files are out of date, boundary cases for every parameter exist, and **B-015 and B-016 pass unchanged**.
 
 ## B-023: Occasional mutation testing
 **Area:** raspberry tests · **Priority:** low
@@ -109,6 +89,13 @@ parameter counts.
 
 **Done when:** every command and every error code from the spec has at least one test through the state machine, and `mockup.py`'s hand-written `commands` table is gone.
 
+**Status (2026-12-01):** B-017 already builds `mockup.py`'s `commands` table
+from the generated `COMMANDS`, and generates the boundary cases
+(`protocol/transcripts/boundaries.yaml`) that both replays run. Open: cases
+through the state machine for every command and error code, and wrong
+parameter counts (the spec's `checks_parameter_count` says where the firmware
+ignores them).
+
 ## B-033: GitHub Actions still target Node.js 20
 **Area:** CI · **Priority:** low
 
@@ -125,3 +112,19 @@ Node.js 24 for now. Check the other actions in `.github/workflows/` too
 `actions/checkout@v4`; a PR that changes the reviewer gets `needs-human`, so
 the owner bumps it by hand. Also check whether `ncipollo/release-action@v1`
 warns in the next release run.
+
+## B-036: Settings screen allows values the mainboard refuses
+**Area:** raspberry · **Priority:** medium
+
+Found in B-017 while comparing the settings screen
+(`raspberry/barbot/gui/view/admin/settings.py`) with the ranges in
+`protocol/protocol.yaml`:
+- "Dauer Reinigung [ms]" allows 1..20000, but `Clean` accepts 101..10000 ms,
+  so cleaning with a value outside that gets a NAK and does nothing.
+- "Dauer Rühren [ms]" allows 1..10000, but the Pi sends
+  `Mix stirring_time / 1000` and `Mix` needs at least 1 s, so any value below
+  1000 ms sends `Mix 0` and stirring is refused.
+
+`max_speed`/`max_accel` (1..1000) are inside `SetSpeed`/`SetAccel`'s 1..4999.
+
+**Done when:** the settings screen and `BarBotConfig.load()` take these limits from `COMMANDS` (as for `PUMP_POWER_MIN`/`MAX`), the stirring time is sent as a whole number of seconds that is at least 1, and tests cover both.

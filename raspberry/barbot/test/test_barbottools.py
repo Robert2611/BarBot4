@@ -7,39 +7,34 @@ from PyQt5 import QtWidgets, QtCore
 from barbot.barbottools import get_commands, get_errors, ProtocolThread, GuiLogger, ToolsWindow
 from barbot.logic.communication import Mainboard
 
+SPEC = """
+commands:
+  - {name: TestDo, type: do, parameters: [{name: a, example: 1}]}
+  - {name: TestSet, type: set, parameters: [{name: a, example: 1}]}
+  - {name: TestGet, type: get, parameters: []}
+errors:
+  - {code: 33, cpp: ErrorOne, python: ONE}
+  - {code: 34, cpp: ErrorTwo, python: TWO}
+"""
+
+
 @pytest.fixture
 def mock_firmware_dir():
+    """A repository layout with only the protocol spec; returns firmware/mainboard"""
     with tempfile.TemporaryDirectory() as tmpdir:
-        src_dir = os.path.join(tmpdir, "src")
-        include_dir = os.path.join(tmpdir, "include")
-        os.makedirs(src_dir)
-        os.makedirs(include_dir)
-        
-        main_cpp = os.path.join(src_dir, "main.cpp")
-        with open(main_cpp, "w") as f:
-            f.write('protocol.addDoCommand("TestDo", 1);\n')
-            f.write('protocol.addSetCommand("TestSet", 1);\n')
-            f.write('protocol.addGetCommand("TestGet");\n')
-            
-        state_machine_h = os.path.join(include_dir, "StateMachine.h")
-        with open(state_machine_h, "w") as f:
-            f.write("enum BarBotState_t\n{\n")
-            f.write("  Error = 32,\n")
-            f.write("  ErrorOne,\n")
-            f.write("  ErrorTwo,\n")
-            f.write("};\n")
-            
-        yield tmpdir
-
-def test_get_commands_prefers_protocol_commands_cpp(mock_firmware_dir):
-    with open(os.path.join(mock_firmware_dir, "src", "ProtocolCommands.cpp"), "w") as f:
-        f.write('protocol.addGetCommand("NewGet");\n')
-    assert [c["name"] for c in get_commands(mock_firmware_dir)] == ["NewGet"]
+        mainboard = os.path.join(tmpdir, "firmware", "mainboard")
+        os.makedirs(mainboard)
+        os.makedirs(os.path.join(tmpdir, "protocol"))
+        with open(os.path.join(tmpdir, "protocol", "protocol.yaml"), "w") as f:
+            f.write(SPEC)
+        yield mainboard
 
 
-def test_get_commands_without_command_table(tmp_path):
+def test_get_commands_without_spec(tmp_path):
+    mainboard = tmp_path / "firmware" / "mainboard"
+    mainboard.mkdir(parents=True)
     with pytest.raises(FileNotFoundError):
-        get_commands(str(tmp_path))
+        get_commands(str(mainboard))
 
 
 def test_get_commands(mock_firmware_dir):
@@ -47,6 +42,9 @@ def test_get_commands(mock_firmware_dir):
     assert len(cmds) == 3
     assert cmds[0]["name"] == "TestDo"
     assert cmds[0]["type"] == "Do"
+    assert cmds[0]["count"] == 1
+    assert cmds[2]["type"] == "Get"
+    assert cmds[2]["count"] == 0
     assert cmds[1]["name"] == "TestSet"
     assert cmds[2]["name"] == "TestGet"
 

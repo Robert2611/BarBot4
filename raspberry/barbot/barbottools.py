@@ -5,64 +5,41 @@ import sys
 import threading
 import time
 import logging
+
+import yaml
 from PyQt5 import QtWidgets, QtCore
 
 from barbot.logic.communication import Mainboard, MainboardConnectionBluetooth
 
-# where addCommands() lives: ProtocolCommands.cpp since B-016, main.cpp before
-COMMAND_TABLE_FILES = ["src/ProtocolCommands.cpp", "src/main.cpp"]
+def spec_file(mainboard_firmware_path: str) -> str:
+    """The protocol spec of the repository that holds this mainboard firmware"""
+    return os.path.join(mainboard_firmware_path, "..", "..", "protocol", "protocol.yaml")
 
 
-def command_table_file(mainboard_firmware_path: str) -> str:
-    """The firmware source file that registers the Pi commands"""
-    for name in COMMAND_TABLE_FILES:
-        path = os.path.join(mainboard_firmware_path, name)
-        if os.path.exists(path):
-            return path
-    raise FileNotFoundError(f"No command table ({', '.join(COMMAND_TABLE_FILES)}) in {mainboard_firmware_path}")
+def load_protocol_spec(mainboard_firmware_path: str) -> dict:
+    """Read protocol/protocol.yaml next to the firmware; FileNotFoundError if it's missing"""
+    with open(spec_file(mainboard_firmware_path), "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
 
 
 def get_commands(mainboard_firmware_path: str):
-    pattern = re.compile(
-        r"""protocol\.add(?P<type>Do|Set|Get)Command\(\s*     #function call and type
-        \"(?P<name>[^\"]*)\"                                 #string parameter aka name
-        ([^\"]*if\s*\(param_c\s==\s(?P<count>\d+))?          #parameters
-        """, re.DOTALL | re.VERBOSE)
-    with open(command_table_file(mainboard_firmware_path), "r", encoding="utf-8") as f:
-        content = f.read()
-    commands = []
-    for match in pattern.finditer(content):
-        command = {
-            "type": match.group("type"),
-            "count": int(match.group("count")) if match.group("count") is not None else 0,
-            "name": match.group("name")
+    """The mainboard's commands from the protocol spec: [{type: Do|Set|Get, count, name}]"""
+    return [
+        {
+            "type": command["type"].capitalize(),
+            "count": len(command["parameters"]),
+            "name": command["name"],
         }
-        commands.append(command)
-    return commands
+        for command in load_protocol_spec(mainboard_firmware_path)["commands"]
+    ]
 
 
 def get_errors(mainboard_firmware_path: str):
-    errors = {}
-    start_of_enum_found = False
-    index = None
-    with open(os.path.join(mainboard_firmware_path, "include/StateMachine.h"), "r", encoding="utf-8") as f:
-        for line in f:
-            if not start_of_enum_found:
-                if re.match(r"enum\s+BarBotState_t\b", line):
-                    start_of_enum_found = True
-            elif line.startswith("}"):
-                break
-            elif index is None:
-                match = re.search(r"Error\s=\s(?P<index>\d+)", line)
-                if match:
-                    index = int(match.group("index"))
-            else:
-                match = re.search("Error(?P<name>.*),", line)
-                if match:
-                    index += 1
-                    errors[index] = match.group("name")
-
-    return errors
+    """The mainboard's error codes from the protocol spec: {code: name without the 'Error' prefix}"""
+    return {
+        error["code"]: error["cpp"][len("Error"):]
+        for error in load_protocol_spec(mainboard_firmware_path)["errors"]
+    }
 
 
 def print_commands_by_type(commands, type):

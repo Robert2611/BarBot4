@@ -5,15 +5,7 @@
 #include "Shared.h"
 #include "NeoPixelBus.h"
 
-enum LEDType
-{
-    LED_TYPE_OFF = 0,
-    LED_TYPE_CONTINOUS = 1,
-    LED_TYPE_BLINK = 2,
-    LED_TYPE_RAINBOW = 3,
-    LED_TYPE_POSITION_WATERFALL = 4,
-    LED_TYPE_DRAFT_POSITION = 5
-};
+// the modes (enum LEDType) come from the protocol spec, via Shared.h
 
 class LEDController
 {

@@ -14,7 +14,7 @@ from barbot.logic.core.common import (
 )
 from barbot.logic.recipes.recipe import Recipe
 
-from ..communication import BoardType, CommunicationResult, Mainboard
+from ..communication import BoardType, Command, CommunicationResult, Mainboard
 from ..config import BarBotConfig, PortConfiguration
 from ..recipes import PartyCollection, RecipeItem
 from .barbot_context import BarBotContext
@@ -172,7 +172,7 @@ class BarBot:
             IdleTask(
                 IdleTaskType.SET,
                 None,
-                "SetBalanceOffset",
+                Command.SET_BALANCE_OFFSET,
                 int(self._config.balance_offset),
             )
         )
@@ -180,7 +180,7 @@ class BarBot:
             IdleTask(
                 IdleTaskType.SET,
                 None,
-                "SetBalanceCalibration",
+                Command.SET_BALANCE_CALIBRATION,
                 int(self._config.balance_calibration),
             )
         )
@@ -354,5 +354,5 @@ class BarBot:
             callback(self._context.weight)
 
         self._context.idle_tasks.append(
-            IdleTask(IdleTaskType.GET, internal_callback, "GetWeight")
+            IdleTask(IdleTaskType.GET, internal_callback, Command.GET_WEIGHT)
         )

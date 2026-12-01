@@ -3,6 +3,46 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-017: Shared protocol spec with generated code
+**Area:** protocol · **Closed:** 2026-12-01 on branch `claude/trusting-pasteur-mexp59`
+
+`protocol/protocol.yaml` plus a generator (`protocol/generate.py`) that writes
+committed files: a C++ header for the mainboard and AVR boards, a Python module,
+and a Markdown protocol page. The spec holds: commands (type, parameters with
+min/max, `since` firmware version), error codes with explicit numbers, board I2C
+addresses and their command bytes, LED modes, the firmware version encoding.
+
+Hand-written code keeps the behaviour (what each command does) and uses the
+generated names, ranges and codes. `BarBotState_t` stays one enum; its error
+entries take their values from the generated header. Python version gates
+(`supports_*`) are generated from `since`.
+
+The transcripts don't pin parameter limits yet: in B-016, making `Draft` accept
+0 g still passed every test. Generate boundary transcript cases from the spec's
+min/max (just inside and just outside each limit), so both replays check them.
+
+**Done when:** both sides use the generated files, the "Changes that touch both sides" table in `CLAUDE.md` is replaced by a pointer to the spec, CI fails when generated files are out of date, boundary cases for every parameter exist, and **B-015 and B-016 pass unchanged**.
+
+**Resolution:** `protocol/protocol.yaml` holds the commands (type, parameters
+with min/max and an example, `checks_parameter_count`, `since`), the error
+codes with explicit numbers (plus the Pi's own codes), LED modes, the I2C
+boards with their addresses, command bytes and error values, and the version
+encoding. `protocol/generate.py` checks it and writes
+`firmware/shared/ProtocolSpec.h`, `raspberry/barbot/logic/communication/protocol_spec.py`,
+`protocol/PROTOCOL.md` and `protocol/transcripts/boundaries.yaml` (57 cases:
+just inside and just outside every limit, replayed by the Pi side and the
+firmware). `ProtocolCommands.cpp` uses the generated names, counts and ranges,
+`BarBotState_t` takes its error states from `PROTOCOL_ERROR_STATES`, and
+`Shared.h`/`LEDController.h`/`WireProtocol.h` no longer define the shared
+values themselves. The Python enums, command names, `PUMP_POWER_MIN/MAX`, the
+mockup's command table and `supports_is_idle_command` (generated
+`VersionGates`) come from the spec. `barbottools` reads the spec instead of
+parsing the firmware source. CI job "Protocol spec" and
+`test_spec.py` fail when generated files are out of date;
+`host/replay/test_spec_in_firmware.py` checks that `addCommands()` registers
+exactly the spec's commands and uses every range. `test_transcripts.py` and
+`test_firmware_replay.py` pass unchanged.
+
 ## B-035: Waiting for the user spins while the connection is lost
 **Area:** raspberry · **Closed:** 2026-12-01 in PR #27
 
