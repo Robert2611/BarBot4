@@ -76,9 +76,13 @@ def test_rename_saves_the_clean_name_and_moves_the_old_file(qtbot, collection, r
     assert os.listdir(recipes_dir / "old") == ["Mojito_001.yaml"]
 
 
-def test_failed_save_is_reported(qtbot, collection, monkeypatch):
+def test_failed_save_is_reported(qtbot, collection, recipes_dir, monkeypatch):
     view, messages = open_editor(qtbot, collection, recipe_named(collection, "Mojito"))
     view._name_widget.setText("Neu")
     monkeypatch.setattr(Recipe, "save", lambda self, folder=None: False)
     view._save()
     assert messages == ["Rezept konnte nicht gespeichert werden"]
+    # the original is still there (B-034)
+    assert sorted(os.listdir(recipes_dir / "recipes")) == ["Hey.yaml", "Mojito.yaml"]
+    assert os.listdir(recipes_dir / "old") == []
+    assert any(r.name == "Mojito" for r in collection._recipes)

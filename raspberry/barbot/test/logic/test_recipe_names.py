@@ -215,3 +215,61 @@ def test_recipe_round_trip(tmp_path_factory, recipe):
     assert loaded.post_instruction == recipe.post_instruction
     assert [(i.ingredient, i.amount) for i in loaded.items] == \
         [(i.ingredient, i.amount) for i in recipe.items]
+
+
+# --- replacing an edited recipe (B-034) -------------------------------------------
+
+def test_replace_keeps_the_name(dirs):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Mojito", 4))
+    collection.load()
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.items[0] = RecipeItem(edited.items[0].ingredient, 6)
+    assert collection.replace(original, edited)
+    assert files(dirs["recipes"]) == ["Mojito.yaml"]
+    assert files(dirs["old"]) == ["Mojito_001.yaml"]
+    assert load_recipe_from_file(str(dirs["recipes"]), "Mojito.yaml").items[0].amount == 6
+    assert collection._recipes == [edited]
+
+
+def test_replace_renames(dirs):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    collection.load()
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.name = "Neu!"
+    assert collection.replace(original, edited)
+    assert files(dirs["recipes"]) == ["Neu.yaml"]
+    assert files(dirs["old"]) == ["Alt_001.yaml"]
+    assert reload_names(collection) == ["Neu"]
+
+
+def test_replace_refuses_a_taken_name(dirs):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    collection.add(make_recipe("Hey"))
+    collection.load()
+    original = next(r for r in collection._recipes if r.name == "Alt")
+    edited = original.copy()
+    edited.name = "Hey?"
+    assert not collection.replace(original, edited)
+    assert files(dirs["recipes"]) == ["Alt.yaml", "Hey.yaml"]
+    assert files(dirs["old"]) == []
+
+
+def test_failed_save_keeps_the_original(dirs, monkeypatch):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Mojito", 4))
+    collection.load()
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.items[0] = RecipeItem(edited.items[0].ingredient, 6)
+    monkeypatch.setattr(Recipe, "save", lambda self, folder=None: False)
+    assert not collection.replace(original, edited)
+    # the original is untouched, in the folder and in the list
+    assert files(dirs["recipes"]) == ["Mojito.yaml"]
+    assert files(dirs["old"]) == []
+    assert load_recipe_from_file(str(dirs["recipes"]), "Mojito.yaml").items[0].amount == 4
+    assert collection._recipes == [original]

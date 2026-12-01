@@ -192,9 +192,11 @@ class RecipeNewOrEdit(UserView):
             self.show_message_trigger.emit("Rezept wurde nicht verändert")
             return
         # save copy or new recipe
-        if not self._is_new_cocktail:
-            self.recipes.remove(self._original_recipe)
-        if not self.recipes.add(self._recipe):
+        if self._is_new_cocktail:
+            saved = self.recipes.add(self._recipe)
+        else:
+            saved = self.recipes.replace(self._original_recipe, self._recipe)
+        if not saved:
             self.show_message_trigger.emit("Rezept konnte nicht gespeichert werden")
             return
         if self._is_new_cocktail:

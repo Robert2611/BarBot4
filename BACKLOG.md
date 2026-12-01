@@ -99,17 +99,6 @@ crusher, and a normal drink still mixes.
 
 **Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-030. On 2026-11-30 `crush_cover_open` passed as well (cover opened by hand, `BARBOT_HARDWARE_SETUP=crusher_cover_open`). `straw_empty` can't happen on the machine: the straw board has no empty detection. `commands_ignored_during_startup` has an opt-in test but hasn't passed yet: Windows took about 15 s to reconnect after a power cycle, and homing from the far end lasts about 10 s; the first ignored `Draft` was seen just before homing ended. Open: the manual check for the first release with B-010/B-026/B-030, and one run on the Pi to try the RFCOMM transport.
 
-## B-031: Sugar dispensing asks the crusher board for errors
-**Area:** firmware · **Priority:** low
-
-In `StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`), the
-`DispensingSugar` error check calls `crusher->GetError(&sugar_error)` instead of
-`sugar_board->GetError(...)`. A sugar dispenser timeout is never reported, and
-without a crusher board the check fails with `ErrorI2C`. The sugar board isn't
-released to users yet, so nobody has hit it.
-
-**Done when:** the check asks the sugar board, covered by a test in `firmware/mainboard/test/test_state_machine`.
-
 ## B-032: Fake mainboard built from the protocol spec
 **Area:** raspberry tests, protocol · **Priority:** medium · **After:** B-017, B-018
 
@@ -130,23 +119,9 @@ Node.js 24 for now. Check the other actions in `.github/workflows/` too
 
 **Done when:** all workflows use action versions that run on a supported Node.js and the deprecation warning is gone from the CI logs.
 
-## B-034: Editing a recipe moves the old file before the new one is saved
-**Area:** raspberry · **Priority:** low
-
-Found in the review of PR #23. `RecipeNewOrEdit._save()`
-(`raspberry/barbot/gui/view/user/recipe_new_or_edit.py`) calls
-`recipes.remove(original)` before `recipes.add(edited)`. If saving then fails
-(a write error), the screen says "Rezept konnte nicht gespeichert werden", but
-the recipe is gone from the list; it is only in `old_recipes/`.
-
-**Done when:** the edited recipe is saved first and the old file moved only after that worked (or put back on failure), with a test that makes the save fail.
-
-## B-035: Waiting for the user spins while the connection is lost
-**Area:** raspberry · **Priority:** low
-
-Found while writing B-018. `_wait_for_user_input()` and `_wait_for_glass()` in
-`raspberry/barbot/logic/core/states.py` call `mainboard.read_message()` in a
-loop. While the Bluetooth connection is lost, `read_message()` returns at once,
-so the bot thread spins at full speed until the user taps the screen.
-
-**Done when:** these loops pause briefly (e.g. 0.1 s) when nothing was read, with a test.
+**Status (2026-12-01):** `ci.yml` and `raspberry_archive.yml` use
+`actions/checkout@v5`, `actions/setup-python@v6` and `actions/cache@v5`
+(Node.js 24) since PR #27. Open: `claude-review.yml` still uses
+`actions/checkout@v4`; a PR that changes the reviewer gets `needs-human`, so
+the owner bumps it by hand. Also check whether `ncipollo/release-action@v1`
+warns in the next release run.

@@ -31,6 +31,10 @@ struct Boards
     // crusher: the commands it received, in order
     std::vector<uint8_t> crusher_commands;
     uint8_t crusher_error = CRUSHER_ERROR_NO_ERROR;
+    // false: the crusher board isn't connected, nothing at its address answers
+    bool crusher_present = true;
+    // sugar dispenser: what it reports for SUGAR_CMD_GET_ERROR
+    uint8_t sugar_error = SUGAR_ERROR_NO_ERROR;
     // mixer: answers to MIXER_CMD_GET_IS_MIXING, then `mixing` once they
     // are used up. `mix_failed` is the board's error flag, which it reports
     // inverted as MIXER_CMD_GET_SUCCESSFUL (firmware/mixer/src/main.cpp).
@@ -47,6 +51,8 @@ struct Boards
     uint8_t transmission(uint8_t address, const std::vector<uint8_t> &bytes)
     {
         if (bytes.empty() || address >= WIREPROTOCOL_MAX_BOARDS) return 2;
+        if (address == CRUSHER_BOARD_ADDRESS && !crusher_present)
+            return 2; // address not acknowledged
         if (address == MIXER_BOARD_ADDRESS && mixer_transmissions_to_fail > 0)
         {
             mixer_transmissions_to_fail--;
@@ -76,6 +82,8 @@ struct Boards
         }
         if (address == CRUSHER_BOARD_ADDRESS && command == CRUSHER_CMD_GET_ERROR)
             return {crusher_error};
+        if (address == SUGAR_BOARD_ADDRESS && command == SUGAR_CMD_GET_ERROR)
+            return {sugar_error};
         if (address == MIXER_BOARD_ADDRESS && command == MIXER_CMD_GET_IS_MIXING)
         {
             is_mixing_requests++;
@@ -284,6 +292,34 @@ void test_mixer_that_stops_answering_ends_with_i2c_error()
     run_until(ErrorI2C, 10 * CHILD_UPDATE_PERIOD);
 }
 
+// --- sugar (B-031) ---
+
+static void start_sugar_with_glass()
+{
+    put_glass();
+    sm->start_dispensing_sugar(10);
+    run_until(DispensingSugar);
+}
+
+void test_sugar_dispenser_timeout_is_reported()
+{
+    start_sugar_with_glass();
+    run_updates(3 * CHILD_UPDATE_PERIOD);
+    TEST_ASSERT_EQUAL_INT(DispensingSugar, sm->get_state());
+    boards->sugar_error = SUGAR_ERROR_TIMEOUT;
+    run_until(ErrorSugarDispenserTimeout, 3 * CHILD_UPDATE_PERIOD);
+}
+
+void test_sugar_works_without_a_crusher_board()
+{
+    boards->crusher_present = false;
+    start_sugar_with_glass();
+    run_updates(3 * CHILD_UPDATE_PERIOD);
+    TEST_ASSERT_EQUAL_INT(DispensingSugar, sm->get_state());
+    boards->weight = 411;
+    run_until(Idle, 3 * CHILD_UPDATE_PERIOD);
+}
+
 int main(int, char **)
 {
     UNITY_BEGIN();
@@ -298,5 +334,7 @@ int main(int, char **)
     RUN_TEST(test_is_mixing_fails_when_the_board_never_answers);
     RUN_TEST(test_is_mixing_fails_when_the_answers_never_agree);
     RUN_TEST(test_mixer_that_stops_answering_ends_with_i2c_error);
+    RUN_TEST(test_sugar_dispenser_timeout_is_reported);
+    RUN_TEST(test_sugar_works_without_a_crusher_board);
     return UNITY_END();
 }

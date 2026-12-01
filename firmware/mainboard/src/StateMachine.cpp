@@ -322,7 +322,7 @@ void StateMachine::update()
 		if ((state == BarBotState_t::DispensingSugar) && (millis() > child_last_check_millis + CHILD_UPDATE_PERIOD))
 		{
 			byte sugar_error;
-			transmit_successful = crusher->GetError(&sugar_error);
+			transmit_successful = sugar_board->GetError(&sugar_error);
 			if (!transmit_successful)
 			{
 				set_state(BarBotState_t::ErrorI2C);

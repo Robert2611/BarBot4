@@ -4,6 +4,8 @@ __all__ = ["RecipeCollection"]
 
 import logging
 import os
+import shutil
+import tempfile
 from typing import List, Optional
 
 from ..config import fixed_recipes_directory, recipes_directory, old_recipes_directory
@@ -96,6 +98,38 @@ class RecipeCollection:
             os.rename(old_name, new_name)
         if recipe in self._recipes:
             self._recipes.remove(recipe)
+
+    def replace(self, original: Recipe, edited: Recipe) -> bool:
+        """Save an edited recipe in place of the original (which may have
+        another name). The edited one is saved first; only when that worked is
+        the original moved to old_recipes, so a failed save loses nothing.
+        :returns: False if the name is empty or taken by another recipe, or
+            saving failed; the original is untouched then"""
+        name = clean_recipe_name(edited.name)
+        if not name:
+            logging.warning("Recipe name %r has no usable characters", edited.name)
+            return False
+        filename = recipe_file_name(name)
+        others = [r for r in self._recipes if r is not original and r is not edited]
+        original_file = original.filename or recipe_file_name(original.name)
+        if any(recipe_file_name(r.name) == filename for r in others) or (
+                filename != original_file
+                and os.path.exists(os.path.join(recipes_directory, filename))):
+            logging.warning("Recipe name '%s' is taken, not saved", name)
+            return False
+        edited.name = name
+        # save into a folder of its own next to the recipes, then swap the files
+        staging = tempfile.mkdtemp(prefix=".saving-", dir=recipes_directory)
+        try:
+            if not edited.save(staging):
+                return False
+            self.remove(original)
+            os.replace(os.path.join(staging, filename), os.path.join(recipes_directory, filename))
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+        edited.filename = filename
+        self._recipes.append(edited)
+        return True
 
     def add(self, recipe: Recipe) -> bool:
         """Add a new recipe to the list and save it. Its name is cleaned first

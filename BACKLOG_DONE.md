@@ -3,6 +3,54 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-035: Waiting for the user spins while the connection is lost
+**Area:** raspberry · **Closed:** 2026-12-01 in PR #27
+
+Found while writing B-018. `_wait_for_user_input()` and `_wait_for_glass()` in
+`raspberry/barbot/logic/core/states.py` call `mainboard.read_message()` in a
+loop. While the Bluetooth connection is lost, `read_message()` returns at once,
+so the bot thread spins at full speed until the user taps the screen.
+
+**Done when:** these loops pause briefly (e.g. 0.1 s) when nothing was read, with a test.
+
+**Resolution:** `_wait_for_user_input()` and `_wait_for_glass()` read through
+`_read_or_pause()`, which pauses `NOTHING_READ_PAUSE_SEC` (0.1 s) when nothing
+could be read. Test in `test_state_protocol_errors.py` with the connection lost.
+
+## B-034: Editing a recipe moves the old file before the new one is saved
+**Area:** raspberry · **Closed:** 2026-12-01 in PR #27
+
+Found in the review of PR #23. `RecipeNewOrEdit._save()`
+(`raspberry/barbot/gui/view/user/recipe_new_or_edit.py`) calls
+`recipes.remove(original)` before `recipes.add(edited)`. If saving then fails
+(a write error), the screen says "Rezept konnte nicht gespeichert werden", but
+the recipe is gone from the list; it is only in `old_recipes/`.
+
+**Done when:** the edited recipe is saved first and the old file moved only after that worked (or put back on failure), with a test that makes the save fail.
+
+**Resolution:** `RecipeCollection.replace(original, edited)` saves the edited
+recipe into a staging folder first, then moves the original to `old_recipes/`
+and the new file into place; on a refused name or a failed save the original
+stays in the folder and the list. The edit screen uses it. Tests in
+`test_recipe_names.py` (same name, rename, taken name, failed save) and
+`gui/test_recipe_edit_view.py`.
+
+## B-031: Sugar dispensing asks the crusher board for errors
+**Area:** firmware · **Closed:** 2026-12-01 in PR #27
+
+In `StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`), the
+`DispensingSugar` error check calls `crusher->GetError(&sugar_error)` instead of
+`sugar_board->GetError(...)`. A sugar dispenser timeout is never reported, and
+without a crusher board the check fails with `ErrorI2C`. The sugar board isn't
+released to users yet, so nobody has hit it.
+
+**Done when:** the check asks the sugar board, covered by a test in `firmware/mainboard/test/test_state_machine`.
+
+**Resolution:** the `DispensingSugar` check asks `sugar_board->GetError()`.
+New cases in `firmware/mainboard/test/test_state_machine` (simulated sugar board,
+crusher that can be absent): a sugar timeout ends in `ErrorSugarDispenserTimeout`,
+and sugar works without a crusher board (it ended in `ErrorI2C` before).
+
 ## B-021: GUI user flow tests
 **Area:** raspberry tests, GUI · **Closed:** 2026-12-01 in PR #26
 

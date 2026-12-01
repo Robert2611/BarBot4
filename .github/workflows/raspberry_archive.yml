@@ -7,7 +7,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
     - name: Set pyproject.toml and firmware version from tag
       run: |
         REF_NAME="${GITHUB_REF##*/}"
@@ -25,7 +25,7 @@ jobs:
         echo "🔧 Setting firmware version to v$VERSION in firmware/shared/Version.h..."
         echo "#define FIRMWARE_VERSION \"v$VERSION\"" > firmware/shared/Version.h
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@v6
       with:
         python-version: '3.12'
     - name: Install dependencies
