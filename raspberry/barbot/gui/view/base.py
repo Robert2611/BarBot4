@@ -1,3 +1,4 @@
+from typing import Callable, Optional
 from PyQt5 import QtWidgets, QtCore
 from barbot.logic import BarBot, run_command
 from barbot.logic.recipes import RecipeCollection
@@ -14,12 +15,27 @@ class View(QtWidgets.QWidget):
     show_message_trigger = QtCore.pyqtSignal(str)
     open_input_method_trigger = QtCore.pyqtSignal(object, InputMethod)
     close_keyboard_trigger = QtCore.pyqtSignal()
+    # (callback, value): runs callback(value) in the GUI thread
+    _gui_call_trigger = QtCore.pyqtSignal(object, object)
 
     def __init__(self, barbot: BarBot, recipes: RecipeCollection, is_idle_view: bool = True):
         super().__init__()
         self._barbot = barbot
         self._recipes = recipes
         self._is_idle_view = is_idle_view
+        self._gui_call_trigger.connect(lambda callback, value: callback(value))
+
+    def get_weight(self, callback: Callable[[Optional[float]], None]):
+        """Read the weight when the bot is idle and call back in the GUI thread.
+        The bot thread reads it, and Qt widgets may only be changed from the
+        GUI thread, so the result goes through a queued signal."""
+        def deliver(weight):
+            try:
+                self._gui_call_trigger.emit(callback, weight)
+            except RuntimeError:
+                # the view was closed in the meantime
+                pass
+        self.barbot_.get_weight(deliver)
 
     @property
     def is_idle_view(self):

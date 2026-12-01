@@ -5,46 +5,21 @@ Every row drives the real BarBot and MainWindow; below them the scriptable fake
 mainboard (B-018) plays the situation, and the state machine's own waits run in
 simulated time.
 """
-import threading
-import time as real_time
 from dataclasses import dataclass, field
-from typing import Callable, List, Optional, Union
+from typing import Callable, List, Union
 
 import pytest
-from PyQt5 import QtWidgets
 
-from barbot.gui.main_window import MainWindow
-from barbot.gui.view.general import BusyView
-from barbot.logic import BarBot, Mainboard
 from barbot.logic.communication import BoardType
-from barbot.logic.communication.connection.mockup import HOLD, InstantClock, MainboardConnectionMockup
-from barbot.logic.config import BarBotConfig, PortConfiguration, get_ingredient_by_identifier
-from barbot.logic.core import states
+from barbot.logic.communication.connection.mockup import HOLD
+from barbot.logic.config import get_ingredient_by_identifier
 from barbot.logic.core.common import BarBotStateEnum, MixingOptions, UserMessageType
-from barbot.logic.recipes import party
 from barbot.logic.recipes.recipe import Recipe, RecipeItem
-from barbot.logic.recipes.recipe_collection import RecipeCollection
 
-GIN = get_ingredient_by_identifier("gin")
+from .machine import ALL_BOARDS, GIN, WAIT_MS, Machine, shown, use_temporary_data
+
 STIR = get_ingredient_by_identifier("ruehren")
 SUGAR = get_ingredient_by_identifier("zucker")
-ALL_BOARDS = list(BoardType)
-WAIT_MS = 10000
-
-
-class FastTime:
-    """Stands in for the time module in states.py: waits pass in simulated
-    time, with a token real pause so the bot thread doesn't spin"""
-
-    def __init__(self):
-        self._now = 0.0
-
-    def time(self) -> float:
-        return self._now
-
-    def sleep(self, seconds: float):
-        self._now += max(0.0, seconds)
-        real_time.sleep(0.001)
 
 
 def make_recipe(*items, post_instruction=""):
@@ -55,97 +30,9 @@ def make_recipe(*items, post_instruction=""):
     return recipe
 
 
-class Machine:
-    """BarBot + MainWindow on the scriptable fake mainboard"""
-
-    def __init__(self, qtbot, boards: List[BoardType]):
-        self.qtbot = qtbot
-        self.fake = MainboardConnectionMockup(clock=InstantClock())
-        self.fake.set_result_for_getter("GetFirmwareVersion", 999999)
-        self.fake.set_result_for_getter("IsIdle", 1)
-        self.fake.set_result_for_getter("HasGlas", 1)
-        self.fake.set_result_for_getter("GetConnectedBoards", sum(1 << b.value for b in boards))
-        self.config = BarBotConfig(load_on_init=False)
-        self.config.mac_address = "00:00:00:00:00:00"
-        self.config.stirrer_connected = True
-        self.config.ice_crusher_connected = True
-        self.config.straw_dispenser_connected = True
-        self.config.sugar_dispenser_connected = True
-        ports = PortConfiguration(load_on_init=False)
-        ports.update({0: GIN})
-        self.bot = BarBot(self.config, ports, Mainboard(self.fake))
-        self.window = MainWindow(self.bot, RecipeCollection())
-        qtbot.addWidget(self.window)
-        # what the screen showed for each message: (message, texts, buttons)
-        self.screens = []
-        self.window._message_trigger.connect(self._record_screen)
-        self.thread = threading.Thread(target=self.bot.run, daemon=True)
-
-    def _record_screen(self, message):
-        texts, buttons = shown(self.window)
-        self.screens.append((message, texts, buttons))
-
-    def start(self, wait_idle=True):
-        self.thread.start()
-        if wait_idle:
-            self.wait_idle()
-        self.fake.sent_lines.clear()
-
-    def wait_idle(self):
-        self.qtbot.waitUntil(
-            lambda: not self.bot.is_busy and not isinstance(self.window._current_view, BusyView),
-            timeout=WAIT_MS)
-
-    def wait_screen(self, message):
-        """Wait until the screen showed this message, return (texts, buttons)"""
-        self.qtbot.waitUntil(lambda: any(s[0] == message for s in self.screens), timeout=WAIT_MS)
-        return next((texts, buttons) for m, texts, buttons in self.screens if m == message)
-
-    def press(self, text):
-        buttons = [b for b in visible_buttons(self.window) if b.text() == text]
-        assert buttons, f"no button {text!r} on the screen, only {[b.text() for b in visible_buttons(self.window)]}"
-        buttons[0].click()
-
-    def sent(self, command):
-        return [line for line in self.fake.sent_lines if line.split()[0] == command]
-
-    @property
-    def orders(self):
-        return len(self.bot.parties.current_party.orders)
-
-    def stop(self):
-        self.bot.abort()
-        self.bot.abort_mixing()  # releases a held command
-        self.thread.join(5)
-
-
-def visible_buttons(window) -> List[QtWidgets.QPushButton]:
-    view = window._current_view
-    if not isinstance(view, BusyView):
-        return []
-    container = view._message_container if view._message_container.isVisibleTo(view) \
-        else view._content_container
-    return [b for b in container.findChildren(QtWidgets.QPushButton) if b.isVisibleTo(view)]
-
-
-def shown(window):
-    """(texts, buttons) of the busy view: the message if one is shown, else its content"""
-    view = window._current_view
-    if not isinstance(view, BusyView):
-        return [], []
-    if view._message_container.isVisibleTo(view):
-        root = view._message
-    else:
-        root = view
-    texts = [label.text() for label in root.findChildren(QtWidgets.QLabel)
-             if label.text() and label.isVisibleTo(view)]
-    return texts, [b.text() for b in visible_buttons(window)]
-
-
 @pytest.fixture(name="machine_factory")
 def fixture_machine_factory(qtbot, monkeypatch, tmp_path):
-    monkeypatch.setattr(states, "time", FastTime())
-    monkeypatch.setattr(party, "orders_directory", str(tmp_path))
+    use_temporary_data(monkeypatch, tmp_path)
     machines = []
 
     def factory(boards=ALL_BOARDS):
@@ -350,7 +237,7 @@ def test_dialog(machine_factory, row):
     assert any(row.text in text for text in texts), texts
     assert buttons == row.buttons
     if isinstance(row.press, str):
-        machine.press(row.press)
+        machine.tap(row.press)
     elif row.press is not None:
         row.press(machine)
     row.then(machine)
@@ -378,10 +265,10 @@ def test_abort(machine_factory, step):
     start(machine)
     if step == "cleaning":
         machine.wait_screen(UserMessageType.CLEANING_ADAPTER)
-        machine.press("Ja")
+        machine.tap("Ja")
     machine.qtbot.waitUntil(lambda: bool(machine.sent(command)), timeout=WAIT_MS)
     machine.qtbot.waitUntil(lambda: "Abbrechen" in shown(machine.window)[1], timeout=WAIT_MS)
-    machine.press("Abbrechen")
+    machine.tap("Abbrechen")
     machine.wait_idle()
     assert "ABORT" in machine.fake.sent_lines
     assert len(machine.sent(command)) == 1, machine.fake.sent_lines

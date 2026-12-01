@@ -39,11 +39,11 @@ class Overview(AdminView):
         # Timer for updating the current weight display
         self._update_timer = QtCore.QTimer(self)
         self._update_timer.timeout.connect(
-            lambda: self.barbot_.get_weight(self._set_weight_label)
+            lambda: self.get_weight(self._set_weight_label)
         )
         self._update_timer.start(500)
 
-        self.barbot_.get_weight(self._set_weight_label)
+        self.get_weight(self._set_weight_label)
 
     def _add_admin_navigation_by_items(self):
         self.admin_navigation = QtWidgets.QWidget()

@@ -3,6 +3,30 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-021: GUI user flow tests
+**Area:** raspberry tests, GUI · **Closed:** 2026-12-01 in PR #26
+
+End-to-end flows through the GUI: order a recipe, create/edit/delete a recipe,
+single ingredient, admin login, balance calibration, cleaning, port setup,
+settings. Assert the commands sent and the files written.
+
+**Done when:** each flow has a test that clicks through the real views and checks the result.
+
+**Resolution:** `raspberry/barbot/test/gui/test_flows.py` taps through the real
+views on the real `BarBot` (shared helper `test/gui/machine.py`, also used by
+the dialog table): order with ice and straw, cancel an order, create a recipe
+(on-screen keyboard and selectors) and one without a name, edit, delete with
+cancel, single ingredient, admin login with a wrong and the right password,
+tare, calibration (also twice in a row), cleaning half and one port, ports with
+the duplicate check, a setting that is sent after the reconnect. It checks the
+commands sent and the files written. Bugs found and fixed:
+- the balance views (`BalanceCalibration`, `Overview`) got the weight through
+  `BarBot.get_weight`, whose callback runs on the bot thread, and changed
+  their widgets from there. `View.get_weight()` now delivers the weight to
+  the GUI thread through a queued signal.
+- a second calibration showed the weight entered the time before
+  (`self.update()` instead of `self._update_weight()`).
+
 ## B-020: Dialog table tests
 **Area:** raspberry tests, GUI · **Closed:** 2026-11-30 in PR #25
 
