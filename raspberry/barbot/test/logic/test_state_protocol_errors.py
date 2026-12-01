@@ -222,3 +222,48 @@ def test_failed_stirring_does_not_stop_the_drink(machine):
     machine.fake.script("Mix", "ACK Mix", f"ERROR Mix {ErrorType.MIXING_FAILED.value} 0")
     assert machine.state._draft_one(RecipeItem(STIR, 1)) is True
     assert machine.user.messages == []
+
+
+# --- waiting while the connection is lost (B-035) ------------------------------
+
+class RecordingTime:
+    """Stands in for the time module in states.py and records the pauses"""
+
+    def __init__(self):
+        self.now = 0.0
+        self.sleeps = []
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+def lose_connection(machine):
+    machine.fake.script("SetSpeed", DISCONNECT)
+    machine.fake.send("SetSpeed 1")
+    machine.fake.read_line()
+    assert not machine.fake.is_connected
+
+
+@pytest.mark.parametrize("wait", ["_wait_for_user_input", "_wait_for_glass"])
+def test_waiting_pauses_while_the_connection_is_lost(machine, monkeypatch, wait):
+    from barbot.logic.core import states
+    clock = RecordingTime()
+    monkeypatch.setattr(states, "time", clock)
+    lose_connection(machine)
+    machine.context.message = UserMessageType.PLACE_GLAS
+    reads = []
+    act = machine.user.act
+
+    def answer_late():
+        reads.append(1)
+        if len(reads) >= 20:
+            act()
+    machine.user.act = answer_late
+    getattr(machine.state, wait)()
+    # no busy loop: the bot thread pauses between reads, about 0.1 s each
+    pauses = [s for s in clock.sleeps if s >= 0.05]
+    assert len(pauses) >= 10, clock.sleeps

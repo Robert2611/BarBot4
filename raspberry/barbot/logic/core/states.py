@@ -38,6 +38,9 @@ from ..communication import (
 )
 
 MIN_IDLE_TIME_SEC = 0.1
+# pause between reads while nothing can be read (connection lost), so waiting
+# loops don't spin the bot thread
+NOTHING_READ_PAUSE_SEC = 0.1
 
 
 class BarBotState(ABC):
@@ -66,6 +69,12 @@ class BarBotState(ABC):
     def on_exit(self):
         """Actions to perform when exiting the state"""
 
+    def _read_or_pause(self):
+        """Read one message while waiting; if nothing could be read (connection
+        lost), pause briefly instead of trying again at once"""
+        if self._mainboard.read_message().message_type == ResponseTypes.COMM_ERROR:
+            time.sleep(NOTHING_READ_PAUSE_SEC)
+
     def _wait_for_user_input(self):
         """Reset the user input and wait until set_user_input() was called or mixing was aborted."""
         self._context.reset_user_input()
@@ -74,7 +83,7 @@ class BarBotState(ABC):
             not self._context.should_abort_mixing
             and self._context.user_input == UserInputType.UNDEFINED
         ):
-            self._mainboard.read_message()
+            self._read_or_pause()
         if self._context.should_abort_mixing:
             logging.warning("Waiting aborted")
             return False
@@ -104,7 +113,7 @@ class BarBotState(ABC):
                 break
             if self._context.user_input != UserInputType.UNDEFINED:
                 break
-            self._mainboard.read_message()
+            self._read_or_pause()
 
         # Clear message and reset user input
         self._context.reset_user_input()
