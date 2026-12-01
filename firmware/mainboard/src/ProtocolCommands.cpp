@@ -28,6 +28,61 @@ extern BalanceBoard balance;
 extern Protocol protocol;
 extern LEDController LEDContr;
 
+// How a running Do command stands: an error state ends it with that error
+// (and clears it), Idle ends it successfully.
+static CommandStatus_t doCommandStatus(int *error_code, long *parameter, bool report_remaining_weight)
+{
+	if (state_m.get_state() > BarBotState_t::Error)
+	{
+		(*error_code) = state_m.get_state();
+		(*parameter) = report_remaining_weight ? (long)state_m.get_last_draft_remaining_weight() : 0;
+		state_m.reset_error();
+		return CommandStatus_t::Error;
+	}
+	else if (state_m.get_state() == BarBotState_t::Idle)
+		return CommandStatus_t::Done;
+	else
+		return CommandStatus_t::Running;
+}
+
+// Do commands whose ERROR parameter is 0
+static CommandStatus_t updateDoCommand(int *error_code, long *parameter)
+{
+	return doCommandStatus(error_code, parameter, false);
+}
+
+// Do commands whose ERROR parameter is the weight still missing (Draft, Crush, Sugar)
+static CommandStatus_t updateWeighingDoCommand(int *error_code, long *parameter)
+{
+	return doCommandStatus(error_code, parameter, true);
+}
+
+// Wait (blocking!) for a state machine step that a Set or Get command started.
+// True when it ended idle (result: the ping result); false when it ended with
+// an error, which is then cleared (result: -state).
+static bool waitWhileBusy(BarBotState_t busy_state, long *result)
+{
+	while (true)
+	{
+		if (state_m.get_state() == BarBotState_t::Idle)
+		{
+			(*result) = state_m.get_ping_result();
+			return true;
+		}
+		else if (state_m.get_state() == busy_state)
+		{
+			yield();
+		}
+		else
+		{
+			(*result) = -state_m.get_state();
+			state_m.reset_error();
+			Serial.println(state_m.get_state());
+			return false;
+		}
+	}
+}
+
 void updateProtocol()
 {
 	if (state_m.is_started())
@@ -67,20 +122,7 @@ void addCommands()
 			}
 			return false;
 		},
-		[](int *error_code, long *parameter)
-		{
-			if (state_m.get_state() > BarBotState_t::Error)
-			{
-				(*error_code) = state_m.get_state();
-				(*parameter) = 0;
-				state_m.reset_error();
-				return CommandStatus_t::Error;
-			}
-			else if (state_m.get_state() == BarBotState_t::Idle)
-				return CommandStatus_t::Done;
-			else
-				return CommandStatus_t::Running;
-		}
+		updateDoCommand
 	);
 	protocol.addDoCommand(PROTOCOL_CMD_DRAFT,
 		[](int param_c, char **param_v, long *result)
@@ -98,20 +140,7 @@ void addCommands()
 			}
 			return false;
 		},
-		[](int *error_code, long *parameter)
-		{
-			if (state_m.get_state() > BarBotState_t::Error)
-			{
-				(*error_code) = state_m.get_state();
-				(*parameter) = state_m.get_last_draft_remaining_weight();
-				state_m.reset_error();
-				return CommandStatus_t::Error;
-			}
-			else if (state_m.get_state() == BarBotState_t::Idle)
-				return CommandStatus_t::Done;
-			else
-				return CommandStatus_t::Running;
-		}
+		updateWeighingDoCommand
 	);
 	protocol.addDoCommand(PROTOCOL_CMD_CRUSH,
 		[](int param_c, char **param_v, long *result)
@@ -127,20 +156,7 @@ void addCommands()
 			}
 			return false;
 		},
-		[](int *error_code, long *parameter)
-		{
-			if (state_m.get_state() > BarBotState_t::Error)
-			{
-				(*error_code) = state_m.get_state();
-				(*parameter) = state_m.get_last_draft_remaining_weight();
-				state_m.reset_error();
-				return CommandStatus_t::Error;
-			}
-			else if (state_m.get_state() == BarBotState_t::Idle)
-				return CommandStatus_t::Done;
-			else
-				return CommandStatus_t::Running;
-		}
+		updateWeighingDoCommand
 	);
 	protocol.addDoCommand(PROTOCOL_CMD_SUGAR,
 		[](int param_c, char **param_v, long *result)
@@ -156,20 +172,7 @@ void addCommands()
 			}
 			return false;
 		},
-		[](int *error_code, long *parameter)
-		{
-			if (state_m.get_state() > BarBotState_t::Error)
-			{
-				(*error_code) = state_m.get_state();
-				(*parameter) = state_m.get_last_draft_remaining_weight();
-				state_m.reset_error();
-				return CommandStatus_t::Error;
-			}
-			else if (state_m.get_state() == BarBotState_t::Idle)
-				return CommandStatus_t::Done;
-			else
-				return CommandStatus_t::Running;
-		}
+		updateWeighingDoCommand
 	);
 	protocol.addDoCommand(PROTOCOL_CMD_MIX,
 		[](int param_c, char **param_v, long *result)
@@ -185,20 +188,7 @@ void addCommands()
 			}
 			return false;
 		},
-		[](int *error_code, long *parameter)
-		{
-			if (state_m.get_state() > BarBotState_t::Error)
-			{
-				(*error_code) = state_m.get_state();
-				(*parameter) = 0; //error code sensefull??
-				state_m.reset_error();
-				return CommandStatus_t::Error;
-			}
-			else if (state_m.get_state() == BarBotState_t::Idle)
-				return CommandStatus_t::Done;
-			else
-				return CommandStatus_t::Running;
-		}
+		updateDoCommand
 	);
 	protocol.addDoCommand(PROTOCOL_CMD_CLEAN,
 		[](int param_c, char **param_v, long *result)
@@ -216,20 +206,7 @@ void addCommands()
 			}
 			return false;
 		},
-		[](int *error_code, long *parameter)
-		{
-			if (state_m.get_state() > BarBotState_t::Error)
-			{
-				(*error_code) = state_m.get_state();
-				(*parameter) = 0; //error code sensefull??
-				state_m.reset_error();
-				return CommandStatus_t::Error;
-			}
-			else if (state_m.get_state() == BarBotState_t::Idle)
-				return CommandStatus_t::Done;
-			else
-				return CommandStatus_t::Running;
-		}
+		updateDoCommand
 	);
 	protocol.addDoCommand(PROTOCOL_CMD_STRAW,
 		[](int param_c, char **param_v, long *result)
@@ -241,20 +218,7 @@ void addCommands()
 			}
 			return false;
 		},
-		[](int *error_code, long *parameter)
-		{
-			if (state_m.get_state() > BarBotState_t::Error)
-			{
-				(*error_code) = state_m.get_state();
-				(*parameter) = 0; //error code sensefull??
-				state_m.reset_error();
-				return CommandStatus_t::Error;
-			}
-			else if (state_m.get_state() == BarBotState_t::Idle)
-				return CommandStatus_t::Done;
-			else
-				return CommandStatus_t::Running;
-		}
+		updateDoCommand
 	);
 	protocol.addDoCommand(PROTOCOL_CMD_HOME,
 		[](int param_c, char **param_v, long *result)
@@ -266,20 +230,7 @@ void addCommands()
 			}
 			return false;
 		},
-		[](int *error_code, long *parameter)
-		{
-			if (state_m.get_state() > BarBotState_t::Error)
-			{
-				(*error_code) = state_m.get_state();
-				(*parameter) = 0; //error code sensefull??
-				state_m.reset_error();
-				return CommandStatus_t::Error;
-			}
-			else if (state_m.get_state() == BarBotState_t::Idle)
-				return CommandStatus_t::Done;
-			else
-				return CommandStatus_t::Running;
-		}
+		updateDoCommand
 	);
 	protocol.addDoCommand(PROTOCOL_CMD_MOVE,
 		[](int param_c, char **param_v, long *result)
@@ -295,20 +246,7 @@ void addCommands()
 			}
 			return false;
 		},
-		[](int *error_code, long *parameter)
-		{
-			if (state_m.get_state() > BarBotState_t::Error)
-			{
-				(*error_code) = state_m.get_state();
-				(*parameter) = 0; //error code sensefull??
-				state_m.reset_error();
-				return CommandStatus_t::Error;
-			}
-			else if (state_m.get_state() == BarBotState_t::Idle)
-				return CommandStatus_t::Done;
-			else
-				return CommandStatus_t::Running;
-		}
+		updateDoCommand
 	);
 	protocol.addSetCommand(PROTOCOL_CMD_PLATFORM_LED,
 		[](int param_c, char **param_v, long *result)
@@ -319,27 +257,7 @@ void addCommands()
 				if (inRange(a, PROTOCOL_PLATFORM_LED_MODE_MIN, PROTOCOL_PLATFORM_LED_MODE_MAX))
 				{
 					state_m.start_set_balance_LED(a);
-					//Wait blocking!
-					while (true)
-					{
-						if (state_m.get_state() == BarBotState_t::Idle)
-						{
-							(*result) = state_m.get_ping_result();
-							return true;
-						}
-						else if (state_m.get_state() == BarBotState_t::SetBalanceLED)
-						{
-							//wait
-							yield();
-						}
-						else
-						{
-							(*result) = -state_m.get_state();
-							state_m.reset_error();
-							Serial.println(state_m.get_state());
-							return false;
-						}
-					}
+					return waitWhileBusy(BarBotState_t::SetBalanceLED, result);
 				}
 			}
 			return false;
@@ -464,27 +382,7 @@ void addCommands()
 		[](int param_c, char **param_v, long *result)
 		{
 			state_m.start_ping_all();
-			//Wait blocking!
-			while (true)
-			{
-				if (state_m.get_state() == BarBotState_t::Idle)
-				{
-					(*result) = state_m.get_ping_result();
-					return true;
-				}
-				else if (state_m.get_state() == BarBotState_t::PingAll)
-				{
-					//wait
-					yield();
-				}
-				else
-				{
-					(*result) = -state_m.get_state();
-					state_m.reset_error();
-					Serial.println(state_m.get_state());
-					return false;
-				}
-			}
+			return waitWhileBusy(BarBotState_t::PingAll, result);
 		}
 	);
 }

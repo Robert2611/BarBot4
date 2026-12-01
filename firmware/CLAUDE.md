@@ -83,7 +83,7 @@ The protocol is plain text over Bluetooth serial. The device name is `"Bar Bot 4
 
 To add a command:
 1. Add it to `protocol/protocol.yaml` (name, type, parameters with `min`/`max` and an `example`, `since` the first firmware version that has it) and run `python protocol/generate.py`. That generates the `PROTOCOL_CMD_*`, `PROTOCOL_*_PARAM_COUNT` and `PROTOCOL_*_MIN/_MAX` macros in `shared/ProtocolSpec.h`, the Python names and its boundary transcript cases.
-2. Register it in `addCommands()` in `src/ProtocolCommands.cpp` with those macros (`host/replay/test_spec_in_firmware.py` checks that every spec command is registered and every range macro is used). Add a success and a failure case to `protocol/transcripts/` (both sides replay them), and stubs to `host/replay/replay.cpp` for any new hardware calls.
+2. Register it in `addCommands()` in `src/ProtocolCommands.cpp` with those macros. A Do command reports its end with `updateDoCommand` (or `updateWeighingDoCommand`, whose `ERROR` carries the missing weight); a Set or Get command that waits for the state machine uses `waitWhileBusy()` (`host/replay/test_spec_in_firmware.py` checks that every spec command is registered and every range macro is used). Add a success and a failure case to `protocol/transcripts/` (both sides replay them), and stubs to `host/replay/replay.cpp` for any new hardware calls.
 3. Use it on the Python side (see "Changes that touch both sides" in the root `CLAUDE.md`).
 4. A new error goes into `errors` in the spec with the next free code. Codes are explicit and never renumbered or reused; `BarBotState_t` takes the error states from `PROTOCOL_ERROR_STATES`.
 
