@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-030: The mainboard reports a good mix as failed
-**Area:** firmware · **Closed:** 2026-12-05 in PR #PRNUM
+**Area:** firmware · **Closed:** 2026-12-05 in PR #33
 
 Found by the hardware replay (B-028). The mixer board answers
 `MIXER_CMD_GET_SUCCESSFUL` with `!error` (`firmware/mixer/src/main.cpp`), but
