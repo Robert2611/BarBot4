@@ -25,34 +25,10 @@ possible. Decisions:
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
 B-032 → B-023. B-017 (the spec) is done.
-B-030 still needs its hardware run. B-028 needs the real
-machine and is done whenever it is available (before flashing a release with
-B-010, B-026 or B-030).
+B-028 needs the real machine and is done whenever it is available (before
+flashing a release with B-010, B-026 or B-030).
 
 ---
-
-## B-030: The mainboard reports a good mix as failed
-**Area:** firmware · **Priority:** high
-
-Found by the hardware replay (B-028). The mixer board answers
-`MIXER_CMD_GET_SUCCESSFUL` with `!error` (`firmware/mixer/src/main.cpp`), but
-`StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`, `Mixing`)
-sets `ErrorMixingFailed` when the flag is true and `Idle` when it is false. A
-mix that worked ends with `ERROR Mix 38 0`, a mixer that timed out with
-`DONE Mix`. The Pi ignores the result of `Mix` (`logic/core/states.py`), which
-is why nobody noticed; once it doesn't, every stir would show an error.
-
-While there: `MixerBoard::IsMixing()` returns after the first attempt, so its
-retries and the "two similar results" check never happen.
-
-**Done when:** a good mix ends with `DONE Mix` and a timed-out one with `ERROR Mix 38`, the transcripts still pass, and `mix_success` is removed from `KNOWN_FIRMWARE_BUGS` in `raspberry/barbot/test/hardware/` after a hardware run passes on the flashed board.
-
-**Status (2026-11-30):** fixed in the firmware (PR #19): `StateMachine` treats
-the mixer's flag as "successful", and `MixerBoard::IsMixing()` retries and waits
-for two equal answers. Covered by `firmware/mainboard/test/test_state_machine`.
-Open: flash the board, run the hardware replay (the strict xfail on
-`mix_success` then fails because the case passes), and remove `mix_success`
-from `KNOWN_FIRMWARE_BUGS`.
 
 ## B-023: Occasional mutation testing
 **Area:** raspberry tests · **Priority:** low
@@ -77,7 +53,7 @@ crusher, and a normal drink still mixes.
 
 **Done when:** the hardware run is documented in `raspberry/CLAUDE.md`, has passed once on the user's machine against v4.6.0, and the manual check above has been done for the first release with B-010/B-026.
 
-**Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-030. On 2026-11-30 `crush_cover_open` passed as well (cover opened by hand, `BARBOT_HARDWARE_SETUP=crusher_cover_open`). `straw_empty` can't happen on the machine: the straw board has no empty detection. `commands_ignored_during_startup` has an opt-in test but hasn't passed yet: Windows took about 15 s to reconnect after a power cycle, and homing from the far end lasts about 10 s; the first ignored `Draft` was seen just before homing ended. Open: the manual check for the first release with B-010/B-026/B-030, and one run on the Pi to try the RFCOMM transport.
+**Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-030. On 2026-11-30 `crush_cover_open` passed as well (cover opened by hand, `BARBOT_HARDWARE_SETUP=crusher_cover_open`). `straw_empty` can't happen on the machine: the straw board has no empty detection. `commands_ignored_during_startup` has an opt-in test but hasn't passed yet: Windows took about 15 s to reconnect after a power cycle, and homing from the far end lasts about 10 s; the first ignored `Draft` was seen just before homing ended. On 2026-12-05 it passed against firmware built from `master` at 306f56d (with B-010, B-026 and B-030), once with a glass and once without; `mix_success` passed as well, which closed B-030. Open: the manual check for the first release with B-010/B-026/B-030, and one run on the Pi to try the RFCOMM transport.
 
 ## B-032: Fake mainboard built from the protocol spec
 **Area:** raspberry tests, protocol · **Priority:** medium · **After:** B-017, B-018
