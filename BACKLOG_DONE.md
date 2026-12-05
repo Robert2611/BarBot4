@@ -3,6 +3,35 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-030: The mainboard reports a good mix as failed
+**Area:** firmware · **Closed:** 2026-12-05 in PR #33
+
+Found by the hardware replay (B-028). The mixer board answers
+`MIXER_CMD_GET_SUCCESSFUL` with `!error` (`firmware/mixer/src/main.cpp`), but
+`StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`, `Mixing`)
+sets `ErrorMixingFailed` when the flag is true and `Idle` when it is false. A
+mix that worked ends with `ERROR Mix 38 0`, a mixer that timed out with
+`DONE Mix`. The Pi ignores the result of `Mix` (`logic/core/states.py`), which
+is why nobody noticed; once it doesn't, every stir would show an error.
+
+While there: `MixerBoard::IsMixing()` returns after the first attempt, so its
+retries and the "two similar results" check never happen.
+
+**Done when:** a good mix ends with `DONE Mix` and a timed-out one with `ERROR Mix 38`, the transcripts still pass, and `mix_success` is removed from `KNOWN_FIRMWARE_BUGS` in `raspberry/barbot/test/hardware/` after a hardware run passes on the flashed board.
+
+**Status (2026-11-30):** fixed in the firmware (PR #19): `StateMachine` treats
+the mixer's flag as "successful", and `MixerBoard::IsMixing()` retries and waits
+for two equal answers. Covered by `firmware/mainboard/test/test_state_machine`.
+Open: flash the board, run the hardware replay (the strict xfail on
+`mix_success` then fails because the case passes), and remove `mix_success`
+from `KNOWN_FIRMWARE_BUGS`.
+
+**Resolution:** fixed in PR #19. On 2026-12-05 the board was flashed with
+firmware built from `master` at 306f56d and the hardware replay ran over
+Bluetooth from WSL (COM4), once with a glass and once without: `mix_success`
+passed (strict XPASS) and every other case that can run on a dry machine
+matched. `mix_success` was removed from `KNOWN_FIRMWARE_BUGS`.
+
 ## B-017: Shared protocol spec with generated code
 **Area:** protocol · **Closed:** 2026-12-01 in PR #30
 
