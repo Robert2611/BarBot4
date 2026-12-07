@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-039 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-040 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -153,3 +153,29 @@ Pitfalls:
 - The extension boards (AVR, no bootloader) are out of scope.
 
 **Done when:** the release ships the merged `mainboard.bin` (written by `flash.bat` at `0x0`) and `mainboard_ota.bin`, the Pi can update the mainboard over Bluetooth from the admin screen, a broken or interrupted image leaves the old firmware running, `flash.bat` still works after an OTA update, the new commands have success and failure transcript cases and mockup support, and an update has been run once on the real machine.
+
+## B-039: Firmware updates for the extension boards over I2C
+**Area:** firmware · **Priority:** low
+
+Decided on 2026-12-07 not to build this for now; this item records why, so it
+isn't investigated again from scratch. The AVR boards' code hasn't changed
+since the repository was imported (February 2026), apart from B-017, which
+moved their I2C values into the generated header without changing them. Board
+bugs can often be worked around on the mainboard, as B-030 was for the mixer.
+
+What it would take:
+- An I2C bootloader (e.g. twiboot, about 1 KB) on every board. Today the boards
+  have none, and the fuses and the 32 KB limit in `platformio.ini` assume
+  that. Installing it needs one USBasp session per board.
+- The mainboard relaying the image from the Pi over I2C: new commands in the
+  spec and in both firmwares.
+- A failed update leaves a board dead until a USBasp is connected, and without
+  the balance board the machine doesn't work. A simple AVR bootloader has no
+  rollback.
+
+Look at it again when the sugar board is finished and will keep changing, when
+a board bug can't be worked around on the mainboard, or when there are enough
+machines that flashing each by USBasp gets expensive. Then add the bootloader
+the next time the boards are flashed anyway.
+
+**Done when:** one of those cases has happened and the extension boards can be updated from the Pi, or it has been decided that they never need it and this item is closed.
