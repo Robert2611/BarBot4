@@ -72,22 +72,15 @@ through the state machine for every command and error code, and wrong
 parameter counts (the spec's `checks_parameter_count` says where the firmware
 ignores them).
 
-## B-033: GitHub Actions still target Node.js 20
+## B-037: Check the release action's Node.js runtime at the next release
 **Area:** CI · **Priority:** low
 
-Every workflow run warns that `actions/checkout@v4` and `actions/setup-python@v5`
-target Node.js 20, which GitHub has deprecated; the runner forces them onto
-Node.js 24 for now. Check the other actions in `.github/workflows/` too
-(`actions/cache@v4`, the Claude review action).
+Split off from B-033. `.github/workflows/raspberry_archive.yml` uses
+`ncipollo/release-action@v1`. It only runs on a tag, so it hasn't been seen
+since the Node.js 20 deprecation, and it isn't clear whether its current v1
+release runs on Node.js 24.
 
-**Done when:** all workflows use action versions that run on a supported Node.js and the deprecation warning is gone from the CI logs.
-
-**Status (2026-12-01):** `ci.yml` and `raspberry_archive.yml` use
-`actions/checkout@v5`, `actions/setup-python@v6` and `actions/cache@v5`
-(Node.js 24) since PR #27. Open: `claude-review.yml` still uses
-`actions/checkout@v4`; a PR that changes the reviewer gets `needs-human`, so
-the owner bumps it by hand. Also check whether `ncipollo/release-action@v1`
-warns in the next release run.
+**Done when:** the next release run shows no Node.js 20 warning for it, or the action is moved to a version that runs on Node.js 24.
 
 ## B-036: Settings screen allows values the mainboard refuses
 **Area:** raspberry · **Priority:** medium
