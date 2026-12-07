@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-037.
+free ID; IDs are never reused. The next free ID is B-040 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -104,3 +104,78 @@ Found in B-017 while comparing the settings screen
 `max_speed`/`max_accel` (1..1000) are inside `SetSpeed`/`SetAccel`'s 1..4999.
 
 **Done when:** the settings screen and `BarBotConfig.load()` take these limits from `COMMANDS` (as for `PUMP_POWER_MIN`/`MAX`), the stirring time is sent as a whole number of seconds that is at least 1, and tests cover both.
+
+## B-038: Update the mainboard firmware over Bluetooth (OTA)
+**Area:** firmware, raspberry · **Priority:** medium
+
+Today the mainboard is flashed over USB with `firmware/flash.bat`. Findings from
+an investigation on 2026-12-07 (no code changed):
+- The `esp32dev` default partition table already has two OTA slots of 1.25 MB
+  (`app0`/`app1` + `otadata`). The firmware uses 1,145,805 bytes (87.4% of a
+  slot); Arduino's `Update` library adds about 10 KB.
+- The Arduino core 2.x bootloader has rollback enabled. Overriding
+  `verifyRollbackLater()` to return `true` keeps a new image on trial until it
+  calls `esp_ota_mark_app_valid_cancel_rollback()`; a reset before that boots
+  the old image again.
+- Wi-Fi OTA was ruled out: Wi-Fi plus Bluetooth Classic doesn't fit a 1.25 MB
+  slot, so every machine would need a new partition table by USB, plus Wi-Fi
+  credentials and TLS certificates.
+
+Release files (no special steps for whoever flashes by hand):
+- `mainboard.bin` in `firmware.zip`: a complete image merged with
+  `esptool.py merge_bin` (bootloader at `0x1000`, partition table at `0x8000`,
+  `boot_app0.bin` at `0xe000`, firmware at `0x10000`). `flash.bat` writes it at
+  `0x0` instead of `0x10000`; using it stays the same (run it, type `M`). Every
+  USB flash then sets up the OTA partition table and the rollback bootloader,
+  whatever was on the board before, and resets `otadata` to `app0`, so a USB
+  flash always takes effect, even after OTA updates. The firmware stores
+  nothing on the board (no `Preferences`/NVS), so overwriting everything is
+  safe. This part can ship before the OTA commands: the next release then
+  prepares every machine for OTA.
+- `mainboard_ota.bin`, its own release asset next to `firmware.zip` and
+  `install.sh`: only the firmware (`firmware.bin`), for the Pi. Both files come
+  from the same build in the release workflow.
+
+OTA: new commands in `protocol/protocol.yaml` (with `since`), e.g.
+`OtaBegin <size>`, after which the board reads exactly `<size>` raw bytes and
+acknowledges every few KB (the text protocol's 60-character lines would take
+about 15 minutes), then `OtaEnd`. Only accepted while idle. The board restarts,
+homes, and marks the image valid once the Pi has reconnected. The Pi downloads
+`mainboard_ota.bin` of its own release and offers "Firmware aktualisieren" in
+the admin System screen when the board's version is older, gated by the
+generated `supports_ota_command`.
+
+Pitfalls:
+- Every machine needs one USB flash with the new `flash.bat` and merged image
+  to get the first OTA-capable firmware.
+- Rollback only happens on a reset: a hanging image needs the task watchdog.
+- The board homes after the restart, so the platform moves; the GUI must say so.
+- The extension boards (AVR, no bootloader) are out of scope.
+
+**Done when:** the release ships the merged `mainboard.bin` (written by `flash.bat` at `0x0`) and `mainboard_ota.bin`, the Pi can update the mainboard over Bluetooth from the admin screen, a broken or interrupted image leaves the old firmware running, `flash.bat` still works after an OTA update, the new commands have success and failure transcript cases and mockup support, and an update has been run once on the real machine.
+
+## B-039: Firmware updates for the extension boards over I2C
+**Area:** firmware · **Priority:** low
+
+Decided on 2026-12-07 not to build this for now; this item records why, so it
+isn't investigated again from scratch. The AVR boards' code hasn't changed
+since the repository was imported (February 2026), apart from B-017, which
+moved their I2C values into the generated header without changing them. Board
+bugs can often be worked around on the mainboard, as B-030 was for the mixer.
+
+What it would take:
+- An I2C bootloader (e.g. twiboot, about 1 KB) on every board. Today the boards
+  have none, and the fuses and the 32 KB limit in `platformio.ini` assume
+  that. Installing it needs one USBasp session per board.
+- The mainboard relaying the image from the Pi over I2C: new commands in the
+  spec and in both firmwares.
+- A failed update leaves a board dead until a USBasp is connected, and without
+  the balance board the machine doesn't work. A simple AVR bootloader has no
+  rollback.
+
+Look at it again when the sugar board is finished and will keep changing, when
+a board bug can't be worked around on the mainboard, or when there are enough
+machines that flashing each by USBasp gets expensive. Then add the bootloader
+the next time the boards are flashed anyway.
+
+**Done when:** one of those cases has happened and the extension boards can be updated from the Pi, or it has been decided that they never need it and this item is closed.
