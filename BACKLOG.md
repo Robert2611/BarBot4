@@ -121,24 +121,35 @@ an investigation on 2026-12-07 (no code changed):
   slot, so every machine would need a new partition table by USB, plus Wi-Fi
   credentials and TLS certificates.
 
-Plan: new commands in `protocol/protocol.yaml` (with `since`), e.g.
+Release files (no special steps for whoever flashes by hand):
+- `mainboard.bin` in `firmware.zip`: a complete image merged with
+  `esptool.py merge_bin` (bootloader at `0x1000`, partition table at `0x8000`,
+  `boot_app0.bin` at `0xe000`, firmware at `0x10000`). `flash.bat` writes it at
+  `0x0` instead of `0x10000`; using it stays the same (run it, type `M`). Every
+  USB flash then sets up the OTA partition table and the rollback bootloader,
+  whatever was on the board before, and resets `otadata` to `app0`, so a USB
+  flash always takes effect, even after OTA updates. The firmware stores
+  nothing on the board (no `Preferences`/NVS), so overwriting everything is
+  safe. This part can ship before the OTA commands: the next release then
+  prepares every machine for OTA.
+- `mainboard_ota.bin`, its own release asset next to `firmware.zip` and
+  `install.sh`: only the firmware (`firmware.bin`), for the Pi. Both files come
+  from the same build in the release workflow.
+
+OTA: new commands in `protocol/protocol.yaml` (with `since`), e.g.
 `OtaBegin <size>`, after which the board reads exactly `<size>` raw bytes and
 acknowledges every few KB (the text protocol's 60-character lines would take
 about 15 minutes), then `OtaEnd`. Only accepted while idle. The board restarts,
 homes, and marks the image valid once the Pi has reconnected. The Pi downloads
-`mainboard.bin` from the `firmware.zip` of its own release and offers
-"Firmware aktualisieren" in the admin System screen when the board's version is
-older, gated by the generated `supports_ota_command`.
+`mainboard_ota.bin` of its own release and offers "Firmware aktualisieren" in
+the admin System screen when the board's version is older, gated by the
+generated `supports_ota_command`.
 
 Pitfalls:
-- After one OTA update the board may run from `app1`, and `flash.bat` (which
-  only writes `0x10000`) would then change nothing. `flash.bat` must also
-  erase `otadata` (`erase_region 0xe000 0x2000`).
-- The partition table on the real board is unknown, since `flash.bat` never
-  writes one. Check it first (`esptool read_flash 0x8000 0xc00`, or
-  `esp_ota_get_next_update_partition()` not returning NULL).
+- Every machine needs one USB flash with the new `flash.bat` and merged image
+  to get the first OTA-capable firmware.
 - Rollback only happens on a reset: a hanging image needs the task watchdog.
-- Every machine needs one USB flash to get the first OTA-capable firmware.
+- The board homes after the restart, so the platform moves; the GUI must say so.
 - The extension boards (AVR, no bootloader) are out of scope.
 
-**Done when:** the Pi can update the mainboard over Bluetooth from the admin screen, a broken or interrupted image leaves the old firmware running, `flash.bat` still works after an OTA update, the new commands have success and failure transcript cases and mockup support, and an update has been run once on the real machine.
+**Done when:** the release ships the merged `mainboard.bin` (written by `flash.bat` at `0x0`) and `mainboard_ota.bin`, the Pi can update the mainboard over Bluetooth from the admin screen, a broken or interrupted image leaves the old firmware running, `flash.bat` still works after an OTA update, the new commands have success and failure transcript cases and mockup support, and an update has been run once on the real machine.
