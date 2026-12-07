@@ -9,14 +9,16 @@ from typing import List
 
 import yaml
 
+from ..communication.protocol_spec import COMMANDS, Command
 from .directories import data_directory
 from .ingredients import Ingredient, IngredientType, get_all_ingredients
 from .port_config import PortConfiguration
 
 # Pump power is a percentage. The mainboard's SetPumpPower only accepts this
-# range and answers NAK otherwise (firmware/mainboard/src/ProtocolCommands.cpp).
-PUMP_POWER_MIN = 1
-PUMP_POWER_MAX = 100
+# range and answers NAK otherwise (protocol/protocol.yaml).
+_PUMP_POWER = COMMANDS[Command.SET_PUMP_POWER].parameters[0]
+PUMP_POWER_MIN: int = _PUMP_POWER.minimum
+PUMP_POWER_MAX: int = _PUMP_POWER.maximum
 _PUMP_POWER_FIELDS = ("pump_power", "pump_power_sirup")
 
 

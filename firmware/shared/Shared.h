@@ -4,46 +4,9 @@
 #include "Wire.h"
 #include "Version.h"
 
-#define BALANCE_BOARD_ADDRESS 0x01
-#define MIXER_BOARD_ADDRESS 0x02
-#define STRAW_BOARD_ADDRESS 0x03
-#define CRUSHER_BOARD_ADDRESS 0x04
-#define SUGAR_BOARD_ADDRESS 0x05
-
-#define BALANCE_CMD_HAS_NEW_DATA 1
-#define BALANCE_CMD_GET_DATA 2
-#define BALANCE_CMD_GET_DATA_RAW 11
-#define BALANCE_CMD_SET_LED_TYPE 3
-
-#define BALANCE_LED_TYPE_OFF 0
-#define BALANCE_LED_TYPE_CONTINOUS 1
-#define BALANCE_LED_TYPE_BLINK 2
-#define BALANCE_LED_TYPE_ROTATE 3
-#define BALANCE_LED_TYPE_PULSING 4
-#define BALANCE_LED_TYPE_CHASE 5
-
-#define MIXER_CMD_START_MIXING 1
-#define MIXER_CMD_GET_IS_MIXING 2
-#define MIXER_CMD_GET_SUCCESSFUL 3
-
-#define STRAW_CMD_DISPENSE 1
-#define STRAW_CMD_GET_IS_DISPENSING 2
-#define STRAW_CMD_GET_SUCCESSFUL 3
-
-#define CRUSHER_CMD_START_CRUSHING 1
-#define CRUSHER_CMD_STOP_CRUSHING 2
-#define CRUSHER_CMD_GET_ERROR 3
-
-#define CRUSHER_ERROR_NO_ERROR 0
-#define CRUSHER_ERROR_COVER_OPEN 1
-#define CRUSHER_ERROR_TIMEOUT 2
-
-#define SUGAR_CMD_START_DISPENSING 1
-#define SUGAR_CMD_STOP_DISPENSING 2
-#define SUGAR_CMD_GET_ERROR 3
-
-#define SUGAR_ERROR_NO_ERROR 0
-#define SUGAR_ERROR_TIMEOUT 1
+// addresses, I2C command bytes, LED modes and the version encoding come from
+// the protocol spec (protocol/protocol.yaml)
+#include "ProtocolSpec.h"
 
 // fastled also declares a RGB type
 typedef struct
@@ -94,7 +57,7 @@ inline long firmwareVersionToLong(String versionString)
     int minor = versionString.substring(0, indexSecondDot).toInt();
     int patch = versionString.substring(indexSecondDot + 1).toInt();
 
-    return (long)major * 10000 + minor * 100 + patch;
+    return (long)major * FIRMWARE_VERSION_MAJOR_FACTOR + minor * FIRMWARE_VERSION_MINOR_FACTOR + patch;
 }
 
 #endif

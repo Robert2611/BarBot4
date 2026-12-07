@@ -78,19 +78,21 @@ The protocol is plain text over Bluetooth serial. The device name is `"Bar Bot 4
   - **Get:** `ACK <cmd> <value>`.
   - **Do:** `ACK`, then later `DONE` or `ERROR`. Only one Do runs at a time. While it runs, the only command accepted is `ABORT`.
 - **Startup:** commands are ignored until homing has finished (`state_m.is_started()`).
-- **Error codes:** they come from `BarBotState_t` values above `Error = 32`.
+- **Error codes:** they are the error states of `BarBotState_t` above `Error = 32`, generated from `errors` in `protocol/protocol.yaml`.
+- **Spec:** names, parameter counts, ranges and codes live in `protocol/protocol.yaml`, generated into `shared/ProtocolSpec.h`.
 
 To add a command:
-1. Register it in `addCommands()` in `src/ProtocolCommands.cpp` and validate the parameter count and ranges. Add a success and a failure case to `protocol/transcripts/` (both sides replay them), and stubs to `host/replay/replay.cpp` for any new hardware calls.
-2. Mirror it on the Python side (see "Changes that touch both sides" in the root `CLAUDE.md`).
-3. Add new error states at the end of `BarBotState_t`. Never insert or reorder them, because Python maps them by number.
+1. Add it to `protocol/protocol.yaml` (name, type, parameters with `min`/`max` and an `example`, `since` the first firmware version that has it) and run `python protocol/generate.py`. That generates the `PROTOCOL_CMD_*`, `PROTOCOL_*_PARAM_COUNT` and `PROTOCOL_*_MIN/_MAX` macros in `shared/ProtocolSpec.h`, the Python names and its boundary transcript cases.
+2. Register it in `addCommands()` in `src/ProtocolCommands.cpp` with those macros. A Do command reports its end with `updateDoCommand` (or `updateWeighingDoCommand`, whose `ERROR` carries the missing weight); a Set or Get command that waits for the state machine uses `waitWhileBusy()` (`host/replay/test_spec_in_firmware.py` checks that every spec command is registered and every range macro is used). Add a success and a failure case to `protocol/transcripts/` (both sides replay them), and stubs to `host/replay/replay.cpp` for any new hardware calls.
+3. Use it on the Python side (see "Changes that touch both sides" in the root `CLAUDE.md`).
+4. A new error goes into `errors` in the spec with the next free code. Codes are explicit and never renumbered or reused; `BarBotState_t` takes the error states from `PROTOCOL_ERROR_STATES`.
 
 ## I2C protocol (`shared/WireProtocol`, `shared/Shared.h`)
 
 - **Commands:** the mainboard sends a command byte plus optional data. Getters then `requestFrom` a bool, byte or float. Floats are sent as their 4 raw bytes.
-- **Defines:** addresses and per-board `*_CMD_*` / `*_ERROR_*` values are in `Shared.h`.
+- **Defines:** addresses and per-board `*_CMD_*` / `*_ERROR_*` values, the platform LED modes and the ping command come from `i2c` in `protocol/protocol.yaml`, generated into `shared/ProtocolSpec.h` (included by `Shared.h`). Don't edit the header by hand.
 - **Ping:** `WIREPROTOCOL_CMD_PING` (254) is reserved. Every board answers it with its own address.
-- **Changes:** a change to `Shared.h` or `WireProtocol` affects all six builds, so make sure every project still compiles.
+- **Changes:** a change to `Shared.h`, the spec or `WireProtocol` affects all six builds, so make sure every project still compiles.
 
 ## AVR constraints
 

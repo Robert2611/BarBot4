@@ -4,16 +4,16 @@ The firmware's SetPumpPower takes a percentage 1..100 and answers NAK
 otherwise, which makes the Pi skip the ingredient with an 'unknown error'.
 """
 import logging
-import re
 from io import StringIO
 from pathlib import Path
 
 import pytest
+import yaml
 
 from barbot.logic.config import barbot_config
 from barbot.logic.config.barbot_config import BarBotConfig, PUMP_POWER_MAX, PUMP_POWER_MIN
 
-COMMAND_TABLE = Path(__file__).resolve().parents[4] / "firmware" / "mainboard" / "src" / "ProtocolCommands.cpp"
+SPEC = Path(__file__).resolve().parents[4] / "protocol" / "protocol.yaml"
 PUMP_POWER_FIELDS = ["pump_power", "pump_power_sirup"]
 
 
@@ -24,11 +24,11 @@ def load(yaml_text: str) -> BarBotConfig:
 
 
 def test_limits_match_the_firmware():
-    source = COMMAND_TABLE.read_text(encoding="utf-8")
-    block = source[source.index('"SetPumpPower"'):]
-    match = re.search(r"if \(a > (\d+) && a <= (\d+)\)", block)
-    assert match, "SetPumpPower range check not found in ProtocolCommands.cpp"
-    assert (PUMP_POWER_MIN, PUMP_POWER_MAX) == (int(match.group(1)) + 1, int(match.group(2)))
+    """The protocol spec holds SetPumpPower's range; the firmware replays its boundary cases"""
+    spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
+    command = next(command for command in spec["commands"] if command["name"] == "SetPumpPower")
+    (power,) = command["parameters"]
+    assert (PUMP_POWER_MIN, PUMP_POWER_MAX) == (power["min"], power["max"]) == (1, 100)
 
 
 @pytest.mark.parametrize("field", PUMP_POWER_FIELDS)

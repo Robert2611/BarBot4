@@ -3,8 +3,9 @@ import math
 import re
 from .common import (
     ErrorType, CommunicationResult, RawResponse, ResponseTypes, WIRE_RESPONSE_TYPES,
-    FirmwareVersion, decode_firmware_version, is_mainboard_error
+    FirmwareVersion, decode_firmware_version, is_mainboard_error, ABORT, Command
 )
+from .protocol_spec import VersionGates
 from .connection import MainboardConnection
 
 MAX_RETRIES = 3
@@ -34,8 +35,10 @@ def format_parameter(parameter) -> str | None:
     return None
 
 
-class Mainboard:
-    """Class representing the mainboard of the barbot, it is used to handle the communication"""
+class Mainboard(VersionGates):
+    """Class representing the mainboard of the barbot, it is used to handle the communication.
+
+    The supports_<command>_command properties come from VersionGates (the spec's `since`)."""
     def __init__(self, connection: MainboardConnection):
         self._connection = connection
         self._error = None
@@ -52,12 +55,6 @@ class Mainboard:
     def firmware_version(self):
         """Get the firmware version, only valid after connecting!"""
         return self._firmware_version
-
-    @property
-    def supports_is_idle_command(self):
-        """Get whether the mainboard supports the command 'IsIdle'"""
-        return self.firmware_version is not None \
-                and self.firmware_version >= FirmwareVersion(4, 4, 0)
 
     def read_non_status_message(self) -> RawResponse:
         """Read a response message.
@@ -77,7 +74,7 @@ class Mainboard:
         if not self._connection.is_connected:
             return False
         # read firmware version
-        response = self.get("GetFirmwareVersion")
+        response = self.get(Command.GET_FIRMWARE_VERSION)
         if response.was_successful and len(response.return_parameters) > 0:
             self._firmware_version = decode_firmware_version(int(response.return_parameters[0]))
             logging.info("Firmware version is: %s", self._firmware_version)
@@ -220,7 +217,7 @@ class Mainboard:
 
     def send_abort(self):
         """Send a command to abort the currently running command"""
-        self.send_command("ABORT")
+        self.send_command(ABORT)
 
     def send_command(self, command, *parameters: int | str) -> bool:
         """Send a command to the mainboard.
@@ -236,7 +233,7 @@ class Mainboard:
             return False
         if self.is_connected:
             line = " ".join([command, *formatted])
-            if command != "IsIdle":
+            if command != Command.IS_IDLE:
                 logging.debug("-> '%s'", line)
             try:
                 self._connection.send(line)
@@ -275,7 +272,7 @@ class Mainboard:
         return tokens == ["STATUS", "IDLE"]
 
     def _is_is_idle_message(self, tokens):
-        return tokens == ["ACK", "IsIdle", "1"]
+        return tokens == ["ACK", Command.IS_IDLE, "1"]
 
 
 def _error_result(message: RawResponse) -> CommunicationResult:

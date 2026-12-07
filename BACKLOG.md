@@ -24,55 +24,11 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-017 → B-032 → B-023.
-B-030 still needs its hardware run. B-028 needs the real
-machine and is done whenever it is available (before flashing a release with
-B-010, B-026 or B-030).
+B-032 → B-023. B-017 (the spec) is done.
+B-028 needs the real machine and is done whenever it is available (before
+flashing a release with B-010, B-026 or B-030).
 
 ---
-
-## B-030: The mainboard reports a good mix as failed
-**Area:** firmware · **Priority:** high
-
-Found by the hardware replay (B-028). The mixer board answers
-`MIXER_CMD_GET_SUCCESSFUL` with `!error` (`firmware/mixer/src/main.cpp`), but
-`StateMachine::update()` (`firmware/mainboard/src/StateMachine.cpp`, `Mixing`)
-sets `ErrorMixingFailed` when the flag is true and `Idle` when it is false. A
-mix that worked ends with `ERROR Mix 38 0`, a mixer that timed out with
-`DONE Mix`. The Pi ignores the result of `Mix` (`logic/core/states.py`), which
-is why nobody noticed; once it doesn't, every stir would show an error.
-
-While there: `MixerBoard::IsMixing()` returns after the first attempt, so its
-retries and the "two similar results" check never happen.
-
-**Done when:** a good mix ends with `DONE Mix` and a timed-out one with `ERROR Mix 38`, the transcripts still pass, and `mix_success` is removed from `KNOWN_FIRMWARE_BUGS` in `raspberry/barbot/test/hardware/` after a hardware run passes on the flashed board.
-
-**Status (2026-11-30):** fixed in the firmware (PR #19): `StateMachine` treats
-the mixer's flag as "successful", and `MixerBoard::IsMixing()` retries and waits
-for two equal answers. Covered by `firmware/mainboard/test/test_state_machine`.
-Open: flash the board, run the hardware replay (the strict xfail on
-`mix_success` then fails because the case passes), and remove `mix_success`
-from `KNOWN_FIRMWARE_BUGS`.
-
-## B-017: Shared protocol spec with generated code
-**Area:** protocol · **Priority:** high · **After:** B-015, B-016
-
-`protocol/protocol.yaml` plus a generator (`protocol/generate.py`) that writes
-committed files: a C++ header for the mainboard and AVR boards, a Python module,
-and a Markdown protocol page. The spec holds: commands (type, parameters with
-min/max, `since` firmware version), error codes with explicit numbers, board I2C
-addresses and their command bytes, LED modes, the firmware version encoding.
-
-Hand-written code keeps the behaviour (what each command does) and uses the
-generated names, ranges and codes. `BarBotState_t` stays one enum; its error
-entries take their values from the generated header. Python version gates
-(`supports_*`) are generated from `since`.
-
-The transcripts don't pin parameter limits yet: in B-016, making `Draft` accept
-0 g still passed every test. Generate boundary transcript cases from the spec's
-min/max (just inside and just outside each limit), so both replays check them.
-
-**Done when:** both sides use the generated files, the "Changes that touch both sides" table in `CLAUDE.md` is replaced by a pointer to the spec, CI fails when generated files are out of date, boundary cases for every parameter exist, and **B-015 and B-016 pass unchanged**.
 
 ## B-023: Occasional mutation testing
 **Area:** raspberry tests · **Priority:** low
@@ -97,7 +53,7 @@ crusher, and a normal drink still mixes.
 
 **Done when:** the hardware run is documented in `raspberry/CLAUDE.md`, has passed once on the user's machine against v4.6.0, and the manual check above has been done for the first release with B-010/B-026.
 
-**Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-030. On 2026-11-30 `crush_cover_open` passed as well (cover opened by hand, `BARBOT_HARDWARE_SETUP=crusher_cover_open`). `straw_empty` can't happen on the machine: the straw board has no empty detection. `commands_ignored_during_startup` has an opt-in test but hasn't passed yet: Windows took about 15 s to reconnect after a power cycle, and homing from the far end lasts about 10 s; the first ignored `Draft` was seen just before homing ended. Open: the manual check for the first release with B-010/B-026/B-030, and one run on the Pi to try the RFCOMM transport.
+**Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-030. On 2026-11-30 `crush_cover_open` passed as well (cover opened by hand, `BARBOT_HARDWARE_SETUP=crusher_cover_open`). `straw_empty` can't happen on the machine: the straw board has no empty detection. `commands_ignored_during_startup` has an opt-in test but hasn't passed yet: Windows took about 15 s to reconnect after a power cycle, and homing from the far end lasts about 10 s; the first ignored `Draft` was seen just before homing ended. On 2026-12-05 it passed against firmware built from `master` at 306f56d (with B-010, B-026 and B-030), once with a glass and once without; `mix_success` passed as well, which closed B-030. Open: the manual check for the first release with B-010/B-026/B-030, and one run on the Pi to try the RFCOMM transport.
 
 ## B-032: Fake mainboard built from the protocol spec
 **Area:** raspberry tests, protocol · **Priority:** medium · **After:** B-017, B-018
@@ -109,7 +65,14 @@ parameter counts.
 
 **Done when:** every command and every error code from the spec has at least one test through the state machine, and `mockup.py`'s hand-written `commands` table is gone.
 
-## B-036: Check the release action's Node.js runtime at the next release
+**Status (2026-12-01):** B-017 already builds `mockup.py`'s `commands` table
+from the generated `COMMANDS`, and generates the boundary cases
+(`protocol/transcripts/boundaries.yaml`) that both replays run. Open: cases
+through the state machine for every command and error code, and wrong
+parameter counts (the spec's `checks_parameter_count` says where the firmware
+ignores them).
+
+## B-037: Check the release action's Node.js runtime at the next release
 **Area:** CI · **Priority:** low
 
 Split off from B-033. `.github/workflows/raspberry_archive.yml` uses
@@ -119,3 +82,18 @@ release runs on Node.js 24.
 
 **Done when:** the next release run shows no Node.js 20 warning for it, or the action is moved to a version that runs on Node.js 24.
 
+## B-036: Settings screen allows values the mainboard refuses
+**Area:** raspberry · **Priority:** medium
+
+Found in B-017 while comparing the settings screen
+(`raspberry/barbot/gui/view/admin/settings.py`) with the ranges in
+`protocol/protocol.yaml`:
+- "Dauer Reinigung [ms]" allows 1..20000, but `Clean` accepts 101..10000 ms,
+  so cleaning with a value outside that gets a NAK and does nothing.
+- "Dauer Rühren [ms]" allows 1..10000, but the Pi sends
+  `Mix stirring_time / 1000` and `Mix` needs at least 1 s, so any value below
+  1000 ms sends `Mix 0` and stirring is refused.
+
+`max_speed`/`max_accel` (1..1000) are inside `SetSpeed`/`SetAccel`'s 1..4999.
+
+**Done when:** the settings screen and `BarBotConfig.load()` take these limits from `COMMANDS` (as for `PUMP_POWER_MIN`/`MAX`), the stirring time is sent as a whole number of seconds that is at least 1, and tests cover both.

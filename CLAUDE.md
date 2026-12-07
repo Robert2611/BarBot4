@@ -24,22 +24,25 @@ Balance (required) · Mixer · Straw · Crusher · Sugar   (firmware/<board>, AT
 
 ## Changes that touch both sides
 
-The Pi and the mainboard share several values by convention only. Nothing checks
-them at build time, so when you change one side, update the other side in the
-same change:
+`protocol/protocol.yaml` is the one place for every value the Pi, the mainboard
+and the extension boards share: command names, parameter counts and ranges, the
+`since` firmware version of newer commands, error codes, board I2C addresses and
+command bytes, LED modes and the firmware version encoding. After changing it, run
 
-| What | Firmware | Python |
-|---|---|---|
-| Command names, parameter counts, value ranges | `firmware/mainboard/src/ProtocolCommands.cpp` (`addCommands()`) | `raspberry/barbot/logic/communication/connection/mockup.py` (`commands`) and the callers in `logic/core/states.py` |
-| Error codes (≥ 33) | `BarBotState_t` in `firmware/mainboard/include/StateMachine.h` (`Error = 32`, then one code per error in order) | `ErrorType` in `raspberry/barbot/logic/communication/common.py` |
-| Board I2C addresses | `*_BOARD_ADDRESS` in `firmware/shared/Shared.h` | `BoardType` in `common.py` |
-| Platform LED modes | `BALANCE_LED_TYPE_*` in `Shared.h` | `PlatformLEDMode` in `common.py` |
-| Mainboard LED modes | `firmware/mainboard/include/LEDController.h` | `LEDMode` in `common.py` |
-| Firmware version encoding | `firmwareVersionToLong()` in `Shared.h` (`major*10000 + minor*100 + patch`) | `decode_firmware_version()` / `FirmwareVersion` in `common.py` |
+```bash
+python protocol/generate.py
+```
 
-When a Python feature needs a new firmware command, gate it on
-`Mainboard.firmware_version`. See `supports_is_idle_command` for an example.
-Users may still run older mainboard firmware.
+and commit the generated files: `firmware/shared/ProtocolSpec.h`,
+`raspberry/barbot/logic/communication/protocol_spec.py` and
+`protocol/transcripts/boundaries.yaml`. CI
+fails when they are out of date. Never edit them by hand. What each command
+does stays hand-written (`ProtocolCommands.cpp`, `logic/core/states.py`) and
+uses the generated names and ranges.
+
+When a Python feature needs a new firmware command, give it a `since` in the
+spec and check the generated `Mainboard.supports_<command>_command` (see
+`supports_is_idle_command`). Users may still run older mainboard firmware.
 
 **Protocol transcripts:** `protocol/transcripts/*.yaml` pin the Pi ↔ mainboard
 wire protocol as firmware v4.6.0 speaks it (format in its `README.md`). Both
@@ -48,7 +51,8 @@ the firmware natively in `firmware/mainboard/host/replay/`, and the real board
 with `raspberry/barbot/test/hardware/` (manual, needs the machine). Only change
 a transcript when the protocol is changed on purpose, never to make a refactor
 pass. A new firmware command needs a success case and a failure case there (a
-test enforces this).
+test enforces this). `boundaries.yaml` is generated from the spec: just inside
+and just outside every parameter limit.
 
 ## CI
 
@@ -57,6 +61,7 @@ test enforces this).
 - branch coverage of the Python app, in the 3.13 job: on a PR it also measures the base commit and fails when coverage dropped (`raspberry/ci/compare_coverage.py`, table in the job summary)
 - each of the six firmware builds, with the same environments as the release workflow
 - the firmware native tests: the transcript replay and the Unity tests (see `firmware/CLAUDE.md`)
+- the protocol spec: the generated files must match `protocol/protocol.yaml`
 
 A PR should be green before it is merged. When you add a new kind of check, add it as a job there.
 
@@ -92,7 +97,7 @@ not releasing: releases still need a tag pushed by a human (see Releases).
 - Secret `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`).
 - Settings → General → Pull Requests: "Allow auto-merge".
 - A ruleset (or branch protection) for `master`:
-  - require status checks: all CI jobs ("Python tests (3.11)", "Python tests (3.13)", the six "Firmware build (…)", "Firmware native tests") and "Claude review"
+  - require status checks: all CI jobs ("Python tests (3.11)", "Python tests (3.13)", the six "Firmware build (…)", "Firmware native tests", "Protocol spec") and "Claude review"
   - require conversation resolution before merging
   - no required approvals: agents never approve, and the owner can't approve PRs opened under their own account
 

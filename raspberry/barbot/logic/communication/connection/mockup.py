@@ -5,7 +5,7 @@ from collections import deque
 from typing import Callable, Optional
 
 from .base import MainboardConnection
-from ..common import BoardType
+from ..common import ABORT, COMMANDS, BoardType, Command
 
 
 # script items besides answer lines (see MainboardConnectionMockup.script)
@@ -73,38 +73,15 @@ class MainboardConnectionMockup(MainboardConnection):
         self._was_ack_sent = False
         # make sure to return a connected balance
         self._getter_results = {
-            "GetConnectedBoards": 1 << BoardType.BALANCE.value
+            Command.GET_CONNECTED_BOARDS: 1 << BoardType.BALANCE.value
         }
         self.duration_DO = 0.5
         self.duration_SET = 0.1
         self.duration_GET = 0.1
         self.time_since_last_command_sent = 0
-        self.commands = {
-            "Delay": ["DO", 1],
-            "Draft": ["DO", 2],
-            "Crush": ["DO", 1],
-            "Sugar": ["DO", 1],
-            "Mix": ["DO", 1],
-            "Clean": ["DO", 2],
-            "Straw": ["DO", 0],
-            "Home": ["DO", 0],
-            "Move": ["DO", 1],
-
-            "PlatformLED": ["SET", 1],
-            "SetSpeed": ["SET", 1],
-            "SetAccel": ["SET", 1],
-            "SetBalanceCalibration": ["SET", 1],
-            "SetBalanceOffset": ["SET", 1],
-            "SetPumpPower": ["SET", 1],
-            "SetLED": ["SET", 1],
-
-            "IsIdle": ["GET", 0],
-            "GetFirmwareVersion": ["GET", 0],
-            "GetWeight": ["GET", 0],
-            "HasGlas": ["GET", 0],
-            "GetConnectedBoards": ["GET", 0],
-            "ABORT": ["DO", 0],
-        }
+        # every command of the protocol spec: [type, parameter count]
+        self.commands = {name: [spec.type.upper(), len(spec.parameters)] for name, spec in COMMANDS.items()}
+        self.commands[ABORT] = ["DO", 0]
 
     @property
     def command_history(self):

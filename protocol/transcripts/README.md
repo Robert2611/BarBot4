@@ -49,13 +49,17 @@ Each file is a list of cases:
     firmware_version: v99.99.99    # connect only: Mainboard.firmware_version afterwards
 ```
 
+- `boundaries.yaml` is generated from `protocol/protocol.yaml` by
+  `protocol/generate.py`: for every parameter limit one case just inside
+  (`boundary: accepted`) and one just outside (`boundary: rejected`, the Pi
+  tries three times). Don't edit it; change the spec and regenerate.
 - `pi_raw` instead of `pi` gives the exact bytes sent, including the line
   ending. It is used for firmware parsing cases the Pi never produces itself.
   Cases without `python` are firmware-only. Cases with `legacy: true` describe
   older firmware and are only replayed on the Pi side.
-- Firmware answers use the names from `addCommands()` in
-  `firmware/mainboard/src/ProtocolCommands.cpp` (`main.cpp` at v4.6.0). Error codes are `BarBotState_t` values
-  from `firmware/mainboard/include/StateMachine.h` (33 and up).
+- Command names and error codes (33 and up) are the ones in
+  `protocol/protocol.yaml`, which v4.6.0 used
+  in `main.cpp` and `StateMachine.h`.
 
 ## Notes on v4.6.0 behaviour
 

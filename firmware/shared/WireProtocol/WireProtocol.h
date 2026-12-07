@@ -2,8 +2,8 @@
 #define WIRE_PROTOCOL_H
 #include "Arduino.h"
 #include "Wire.h"
+#include "ProtocolSpec.h" // WIREPROTOCOL_CMD_PING
 
-#define WIREPROTOCOL_CMD_PING 254
 #define WIREPROTOCOL_MAX_BOARDS 8
 
 class WireProtocol
