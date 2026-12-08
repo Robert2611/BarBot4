@@ -6,6 +6,7 @@ from typing import Callable, Optional
 
 from .base import MainboardConnection
 from ..common import ABORT, COMMANDS, BoardType, Command
+from ..protocol_spec import FIRMWARE_UPDATE_CHUNK_SIZE
 
 
 # script items besides answer lines (see MainboardConnectionMockup.script)
@@ -82,6 +83,16 @@ class MainboardConnectionMockup(MainboardConnection):
         # every command of the protocol spec: [type, parameter count]
         self.commands = {name: [spec.type.upper(), len(spec.parameters)] for name, spec in COMMANDS.items()}
         self.commands[ABORT] = ["DO", 0]
+        # UpdateFirmware (B-038): every raw byte sent, the image of the last
+        # successful update, and the GetFirmwareVersion value the board reports
+        # after restarting into it (None: unchanged)
+        self.sent_data = bytearray()
+        self.updated_image: Optional[bytes] = None
+        self.firmware_version_after_update: Optional[int] = None
+        self._update_size = 0
+        self._update_received = bytearray()
+        self._update_acks: deque = deque()
+        self._restarting = False
 
     @property
     def command_history(self):
@@ -118,6 +129,7 @@ class MainboardConnectionMockup(MainboardConnection):
     def connect(self, identifier: str = "") -> bool:
         """Connect, return true if successful"""
         self._connected = True
+        self._restarting = False
         return self.is_connected
 
     def disconnect(self):
@@ -127,6 +139,11 @@ class MainboardConnectionMockup(MainboardConnection):
         if self.on_read_line is not None:
             self.on_read_line()
         if not self._connected:
+            return None
+        if self._restarting:
+            # the board restarts into the new firmware: the connection breaks
+            self._restarting = False
+            self._connected = False
             return None
         if self._scripted_lines:
             if self._scripted_lines[0] == HOLD:
@@ -144,6 +161,8 @@ class MainboardConnectionMockup(MainboardConnection):
         if self._current_command is None:
             return "STATUS IDLE"
         self.time_since_last_command_sent = self.clock.time() - self._last_received_time
+        if self._current_command == Command.UPDATE_FIRMWARE:
+            return self._handle_update_firmware()
         if self._current_command_type == "DO":
             return self._handle_DO_command()
         elif self._current_command_type == "GET":
@@ -164,6 +183,24 @@ class MainboardConnectionMockup(MainboardConnection):
         result = f"DONE {self._current_command}"
         self._current_command = None
         return result
+
+    def _handle_update_firmware(self):
+        """Answer like the firmware: ACK, an ACK with the bytes received for
+        every chunk, DONE once the image is complete, then restart"""
+        if not self._was_ack_sent:
+            self._was_ack_sent = True
+            return f"ACK {self._current_command}"
+        if self._update_acks:
+            return f"ACK {self._current_command} {self._update_acks.popleft()}"
+        if len(self._update_received) < self._update_size:
+            self.clock.sleep(0.3)
+            return f"STATUS {self._current_command}"
+        self.updated_image = bytes(self._update_received)
+        if self.firmware_version_after_update is not None:
+            self._getter_results[Command.GET_FIRMWARE_VERSION] = self.firmware_version_after_update
+        self._current_command = None
+        self._restarting = True
+        return f"DONE {Command.UPDATE_FIRMWARE}"
 
     def _handle_GET_command(self):
         if self.time_since_last_command_sent < self.duration_GET:
@@ -186,6 +223,20 @@ class MainboardConnectionMockup(MainboardConnection):
     def is_connected(self) -> bool:
         return self._connected
 
+    def send_data(self, data: bytes):
+        """Receive raw bytes; while UpdateFirmware runs, acknowledge every full
+        chunk and the last byte as the firmware does"""
+        self.sent_data.extend(data)
+        if self._current_command != Command.UPDATE_FIRMWARE:
+            return
+        for byte in data:
+            if len(self._update_received) >= self._update_size:
+                break
+            self._update_received.append(byte)
+            received = len(self._update_received)
+            if received % FIRMWARE_UPDATE_CHUNK_SIZE == 0 or received == self._update_size:
+                self._update_acks.append(received)
+
     def send(self, line:str):
         self.sent_lines.append(line)
         if self._scripted_lines and self._scripted_lines[0] == HOLD:
@@ -202,6 +253,10 @@ class MainboardConnectionMockup(MainboardConnection):
         self._current_command_type, expected_parameter_count = self.commands[self._current_command]
         assert len(line_items) == expected_parameter_count + 1
         self._was_ack_sent = False
+        if self._current_command == Command.UPDATE_FIRMWARE:
+            self._update_size = int(line_items[1])
+            self._update_received = bytearray()
+            self._update_acks.clear()
         script = self._scripts.get(self._current_command)
         if script:
             self._scripted_lines = deque(script.popleft())

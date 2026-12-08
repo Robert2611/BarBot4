@@ -23,13 +23,11 @@
 - name: update_firmware_cannot_begin
   description: >
     The board can't start writing an image (no OTA slot, e.g. a partition table
-    from before B-038), so it refuses the command and the Pi sends no data
+    from before B-038), so it refuses the command and the Pi sends no data. The
+    Pi doesn't try again: had the board acknowledged late, a repeated line would
+    end up in the image.
   firmware: {update_begin_fails: true}
   exchange:
-    - pi: UpdateFirmware 6
-    - board: NAK UpdateFirmware
-    - pi: UpdateFirmware 6
-    - board: NAK UpdateFirmware
     - pi: UpdateFirmware 6
     - board: NAK UpdateFirmware
   python:

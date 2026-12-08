@@ -159,6 +159,11 @@ class MainboardConnectionBluetooth(MainboardConnection):
         if self._conn:
             self._conn.sendall(f"{line}\r\n".encode())
 
+    def send_data(self, data: bytes):
+        """Send raw bytes without a line ending (UpdateFirmware's image)"""
+        if self._conn:
+            self._conn.sendall(data)
+
     def connect(self, identifier: str = ""):
         """Connect to a bluetooth device with the given mac address.
         :param identifier: The mac address of the device to connect to."""
