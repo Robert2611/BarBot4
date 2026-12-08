@@ -3,6 +3,24 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-041: Log to the terminal only when one is connected (issue #37)
+**Area:** raspberry · **Priority:** low · **Closed:** 2026-12-08 in d5bbe79 (branch `claude/ecstatic-tesla-uoyk1c`)
+
+From GitHub issue #37: detect whether a terminal is connected and, if so, log
+to it, maybe in color. Always log to the file. There should be no separate
+`barbot-with-log` binary.
+
+**Done when:** the app always writes the log file, also logs to stdout when it
+is a terminal (in color), and `barbot-with-log` is gone.
+
+**Resolution:** `barbot/logging_setup.py` always logs to the file in
+`~/.config/barbot/log/` and adds a console handler when stdout is a terminal,
+colored by level (warning yellow, error red, debug dim); `NO_COLOR` turns the
+color off. The autostart has no terminal, so it only writes the file. `--log`
+still forces plain console output, e.g. into a pipe. The `barbot-with-log`
+entry point is removed; `barbot-demo` no longer forces console output and
+behaves like `barbot`. Tests: `barbot/test/logic/test_logging_setup.py`.
+
 ## B-033: GitHub Actions still target Node.js 20
 **Area:** CI · **Closed:** 2026-12-07 in PR #29
 

@@ -126,6 +126,7 @@ Running it again updates in the same mode.
 - `BACKLOG_DONE.md` is the archive of closed items. Don't read it unless you need the history of an item.
 - When you finish an item, move it from `BACKLOG.md` to the top of `BACKLOG_DONE.md` and add `**Closed:** <date> in <PR or commit>`.
 - Add new findings to `BACKLOG.md` with the next free ID (`B-xxx`), an area, a priority and a "Done when" line. IDs are never reused.
+- **GitHub issues:** when you work on a GitHub issue, give it a backlog item too, with the next free ID and the issue number in its title (`## B-xxx: <title> (issue #<n>)`), so the history stays in the repository. Sum up the issue, add a "Done when" line, and when it's done record what was changed in a **Resolution:** paragraph and close it like any other item. The commit or PR that resolves it says `Closes #<n>`.
 
 ## Conventions
 
