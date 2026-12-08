@@ -86,10 +86,11 @@ static bool waitWhileBusy(BarBotState_t busy_state, long *result)
 }
 
 // --- UpdateFirmware (B-038) ----------------------------------------------
-// The image arrives as raw bytes after the ACK (Protocol::startRawData). It is
-// written in chunks of PROTOCOL_FIRMWARE_UPDATE_CHUNK_SIZE, and each written
-// chunk is acknowledged with the bytes received so far, so the Pi only sends
-// the next one when this one is in flash.
+// The image arrives as raw bytes after the ACK (Protocol::startRawData). Every
+// PROTOCOL_FIRMWARE_UPDATE_CHUNK_SIZE bytes are handed to the Update library
+// (which collects whole flash sectors) and acknowledged with the bytes received
+// so far. The Pi sends the next chunk only after that, so the Bluetooth receive
+// queue, which drops what doesn't fit, never holds more than one chunk.
 static struct
 {
 	uint8_t chunk[PROTOCOL_FIRMWARE_UPDATE_CHUNK_SIZE];
