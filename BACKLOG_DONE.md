@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-044: Show the current page in the navigation (issue #38)
-**Area:** raspberry GUI · **Priority:** medium · **Closed:** 2026-12-08 in PR (branch `ccr-85e0e9cc-1eyesf`)
+**Area:** raspberry GUI · **Priority:** medium · **Closed:** 2026-12-08 in PR (branch `claude/steel-look-navigation`)
 
 From GitHub issue #38: the navigation buttons don't show which page is shown,
 and the page repeats its name in its first line.
