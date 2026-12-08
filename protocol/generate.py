@@ -110,6 +110,10 @@ def check_spec(spec: dict):
     update = spec["firmware_update"]
     _require(type(update["chunk_size"]) is int and update["chunk_size"] > 0, "firmware_update: chunk_size must be positive")
     _require(type(update["timeout_ms"]) is int and update["timeout_ms"] > 0, "firmware_update: timeout_ms must be positive")
+    _require(type(update["receive_buffer"]) is int and update["receive_buffer"] > 0,
+             "firmware_update: receive_buffer must be positive")
+    _require(update["chunk_size"] < update["receive_buffer"],
+             "firmware_update: chunk_size must be smaller than receive_buffer, the board drops what doesn't fit")
 
     errors = spec["errors"]
     for error in errors:
@@ -259,6 +263,8 @@ def render_python(spec: dict) -> str:
            "# after a pause of this long",
            f"FIRMWARE_UPDATE_CHUNK_SIZE = {spec['firmware_update']['chunk_size']}",
            f"FIRMWARE_UPDATE_TIMEOUT_MS = {spec['firmware_update']['timeout_ms']}",
+           "# bytes the board's Bluetooth stack holds unread; more are dropped",
+           f"FIRMWARE_UPDATE_RECEIVE_BUFFER = {spec['firmware_update']['receive_buffer']}",
            "",
            "",
            "class Parameter(NamedTuple):",

@@ -12,10 +12,12 @@ from barbot.logic.communication.connection.mockup import (
     DISCONNECT, NO_ANSWER, InstantClock, MainboardConnectionMockup,
 )
 from barbot.logic.communication.mainboard import MAX_UNEXPECTED_LINES
-from barbot.logic.communication.protocol_spec import FIRMWARE_UPDATE_CHUNK_SIZE
+from barbot.logic.communication.protocol_spec import (
+    FIRMWARE_UPDATE_CHUNK_SIZE, FIRMWARE_UPDATE_RECEIVE_BUFFER,
+)
 
 CHUNK = FIRMWARE_UPDATE_CHUNK_SIZE
-IMAGE = bytes(range(256)) * (2 * CHUNK // 256) + b"\nlast bytes"
+IMAGE = bytes(i % 256 for i in range(2 * CHUNK)) + b"\nlast bytes"
 
 
 @pytest.fixture(name="fake")
@@ -152,3 +154,20 @@ def test_an_invalid_version_counts_as_no_answer(fake, board):
     fake.script(Command.GET_FIRMWARE_VERSION, "ACK GetFirmwareVersion 4.8")
     assert not board.read_firmware_version()
     assert str(board.firmware_version) == "v0.0.0"
+
+
+def test_the_board_drops_what_does_not_fit_in_its_receive_buffer(fake):
+    """Sending the image without waiting for the ACKs loses bytes, as it did on
+    the machine with chunks of 4096 bytes (B-038)"""
+    fake.send("UpdateFirmware 4096")
+    assert fake.read_line() == "ACK UpdateFirmware"
+    fake.send_data(bytes(4096))
+    assert fake.read_line() == f"ACK UpdateFirmware {CHUNK}"
+    assert fake.read_line() == "STATUS UpdateFirmware"
+    fake.send_data(bytes(4096))
+    # only what fit after the acknowledged bytes arrived
+    assert len(fake._update_received) == CHUNK + FIRMWARE_UPDATE_RECEIVE_BUFFER
+
+
+def test_a_chunk_fits_in_the_receive_buffer():
+    assert FIRMWARE_UPDATE_CHUNK_SIZE < FIRMWARE_UPDATE_RECEIVE_BUFFER

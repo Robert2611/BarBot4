@@ -13,8 +13,10 @@ ABORT = 'ABORT'
 
 # UpdateFirmware: the board acknowledges every chunk, and ends the update
 # after a pause of this long
-FIRMWARE_UPDATE_CHUNK_SIZE = 4096
+FIRMWARE_UPDATE_CHUNK_SIZE = 448
 FIRMWARE_UPDATE_TIMEOUT_MS = 3000
+# bytes the board's Bluetooth stack holds unread; more are dropped
+FIRMWARE_UPDATE_RECEIVE_BUFFER = 512
 
 
 class Parameter(NamedTuple):

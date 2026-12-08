@@ -46,8 +46,13 @@ firmware_version:
 # image and answers DONE (then restarts into it) or ERROR. A pause of more
 # than timeout_ms ends the update with firmware_update_timeout. While the
 # bytes arrive nothing else is read, not even ABORT: to stop, stop sending.
+# receive_buffer is what the board's Bluetooth stack holds before the firmware
+# reads it (RX_QUEUE_SIZE in the Arduino core's BluetoothSerial.cpp). There is
+# no flow control: bytes beyond it are dropped. So a chunk, all the Pi sends
+# without an acknowledgement, must fit in it, with some room to spare (B-038).
 firmware_update:
-  chunk_size: 4096
+  receive_buffer: 512
+  chunk_size: 448
   timeout_ms: 3000
 
 # The command that stops a running Do command. It is no command of its own:

@@ -9,6 +9,7 @@ from barbot.firmware import FIRMWARE_ENV, BundledFirmware
 from barbot.gui.view.admin import AdminLogin, System
 from barbot.gui.view.general import BusyView
 from barbot.logic.communication import Command
+from barbot.logic.communication.protocol_spec import FIRMWARE_UPDATE_CHUNK_SIZE
 from barbot.logic.core.common import BarBotStateEnum, UserMessageType
 
 from .machine import Machine, use_temporary_data
@@ -104,12 +105,13 @@ def test_the_confirmation_can_be_cancelled(machine_factory, bundle):
 def test_the_progress_is_shown(machine_factory, bundle, qtbot):
     bundle("v4.8.0")
     machine = machine_factory(40700)
-    machine.fake.script(Command.UPDATE_FIRMWARE, "ACK UpdateFirmware", f"ACK UpdateFirmware {4096}")
+    machine.fake.script(Command.UPDATE_FIRMWARE, "ACK UpdateFirmware", f"ACK UpdateFirmware {FIRMWARE_UPDATE_CHUNK_SIZE}",
+                        "ERROR UpdateFirmware 43 448")
     machine.bot.start_firmware_update(machine.bot.firmware_update_offer())
     machine.wait_screen(UserMessageType.FIRMWARE_UPDATE_FAILED)
     bars = machine.view.findChildren(QtWidgets.QProgressBar)
     assert len(bars) == 1
-    assert bars[0].value() == 4096 * 100 // len(IMAGE)
+    assert bars[0].value() == FIRMWARE_UPDATE_CHUNK_SIZE * 100 // len(IMAGE)
     machine.tap("OK")
     machine.wait_idle()
 
