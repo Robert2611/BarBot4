@@ -70,6 +70,8 @@ def test_get_errors_from_real_firmware():
         40: "CrusherTimeout",
         41: "CommandAborted",
         42: "SugarDispenserTimeout",
+        43: "FirmwareUpdateTimeout",
+        44: "FirmwareUpdateFailed",
     }
 
 
@@ -79,7 +81,8 @@ def test_get_commands_from_real_firmware():
     assert commands["Home"] == ("Do", 0)
     assert commands["SetSpeed"] == ("Set", 1)
     assert commands["GetWeight"] == ("Get", 0)
-    assert len(commands) == 21
+    assert commands["UpdateFirmware"] == ("Do", 1)
+    assert len(commands) == 22
 
 def test_protocol_thread_logic():
     mock_mb = MagicMock(spec=Mainboard)
