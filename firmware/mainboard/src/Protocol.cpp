@@ -12,6 +12,8 @@ Protocol::Protocol(Stream *str)
 
 void Protocol::update()
 {
+    // raw data for the running command, taken before its status is checked
+    receiveRawData();
     //a long running command is being executed
     if (running_command != 0)
     {
@@ -38,8 +40,8 @@ void Protocol::update()
         // reset the abort flag
         abort = false;
     }
-    //handle incomming characters
-    while (stream->available())
+    //handle incomming characters (none while raw data goes to a receiver)
+    while (raw_receiver == nullptr && !discarding && stream->available())
     {
         char c = stream->read();
         switch (c)
@@ -141,6 +143,7 @@ void Protocol::refuseOverlongLine()
 
 void Protocol::onCommand(const char *command, int param_c, char **param_v)
 {
+    command_received = true;
     Command_t *cmd = first_command;
     //find command with the right name
     while (cmd != 0)
@@ -283,6 +286,68 @@ void Protocol::sendLink()
     else
         stream->println("IDLE");
     last_send_millis = millis();
+}
+
+void Protocol::receiveRawData()
+{
+    if (discarding)
+    {
+        while (stream->available())
+        {
+            stream->read();
+            last_discarded_millis = millis();
+        }
+        if (millis() - last_discarded_millis > discard_ms)
+            discarding = false;
+        return;
+    }
+    uint8_t buffer[64];
+    while (raw_receiver != nullptr && stream->available())
+    {
+        size_t length = 0;
+        while (length < sizeof(buffer) && stream->available())
+        {
+            int c = stream->read();
+            if (c < 0)
+                break;
+            if (drop_newline)
+            {
+                drop_newline = false;
+                if (c == '\n')
+                    continue;
+            }
+            buffer[length++] = (uint8_t)c;
+        }
+        if (length > 0)
+            raw_receiver(buffer, length);
+    }
+}
+
+void Protocol::startRawData(RawReceive_t receiver)
+{
+    raw_receiver = receiver;
+    // the line that started it ended with \r, a \n may follow
+    drop_newline = true;
+    discarding = false;
+}
+
+void Protocol::endRawData(unsigned long _discard_ms)
+{
+    raw_receiver = nullptr;
+    drop_newline = false;
+    discard_ms = _discard_ms;
+    discarding = _discard_ms > 0;
+    last_discarded_millis = millis();
+}
+
+void Protocol::sendProgress(const char *command, long value)
+{
+    sendResult(command, value);
+}
+
+bool Protocol::commandReceived()
+{
+    return command_received;
 }
 
 void Protocol::setAcceptsCommand(bool accept)

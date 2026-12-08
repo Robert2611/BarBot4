@@ -39,6 +39,17 @@ firmware_version:
   major_factor: 10000
   minor_factor: 100
 
+# UpdateFirmware (B-038): after its ACK the Pi sends the firmware image as raw
+# bytes, no line ending. The board acknowledges every chunk_size bytes and the
+# last byte with `ACK UpdateFirmware <bytes received so far>`; the Pi sends the
+# next chunk only after that. When all bytes are in, the board checks the
+# image and answers DONE (then restarts into it) or ERROR. A pause of more
+# than timeout_ms ends the update with firmware_update_timeout. While the
+# bytes arrive nothing else is read, not even ABORT: to stop, stop sending.
+firmware_update:
+  chunk_size: 4096
+  timeout_ms: 3000
+
 # The command that stops a running Do command. It is no command of its own:
 # the board answers NAK when nothing runs, and the running command ends with
 # an error (command_aborted).
@@ -98,6 +109,21 @@ commands:
     # the firmware doesn't check the parameter count of Home
     checks_parameter_count: false
     parameters: []
+
+  - name: UpdateFirmware
+    type: do
+    description: >
+      Receive a new firmware image of the given size over the connection and
+      boot it (see firmware_update). Only while idle. The board restarts after
+      DONE and keeps the old firmware if the new one isn't confirmed: it is
+      confirmed by the first command the Pi sends after the restart.
+    error_parameter: the bytes received (timeout) or the Update library's error code
+    since: v4.7.0
+    # bytes follow the ACK, so an accepted size can't simply end with DONE
+    sends_data: true
+    parameters:
+      # 1.25 MB: one OTA slot of the default partition table
+      - {name: size, unit: bytes, min: 1, max: 1310720, example: 1152384}
 
   - name: Move
     type: do
@@ -200,6 +226,8 @@ errors:
   - {code: 40, cpp: ErrorCrusherTimeout, python: CRUSHER_TIMEOUT, description: Crushing took too long.}
   - {code: 41, cpp: ErrorCommandAborted, python: COMMAND_ABORTED, description: The Pi sent ABORT.}
   - {code: 42, cpp: ErrorSugarDispenserTimeout, python: SUGAR_DISPENSER_TIMEOUT, description: Dispensing sugar took too long.}
+  - {code: 43, cpp: ErrorFirmwareUpdateTimeout, python: FIRMWARE_UPDATE_TIMEOUT, description: The firmware image stopped arriving.}
+  - {code: 44, cpp: ErrorFirmwareUpdateFailed, python: FIRMWARE_UPDATE_FAILED, description: Writing or checking the firmware image failed.}
 
 # Results the Pi reports itself, never sent on the wire. They share the
 # Python ErrorType with the mainboard errors, so they stay above 100.
