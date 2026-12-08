@@ -146,3 +146,9 @@ def test_a_connection_without_raw_data_refuses_it():
 
     with pytest.raises(NotImplementedError):
         LinesOnly().send_data(b"abc")
+
+
+def test_an_invalid_version_counts_as_no_answer(fake, board):
+    fake.script(Command.GET_FIRMWARE_VERSION, "ACK GetFirmwareVersion 4.8")
+    assert not board.read_firmware_version()
+    assert str(board.firmware_version) == "v0.0.0"

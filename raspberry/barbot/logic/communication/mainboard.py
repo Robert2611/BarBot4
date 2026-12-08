@@ -74,15 +74,27 @@ class Mainboard(VersionGates):
         self._connection.connect(identifier)
         if not self._connection.is_connected:
             return False
-        # read firmware version
-        response = self.get(Command.GET_FIRMWARE_VERSION)
-        if response.was_successful and len(response.return_parameters) > 0:
-            self._firmware_version = decode_firmware_version(int(response.return_parameters[0]))
-            logging.info("Firmware version is: %s", self._firmware_version)
-        else:
-            self._firmware_version = FirmwareVersion(0, 0, 0)
+        if not self.read_firmware_version():
             logging.warning("Could not read firmware version, probably legacy")
         return self._connection.is_connected
+
+    def read_firmware_version(self) -> bool:
+        """Ask the board for its firmware version (GetFirmwareVersion) and keep
+        it in firmware_version, v0.0.0 if there was no answer.
+
+        :returns: whether the board answered
+        """
+        response = self.get(Command.GET_FIRMWARE_VERSION)
+        if response.was_successful and len(response.return_parameters) > 0:
+            try:
+                self._firmware_version = decode_firmware_version(int(response.return_parameters[0]))
+            except ValueError:
+                logging.warning("Invalid firmware version '%s'", response.return_parameters[0])
+            else:
+                logging.info("Firmware version is: %s", self._firmware_version)
+                return True
+        self._firmware_version = FirmwareVersion(0, 0, 0)
+        return False
 
     def disconnect(self):
         """Disconnect from the mainboard"""

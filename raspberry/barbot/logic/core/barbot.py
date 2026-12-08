@@ -14,7 +14,8 @@ from barbot.logic.core.common import (
 )
 from barbot.logic.recipes.recipe import Recipe
 
-from ..communication import BoardType, Command, CommunicationResult, Mainboard
+from ..communication import BoardType, Command, CommunicationResult, FirmwareVersion, Mainboard
+from ...firmware import BundledFirmware, bundled_firmware
 from ..config import BarBotConfig, PortConfiguration
 from ..recipes import PartyCollection, RecipeItem
 from .barbot_context import BarBotContext
@@ -23,6 +24,7 @@ from .states import (
     CleaningCycleState,
     ConnectingState,
     CrushingState,
+    FirmwareUpdateState,
     IdleState,
     MixingState,
     SearchingState,
@@ -31,6 +33,10 @@ from .states import (
     StrawState,
 )
 from .idle_task import IdleTask, IdleTaskType
+
+
+# what a firmware built without a release version reports (firmware/shared/Version.h)
+DEVELOPMENT_FIRMWARE_VERSION = "v99.99.99"
 
 
 class BarBot:
@@ -59,6 +65,7 @@ class BarBot:
             BBSE.STRAW: StrawState,
             BBSE.CLEANING_CYCLE: CleaningCycleState,
             BBSE.SINGLE_INGREDIENT: SingleIngredientState,
+            BBSE.FIRMWARE_UPDATE: FirmwareUpdateState,
         }
 
         # initial state
@@ -339,6 +346,40 @@ class BarBot:
             logging.warning("Cannot start adding straw while busy")
             return
         self._set_next_state_by_enum(BarBotStateEnum.STRAW)
+
+    @property
+    def mainboard_firmware_version(self) -> FirmwareVersion:
+        """The firmware version the mainboard reported when it connected"""
+        return self._mainboard.firmware_version
+
+    @property
+    def supports_firmware_update(self) -> bool:
+        """Whether the mainboard's firmware can be updated over Bluetooth"""
+        return self._mainboard.supports_update_firmware_command
+
+    def firmware_update_offer(self) -> Optional[BundledFirmware]:
+        """The firmware that came with this installation, if the mainboard can
+        and should get it: its version differs from the board's, or one of
+        them is a development build (B-038). None otherwise."""
+        if not self.supports_firmware_update:
+            return None
+        firmware = bundled_firmware()
+        if firmware is None:
+            return None
+        board_version = str(self.mainboard_firmware_version)
+        if firmware.firmware_version == board_version and board_version != DEVELOPMENT_FIRMWARE_VERSION:
+            return None
+        return firmware
+
+    def start_firmware_update(self, firmware: BundledFirmware):
+        """Install a firmware on the mainboard. The board restarts and homes
+        afterwards, so the platform moves.
+        :param firmware: The firmware to install, see firmware_update_offer()"""
+        if self.is_busy:
+            logging.warning("Cannot start a firmware update while busy")
+            return
+        self._context.firmware_to_install = firmware
+        self._set_next_state_by_enum(BarBotStateEnum.FIRMWARE_UPDATE)
 
     def get_weight(self, callback: Callable[[float], None]):
         """Get the weight when the state machine is idle again.

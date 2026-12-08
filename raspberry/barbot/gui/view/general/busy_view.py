@@ -12,6 +12,8 @@ class BusyView(View):
         super().__init__(barbot, recipes, is_idle_view=False)
 
         self._message = None
+        self._progress_bar = None
+        self.recipe_list_widgets = []
 
         self.setLayout(QtWidgets.QGridLayout())
         set_no_spacing(self.layout())
@@ -202,6 +204,20 @@ class BusyView(View):
 
             add_button("OK", UserInputType.YES)
 
+        elif message == UserMessageType.FIRMWARE_UPDATE_DONE:
+            text = f"Die Firmware {self.barbot_.mainboard_firmware_version} ist installiert."
+            message_label.setText(text)
+
+            add_button("OK", UserInputType.YES)
+
+        elif message == UserMessageType.FIRMWARE_UPDATE_FAILED:
+            text = "Das Firmware-Update hat nicht geklappt.\n"
+            text += "Das Mainboard behält seine bisherige Firmware.\n"
+            text += "Weitere Informationen findest du im Log"
+            message_label.setText(text)
+
+            add_button("OK", UserInputType.YES)
+
         self._message_container.setVisible(True)
         self._content_container.setVisible(False)
         self._title_label.setVisible(False)
@@ -209,6 +225,8 @@ class BusyView(View):
     def set_progress(self, progress: int):
         """Set the progress for the items of recipe_list_widgets.
         :param process: The current process"""
+        if self._progress_bar is not None:
+            self._progress_bar.setValue(progress or 0)
         for i, widget in enumerate(self.recipe_list_widgets):
             if progress is not None and i < progress:
                 icon = qt_icon_from_file_name("done.png")
@@ -277,5 +295,14 @@ class BusyView(View):
             self._title_label.setText("Eis wird hinzugefügt")
         elif state == BarBotStateEnum.STRAW:
             self._title_label.setText("Strohhalm wird hinzugefügt")
+        elif state == BarBotStateEnum.FIRMWARE_UPDATE:
+            self._title_label.setText("Firmware wird aktualisiert")
+            self._progress_bar = QtWidgets.QProgressBar()
+            self._progress_bar.setRange(0, 100)
+            self._progress_bar.setValue(self.barbot_.mixing_progress or 0)
+            self._content_container.layout().addWidget(self._progress_bar)
+            text = "Bitte nicht ausschalten.\n"
+            text += "Danach startet das Mainboard neu und die Plattform fährt zum Start."
+            self._content_container.layout().addWidget(QtWidgets.QLabel(text))
         else:
             self._title_label.setText(f"Unknown status: {state}")

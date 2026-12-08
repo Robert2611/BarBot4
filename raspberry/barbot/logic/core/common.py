@@ -51,6 +51,8 @@ class UserMessageType(Enum):
     BOARD_NOT_CONNECTED_STRAW = auto()
     BOARD_NOT_CONNECTED_CRUSHER = auto()
     BOARD_NOT_CONNECTED_SUGAR = auto()
+    FIRMWARE_UPDATE_DONE = auto()
+    FIRMWARE_UPDATE_FAILED = auto()
 
 
 class UserInputType(Enum):
@@ -73,3 +75,4 @@ class BarBotStateEnum(Enum):
     STRAW = auto()
     CLEANING_CYCLE = auto()
     SINGLE_INGREDIENT = auto()
+    FIRMWARE_UPDATE = auto()
