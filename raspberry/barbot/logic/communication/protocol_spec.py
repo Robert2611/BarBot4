@@ -11,6 +11,11 @@ FIRMWARE_VERSION_MINOR_FACTOR = 100
 # the line that stops a running Do command
 ABORT = 'ABORT'
 
+# UpdateFirmware: the board acknowledges every chunk, and ends the update
+# after a pause of this long
+FIRMWARE_UPDATE_CHUNK_SIZE = 4096
+FIRMWARE_UPDATE_TIMEOUT_MS = 3000
+
 
 class Parameter(NamedTuple):
     """A command parameter and the values the firmware accepts"""
@@ -47,6 +52,7 @@ class Command:
     CLEAN = 'Clean'
     STRAW = 'Straw'
     HOME = 'Home'
+    UPDATE_FIRMWARE = 'UpdateFirmware'
     MOVE = 'Move'
     PLATFORM_LED = 'PlatformLED'
     SET_SPEED = 'SetSpeed'
@@ -95,6 +101,10 @@ COMMANDS: Dict[str, CommandSpec] = {
     Command.HOME: CommandSpec(
         'Home', 'do', (
         ), False, None),
+    Command.UPDATE_FIRMWARE: CommandSpec(
+        'UpdateFirmware', 'do', (
+            Parameter('size', 'bytes', 1, 1310720, False, 1152384),
+        ), True, (4, 7, 0)),
     Command.MOVE: CommandSpec(
         'Move', 'do', (
             Parameter('position', 'mm', 0, 4999, False, 100),
@@ -164,6 +174,8 @@ class ErrorType(Enum):
     CRUSHER_TIMEOUT = 40  # ErrorCrusherTimeout: Crushing took too long.
     COMMAND_ABORTED = 41  # ErrorCommandAborted: The Pi sent ABORT.
     SUGAR_DISPENSER_TIMEOUT = 42  # ErrorSugarDispenserTimeout: Dispensing sugar took too long.
+    FIRMWARE_UPDATE_TIMEOUT = 43  # ErrorFirmwareUpdateTimeout: The firmware image stopped arriving.
+    FIRMWARE_UPDATE_FAILED = 44  # ErrorFirmwareUpdateFailed: Writing or checking the firmware image failed.
 
 
 class BoardType(Enum):
@@ -200,6 +212,13 @@ class VersionGates:
 
     Mixed into Mainboard, which provides firmware_version.
     """
+
+    @property
+    def supports_update_firmware_command(self) -> bool:
+        """Whether the mainboard knows UpdateFirmware (firmware v4.7.0 and later)"""
+        version = self.firmware_version
+        return version is not None \
+            and (version.major, version.minor, version.patch) >= (4, 7, 0)
 
     @property
     def supports_is_idle_command(self) -> bool:

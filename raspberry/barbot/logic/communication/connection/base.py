@@ -38,3 +38,7 @@ class MainboardConnection(ABC):
     @abstractmethod
     def send(self, line:str):
         """Send a line to the minboard"""
+
+    def send_data(self, data: bytes):
+        """Send raw bytes without a line ending (UpdateFirmware's image)"""
+        raise NotImplementedError(f"{type(self).__name__} can't send raw data")

@@ -1,11 +1,12 @@
 import logging
 import math
 import re
+from typing import Callable, Optional
 from .common import (
     ErrorType, CommunicationResult, RawResponse, ResponseTypes, WIRE_RESPONSE_TYPES,
     FirmwareVersion, decode_firmware_version, is_mainboard_error, ABORT, Command
 )
-from .protocol_spec import VersionGates
+from .protocol_spec import VersionGates, FIRMWARE_UPDATE_CHUNK_SIZE
 from .connection import MainboardConnection
 
 MAX_RETRIES = 3
@@ -73,15 +74,27 @@ class Mainboard(VersionGates):
         self._connection.connect(identifier)
         if not self._connection.is_connected:
             return False
-        # read firmware version
-        response = self.get(Command.GET_FIRMWARE_VERSION)
-        if response.was_successful and len(response.return_parameters) > 0:
-            self._firmware_version = decode_firmware_version(int(response.return_parameters[0]))
-            logging.info("Firmware version is: %s", self._firmware_version)
-        else:
-            self._firmware_version = FirmwareVersion(0, 0, 0)
+        if not self.read_firmware_version():
             logging.warning("Could not read firmware version, probably legacy")
         return self._connection.is_connected
+
+    def read_firmware_version(self) -> bool:
+        """Ask the board for its firmware version (GetFirmwareVersion) and keep
+        it in firmware_version, v0.0.0 if there was no answer.
+
+        :returns: whether the board answered
+        """
+        response = self.get(Command.GET_FIRMWARE_VERSION)
+        if response.was_successful and len(response.return_parameters) > 0:
+            try:
+                self._firmware_version = decode_firmware_version(int(response.return_parameters[0]))
+            except ValueError:
+                logging.warning("Invalid firmware version '%s'", response.return_parameters[0])
+            else:
+                logging.info("Firmware version is: %s", self._firmware_version)
+                return True
+        self._firmware_version = FirmwareVersion(0, 0, 0)
+        return False
 
     def disconnect(self):
         """Disconnect from the mainboard"""
@@ -165,6 +178,68 @@ class Mainboard(VersionGates):
             logging.warning("Waiting for '%s' to finish, unexpected message: %s %s %s",
                             command, message.message_type.name, message.command,
                             " ".join(message.parameters))
+            if unexpected >= MAX_UNEXPECTED_LINES:
+                return CommunicationResult(ErrorType.WRONG_ANSWER)
+
+    def update_firmware(self, image: bytes,
+                        on_progress: Optional[Callable[[int, int], None]] = None) -> CommunicationResult:
+        """Send a new firmware image with UpdateFirmware (B-038) and wait until
+        the board has checked it. After success the board restarts into it, so
+        the connection breaks.
+
+        The command is sent once: had the board acknowledged it late, a repeated
+        line would be read as part of the image. The image goes in chunks of
+        FIRMWARE_UPDATE_CHUNK_SIZE, each only after the board acknowledged the
+        previous one with the bytes received so far.
+
+        :param image: the firmware image (mainboard_ota.bin)
+        :param on_progress: called with (bytes sent, total) after every chunk
+        :returns: CommunicationResult, FIRMWARE_UPDATE_FAILED/_TIMEOUT from the board
+        """
+        size = len(image)
+        result = self.send_command_and_read_response(Command.UPDATE_FIRMWARE, size)
+        if not result.was_successful:
+            logging.warning("UpdateFirmware was not started: %s", result.error.name)
+            return result
+        for start in range(0, size, FIRMWARE_UPDATE_CHUNK_SIZE):
+            chunk = image[start:start + FIRMWARE_UPDATE_CHUNK_SIZE]
+            try:
+                self._connection.send_data(chunk)
+            except Exception:
+                logging.exception("Sending the firmware image failed")
+                return CommunicationResult(ErrorType.SEND_FAILED)
+            sent = start + len(chunk)
+            result = self._wait_for_update_progress(sent)
+            if result is not None:
+                return result
+            if on_progress is not None:
+                on_progress(sent, size)
+        return self._wait_until_done(Command.UPDATE_FIRMWARE)
+
+    def _wait_for_update_progress(self, expected: int) -> Optional[CommunicationResult]:
+        """Wait until the board acknowledged `expected` bytes of the image: None
+        then, else the result that ends the update (ERROR, lost connection,
+        a wrong count or too many unexpected lines)"""
+        unexpected = 0
+        while True:
+            message = self.read_message()
+            if message.message_type == ResponseTypes.COMM_ERROR and not self.is_connected:
+                return CommunicationResult(ErrorType.COMM_ERROR)
+            if message.command == Command.UPDATE_FIRMWARE:
+                if message.message_type == ResponseTypes.STATUS:
+                    unexpected = 0
+                    continue
+                if message.message_type == ResponseTypes.ERROR:
+                    return _error_result(message)
+                if message.message_type == ResponseTypes.ACK and message.parameters:
+                    if message.parameters[0] == str(expected):
+                        return None
+                    logging.error("UpdateFirmware: board has %s bytes, %i were sent",
+                                  message.parameters[0], expected)
+                    return CommunicationResult(ErrorType.WRONG_ANSWER)
+            unexpected += 1
+            logging.warning("UpdateFirmware: unexpected message %s %s %s", message.message_type.name,
+                            message.command, " ".join(message.parameters))
             if unexpected >= MAX_UNEXPECTED_LINES:
                 return CommunicationResult(ErrorType.WRONG_ANSWER)
 

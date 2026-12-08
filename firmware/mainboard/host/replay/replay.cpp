@@ -15,6 +15,10 @@
 //   feed <hex>                  bytes sent by the Pi, available all at once
 //   step <ms>                   advance the clock, run one protocol step
 //   finish                      the running command reaches its outcome
+//                               (UpdateFirmware: the clock passes its timeout)
+//   update_begin_fails          UpdateFirmware can't start writing an image
+//   written                     OUT the image bytes written so far, as hex
+//   restarting                  OUT 1 if the board is about to restart, else 0
 //   version                     OUT the GetFirmwareVersion value of this build
 #include <iostream>
 #include <string>
@@ -26,6 +30,7 @@
 #include "StateMachine.h"
 #include "BalanceBoard.h"
 #include "LEDController.h"
+#include "FirmwareUpdate.h"
 #include "Shared.h"
 
 // --- what the stubs report ------------------------------------------------
@@ -39,6 +44,9 @@ static bool stub_outcome_is_error = false;
 static int stub_outcome_code = 0;
 static long stub_outcome_param = 0;
 static bool stub_abort_requested = false;
+static bool stub_update_begin_fails = false;
+static std::string stub_update_written;
+static bool stub_update_restarting = false;
 static std::string failures;
 
 static void fail(const std::string &text) { failures += "FAIL " + text + "\n"; }
@@ -103,15 +111,36 @@ void StateMachine::start_ping_all()
     stub_state = stub_outcome_is_error ? (BarBotState_t)stub_outcome_code : Idle;
 }
 
+// UpdateFirmware: writes go to stub_update_written; the image check fails
+// when the outcome is error 44 (its parameter is the error code)
+bool FirmwareUpdate::begin(size_t) { return !stub_update_begin_fails; }
+bool FirmwareUpdate::write(const uint8_t *data, size_t length)
+{
+    stub_update_written.append((const char *)data, length);
+    return true;
+}
+bool FirmwareUpdate::end() { return !(stub_outcome_is_error && stub_outcome_code == ErrorFirmwareUpdateFailed); }
+void FirmwareUpdate::abort() {}
+int FirmwareUpdate::error() { return (int)stub_outcome_param; }
+void FirmwareUpdate::restartSoon() { stub_update_restarting = true; }
+void FirmwareUpdate::update(bool) {}
+
 // --- the objects ProtocolCommands.cpp uses -------------------------------
 FakeStream bluetooth;
 BalanceBoard balance;
 LEDController LEDContr;
 StateMachine state_m(&balance, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 Protocol protocol(&bluetooth);
+FirmwareUpdate firmware_update;
 
 static void finish()
 {
+    if (stub_outcome_is_error && stub_outcome_code == ErrorFirmwareUpdateTimeout)
+    {
+        // UpdateFirmware ends by itself when no data comes for this long
+        fakeAdvanceMillis(PROTOCOL_FIRMWARE_UPDATE_TIMEOUT_MS + 1);
+        return;
+    }
     if (stub_state == Idle || stub_state > Error)
     {
         fail("finish: no command is running");
@@ -148,6 +177,18 @@ static void flush_output()
     failures.clear();
 }
 
+static std::string to_hex(const std::string &bytes)
+{
+    static const char digits[] = "0123456789abcdef";
+    std::string hex;
+    for (unsigned char c : bytes)
+    {
+        hex += digits[c >> 4];
+        hex += digits[c & 15];
+    }
+    return hex;
+}
+
 static std::string from_hex(const std::string &hex)
 {
     std::string bytes;
@@ -180,6 +221,9 @@ int main()
         else if (op == "feed") { std::string hex; in >> hex; bluetooth.input += from_hex(hex); }
         else if (op == "step") { unsigned long ms; in >> ms; fakeAdvanceMillis(ms); updateProtocol(); }
         else if (op == "finish") { finish(); }
+        else if (op == "update_begin_fails") { stub_update_begin_fails = true; }
+        else if (op == "written") { std::cout << "OUT " << to_hex(stub_update_written) << "\n"; }
+        else if (op == "restarting") { std::cout << "OUT " << (stub_update_restarting ? 1 : 0) << "\n"; }
         else if (op == "version") { std::cout << "OUT " << firmwareVersionToLong(FIRMWARE_VERSION) << "\n"; }
         else fail("unknown instruction: " + line);
         flush_output();

@@ -6,13 +6,15 @@ mainboard (B-018) plays the situation, and the state machine's own waits run in
 simulated time.
 """
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable, List, Union
 
 import pytest
 
+from barbot.firmware import BundledFirmware
 from barbot.logic.communication import BoardType
 from barbot.logic.communication.connection.mockup import HOLD
-from barbot.logic.config import get_ingredient_by_identifier
+from barbot.logic.config import barbot_config, get_ingredient_by_identifier
 from barbot.logic.core.common import BarBotStateEnum, MixingOptions, UserMessageType
 from barbot.logic.recipes.recipe import Recipe, RecipeItem
 
@@ -117,6 +119,22 @@ def board_missing(board, text):
                boards=[b for b in ALL_BOARDS if b != board], at_startup=True)
 
 
+FIRMWARE_IMAGE = b"new firmware"
+
+
+def update_firmware(m):
+    """Install a firmware image as v4.8.0; the fake board reports that version after the restart"""
+    path = Path(barbot_config.data_directory) / "mainboard_ota.bin"
+    path.write_bytes(FIRMWARE_IMAGE)
+    m.fake.firmware_version_after_update = 40800
+    m.bot.start_firmware_update(BundledFirmware(path, "v4.8.0"))
+
+
+def firmware_installed(m):
+    assert m.fake.updated_image == FIRMWARE_IMAGE
+    assert str(m.bot.mainboard_firmware_version) == "v4.8.0"
+
+
 ROWS = [
     Row("mixing_no_message", UserMessageType.NONE, "'Test'\nwird gemischt.", ["Abbrechen"],
         trigger=scripted("Draft", "ACK Draft", "STATUS Draft", HOLD, "ERROR Draft 41 0", start=mix()),
@@ -204,6 +222,14 @@ ROWS = [
         ["Eis weg lassen", "Erneut versuchen"],
         trigger=scripted("Crush", *error("Crush", 40, 60), start=lambda m: m.bot.start_crushing()),
         press="Eis weg lassen", then=idle_and(sent_count("Crush", 1))),
+    Row("firmware_update_done", UserMessageType.FIRMWARE_UPDATE_DONE, "Die Firmware v4.8.0 ist installiert.",
+        ["OK"], trigger=update_firmware, press="OK",
+        # the board restarted: the settings are sent again
+        then=idle_and(firmware_installed, sent_line(f"UpdateFirmware {len(FIRMWARE_IMAGE)}"),
+                      sent_line("SetSpeed 200"))),
+    Row("firmware_update_failed", UserMessageType.FIRMWARE_UPDATE_FAILED, "Firmware-Update hat nicht geklappt",
+        ["OK"], trigger=scripted("UpdateFirmware", "NAK UpdateFirmware", start=update_firmware), press="OK",
+        then=idle_and(sent_count("UpdateFirmware", 1), sent_count("SetSpeed", 0))),
     board_missing(BoardType.BALANCE, "Waage konnte nicht gefunden werden."),
     board_missing(BoardType.MIXER, "Mixer konnte nicht gefunden werden."),
     board_missing(BoardType.STRAW, "Strohhalm dispenser konnte nicht gefunden werden."),

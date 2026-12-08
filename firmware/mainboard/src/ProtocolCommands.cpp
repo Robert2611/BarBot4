@@ -9,6 +9,7 @@
 #include "BalanceBoard.h"
 #include "LEDController.h"
 #include "StateMachine.h"
+#include "FirmwareUpdate.h"
 
 // Names, parameter counts and ranges come from the protocol spec
 // (protocol/protocol.yaml, generated into ProtocolSpec.h). This file keeps
@@ -27,6 +28,7 @@ extern StateMachine state_m;
 extern BalanceBoard balance;
 extern Protocol protocol;
 extern LEDController LEDContr;
+extern FirmwareUpdate firmware_update;
 
 // How a running Do command stands: an error state ends it with that error
 // (and clears it), Idle ends it successfully.
@@ -83,6 +85,70 @@ static bool waitWhileBusy(BarBotState_t busy_state, long *result)
 	}
 }
 
+// --- UpdateFirmware (B-038) ----------------------------------------------
+// The image arrives as raw bytes after the ACK (Protocol::startRawData). It is
+// written in chunks of PROTOCOL_FIRMWARE_UPDATE_CHUNK_SIZE, and each written
+// chunk is acknowledged with the bytes received so far, so the Pi only sends
+// the next one when this one is in flash.
+static struct
+{
+	uint8_t chunk[PROTOCOL_FIRMWARE_UPDATE_CHUNK_SIZE];
+	size_t chunk_length;
+	size_t size;
+	size_t received;
+	unsigned long last_data_millis;
+	bool failed;
+} image;
+
+// after an error, what the Pi still sends is dropped until it pauses this long
+static const unsigned long FIRMWARE_UPDATE_DISCARD_MS = 500;
+
+static void receiveFirmwareImage(const uint8_t *data, size_t length)
+{
+	image.last_data_millis = millis();
+	for (size_t i = 0; i < length && !image.failed && image.received < image.size; i++)
+	{
+		image.chunk[image.chunk_length++] = data[i];
+		image.received++;
+		if (image.chunk_length == sizeof(image.chunk) || image.received == image.size)
+		{
+			if (!firmware_update.write(image.chunk, image.chunk_length))
+			{
+				image.failed = true;
+				return;
+			}
+			image.chunk_length = 0;
+			protocol.sendProgress(PROTOCOL_CMD_UPDATE_FIRMWARE, (long)image.received);
+		}
+	}
+}
+
+static CommandStatus_t updateFirmwareStatus(int *error_code, long *parameter)
+{
+	if (!image.failed && image.received < image.size)
+	{
+		if (millis() - image.last_data_millis <= PROTOCOL_FIRMWARE_UPDATE_TIMEOUT_MS)
+			return CommandStatus_t::Running;
+		firmware_update.abort();
+		protocol.endRawData(FIRMWARE_UPDATE_DISCARD_MS);
+		(*error_code) = ErrorFirmwareUpdateTimeout;
+		(*parameter) = (long)image.received;
+		return CommandStatus_t::Error;
+	}
+	if (!image.failed && firmware_update.end())
+	{
+		protocol.endRawData(0);
+		firmware_update.restartSoon();
+		return CommandStatus_t::Done;
+	}
+	if (image.failed)
+		firmware_update.abort();
+	protocol.endRawData(FIRMWARE_UPDATE_DISCARD_MS);
+	(*error_code) = ErrorFirmwareUpdateFailed;
+	(*parameter) = firmware_update.error();
+	return CommandStatus_t::Error;
+}
+
 void updateProtocol()
 {
 	if (state_m.is_started())
@@ -103,6 +169,7 @@ void updateProtocol()
 	{
 		state_m.request_abort();
 	}
+	firmware_update.update(protocol.commandReceived());
 }
 
 void addCommands()
@@ -231,6 +298,28 @@ void addCommands()
 			return false;
 		},
 		updateDoCommand
+	);
+	protocol.addDoCommand(PROTOCOL_CMD_UPDATE_FIRMWARE,
+		[](int param_c, char **param_v, long *result)
+		{
+			if (param_c == PROTOCOL_UPDATE_FIRMWARE_PARAM_COUNT && state_m.get_state() == Idle)
+			{
+				long size = atol(param_v[0]);
+				if (inRange(size, PROTOCOL_UPDATE_FIRMWARE_SIZE_MIN, PROTOCOL_UPDATE_FIRMWARE_SIZE_MAX) &&
+					firmware_update.begin((size_t)size))
+				{
+					image.chunk_length = 0;
+					image.size = (size_t)size;
+					image.received = 0;
+					image.last_data_millis = millis();
+					image.failed = false;
+					protocol.startRawData(receiveFirmwareImage);
+					return true;
+				}
+			}
+			return false;
+		},
+		updateFirmwareStatus
 	);
 	protocol.addDoCommand(PROTOCOL_CMD_MOVE,
 		[](int param_c, char **param_v, long *result)

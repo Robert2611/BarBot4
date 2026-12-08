@@ -1,0 +1,62 @@
+# UpdateFirmware (B-038, firmware v4.7.0 and later): after the ACK the Pi sends
+# the image as raw bytes (`pi_data`, no line ending), and the board acknowledges
+# every chunk (protocol.yaml: firmware_update) with the bytes received so far.
+# The images here are a few letters; the board's stubbed image check decides
+# whether they count as valid (firmware.outcome). firmware/mainboard/host/replay
+# also sends an image of several chunks. Not run on the real board: it would
+# write the other OTA slot.
+# Firmware: the UpdateFirmware command in firmware/mainboard/src/ProtocolCommands.cpp
+
+- name: update_firmware_success
+  description: The image arrives, is acknowledged and checked; the board restarts into it after DONE
+  firmware: {outcome: done}
+  exchange:
+    - pi: UpdateFirmware 6
+    - board: ACK UpdateFirmware
+    - pi_data: abcdef
+    - board: ACK UpdateFirmware 6
+    - board: DONE UpdateFirmware
+  python:
+    call: [update_firmware, abcdef]
+    result: {error: NONE, return_parameters: []}
+
+- name: update_firmware_cannot_begin
+  description: >
+    The board can't start writing an image (no OTA slot, e.g. a partition table
+    from before B-038), so it refuses the command and the Pi sends no data. The
+    Pi doesn't try again: had the board acknowledged late, a repeated line would
+    end up in the image.
+  firmware: {update_begin_fails: true}
+  exchange:
+    - pi: UpdateFirmware 6
+    - board: NAK UpdateFirmware
+  python:
+    call: [update_firmware, abcdef]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: update_firmware_image_rejected
+  description: >
+    All bytes arrived, but the image check failed; the parameter is the Update
+    library's error code. The old firmware keeps running.
+  firmware: {outcome: {error: 44, param: 9}}
+  exchange:
+    - pi: UpdateFirmware 6
+    - board: ACK UpdateFirmware
+    - pi_data: abcdef
+    - board: ACK UpdateFirmware 6
+    - board: ERROR UpdateFirmware 44 9
+  python:
+    call: [update_firmware, abcdef]
+    result: {error: FIRMWARE_UPDATE_FAILED, return_parameters: ['9']}
+
+- name: update_firmware_timeout
+  description: >
+    The image stopped arriving (the Pi stopped sending or the link broke): after
+    firmware_update.timeout_ms without a byte the board gives up; the parameter
+    is the bytes received. Firmware only: the Pi always sends the whole image.
+  firmware: {outcome: {error: 43, param: 3}}
+  exchange:
+    - pi: UpdateFirmware 6
+    - board: ACK UpdateFirmware
+    - pi_data: abc
+    - board: ERROR UpdateFirmware 43 3

@@ -13,6 +13,10 @@
 // PROTOCOL_<NAME>_<PARAMETER>_MIN/_MAX: the accepted range, inclusive
 #define PROTOCOL_CMD_ABORT "ABORT"
 
+// --- UpdateFirmware: acknowledged every CHUNK_SIZE bytes, ended by a pause of TIMEOUT_MS
+#define PROTOCOL_FIRMWARE_UPDATE_CHUNK_SIZE 4096
+#define PROTOCOL_FIRMWARE_UPDATE_TIMEOUT_MS 3000UL
+
 // Do: Test command, finishes after the given time.
 #define PROTOCOL_CMD_DELAY "Delay"
 #define PROTOCOL_DELAY_PARAM_COUNT 1
@@ -58,6 +62,12 @@
 
 // Do: Move the platform to its home position.
 #define PROTOCOL_CMD_HOME "Home"
+
+// Do: Receive a new firmware image of the given size over the connection and boot it (see firmware_update). Only while idle. The board restarts after DONE and keeps the old firmware if the new one isn't confirmed: it is confirmed by the first command the Pi sends after the restart.
+#define PROTOCOL_CMD_UPDATE_FIRMWARE "UpdateFirmware"
+#define PROTOCOL_UPDATE_FIRMWARE_PARAM_COUNT 1
+#define PROTOCOL_UPDATE_FIRMWARE_SIZE_MIN 1L
+#define PROTOCOL_UPDATE_FIRMWARE_SIZE_MAX 1310720L
 
 // Do: Move the platform to a position.
 #define PROTOCOL_CMD_MOVE "Move"
@@ -131,6 +141,8 @@
     ErrorCrusherTimeout = 40, /* Crushing took too long. */ \
     ErrorCommandAborted = 41, /* The Pi sent ABORT. */ \
     ErrorSugarDispenserTimeout = 42, /* Dispensing sugar took too long. */ \
+    ErrorFirmwareUpdateTimeout = 43, /* The firmware image stopped arriving. */ \
+    ErrorFirmwareUpdateFailed = 44, /* Writing or checking the firmware image failed. */ \
 
 // --- mainboard LED strip modes (SetLED)
 enum LEDType

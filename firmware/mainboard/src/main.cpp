@@ -13,6 +13,7 @@
 #include "CrusherBoard.h"
 #include "SugarBoard.h"
 #include "ProtocolCommands.h"
+#include "FirmwareUpdate.h"
 
 #define SERIAL_DEBUG
 
@@ -33,6 +34,7 @@ StateMachine state_m(&balance, &mixer, &straw_board, &crusher_board, &sugar_boar
 
 Protocol protocol(&SerialBT);
 LEDController LEDContr;
+FirmwareUpdate firmware_update;
 
 void DoLEDandBluetoothTask(void *parameters)
 {

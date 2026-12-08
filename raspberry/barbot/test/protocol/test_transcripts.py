@@ -43,10 +43,10 @@ def test_case_is_well_formed(case):
     assert case.get("description"), "every case explains why it exists"
     assert case["exchange"], "every case has an exchange"
     for step in case["exchange"]:
-        assert len(step) == 1 and next(iter(step)) in ("pi", "pi_raw", "board"), step
+        assert len(step) == 1 and next(iter(step)) in ("pi", "pi_raw", "pi_data", "board"), step
     if "python" in case:
         python = case["python"]
-        assert python["call"][0] in ("do", "set", "get", "connect")
+        assert python["call"][0] in ("do", "set", "get", "connect", "update_firmware")
         assert "pi_raw" not in str(case["exchange"]), "the Pi always sends whole lines"
         if "error" in python["result"]:
             assert python["result"]["error"] in ErrorType.__members__
@@ -116,6 +116,9 @@ def run_call(mainboard: Mainboard, replay: Replay, python: dict):
     if method == "connect":
         return mainboard.connect("00:00:00:00:00:00")
     call = getattr(mainboard, method)
+    if method == "update_firmware":
+        # the image is written as text in the transcript
+        args = [str(args[0]).encode("utf-8")]
     if "abort_at" not in python:
         return call(*args)
     outcome = {}

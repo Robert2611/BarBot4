@@ -392,6 +392,48 @@
     call: [do, Clean, 0, 10001]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
+- name: boundary_update_firmware_size_min
+  description: UpdateFirmware size 1 is accepted (1..1310720)
+  boundary: accepted
+  exchange:
+    - pi: UpdateFirmware 1
+    - board: ACK UpdateFirmware
+
+- name: boundary_update_firmware_size_below_min
+  description: UpdateFirmware size 0 is refused (1..1310720)
+  boundary: rejected
+  exchange:
+    - pi: UpdateFirmware 0
+    - board: NAK UpdateFirmware
+    - pi: UpdateFirmware 0
+    - board: NAK UpdateFirmware
+    - pi: UpdateFirmware 0
+    - board: NAK UpdateFirmware
+  python:
+    call: [do, UpdateFirmware, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_update_firmware_size_max
+  description: UpdateFirmware size 1310720 is accepted (1..1310720)
+  boundary: accepted
+  exchange:
+    - pi: UpdateFirmware 1310720
+    - board: ACK UpdateFirmware
+
+- name: boundary_update_firmware_size_above_max
+  description: UpdateFirmware size 1310721 is refused (1..1310720)
+  boundary: rejected
+  exchange:
+    - pi: UpdateFirmware 1310721
+    - board: NAK UpdateFirmware
+    - pi: UpdateFirmware 1310721
+    - board: NAK UpdateFirmware
+    - pi: UpdateFirmware 1310721
+    - board: NAK UpdateFirmware
+  python:
+    call: [do, UpdateFirmware, 1310721]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
 - name: boundary_move_position_min
   description: Move position 0 is accepted (0..4999)
   boundary: accepted

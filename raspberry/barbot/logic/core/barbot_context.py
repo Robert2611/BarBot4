@@ -1,9 +1,10 @@
 import logging
-from typing import Callable
+from typing import Callable, Optional
 from .idle_task import IdleTask
 from .common import MixingOptions, UserInputType, UserMessageType
 from ..recipes.party import PartyCollection
 from ..recipes.recipe import Recipe, RecipeItem
+from ...firmware import BundledFirmware
 
 
 class BarBotContext:
@@ -25,6 +26,8 @@ class BarBotContext:
         self.parties = PartyCollection()
         self.state_changed: bool = False
         self.should_reconnect: bool = True
+        # the firmware FirmwareUpdateState installs
+        self.firmware_to_install: Optional[BundledFirmware] = None
 
         # callbacks
         self.on_mixing_finished: Callable[[Recipe], None] = lambda current_recipe: None
@@ -45,7 +48,8 @@ class BarBotContext:
 
     @property
     def mixing_progress(self) -> int:
-        """Get the current mixing progress as index of total steps"""
+        """Get the current mixing progress as index of total steps
+        (during a firmware update: the percentage of the image sent)"""
         return self._progress
 
     @mixing_progress.setter

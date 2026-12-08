@@ -3,7 +3,8 @@
 The transcripts pin the wire protocol of the mainboard firmware v4.6.0, see
 protocol/transcripts/README.md. A replay plays the mainboard's side: it checks
 every line the Pi sends against the next `pi` step and answers with the
-`board` steps.
+`board` steps. A `pi_data` step is raw data the Pi sends without a line
+ending (UpdateFirmware's image).
 """
 import threading
 from pathlib import Path
@@ -49,6 +50,7 @@ class Replay:
         self.position = 0
         self.errors: List[str] = []
         self.waiting_for_pi = False
+        self._data_received = b""
         self._condition = threading.Condition()
 
     @property
@@ -72,6 +74,29 @@ class Replay:
                 if line != expected:
                     self.errors.append(f"Pi sent {line!r}, expected {expected!r} at step {self.position}")
                 self.position += 1
+            self._condition.notify_all()
+
+    def expects_data(self) -> bool:
+        """The next step is raw data from the Pi"""
+        with self._condition:
+            return not self.finished and "pi_data" in self.steps[self.position]
+
+    def receive_data_from_pi(self, data: bytes):
+        """The Pi sent raw data; a `pi_data` step may arrive in several parts"""
+        with self._condition:
+            if not self.expects_data():
+                self.errors.append(f"Pi sent data {data!r}, expected {self._describe(self.position)}")
+            else:
+                expected = str(self.steps[self.position]["pi_data"]).encode("utf-8")
+                self._data_received += data
+                if not expected.startswith(self._data_received):
+                    self.errors.append(f"Pi sent data {self._data_received!r}, expected {expected!r} "
+                                       f"at step {self.position}")
+                    self._data_received = b""
+                    self.position += 1
+                elif self._data_received == expected:
+                    self._data_received = b""
+                    self.position += 1
             self._condition.notify_all()
 
     def send_to_pi(self) -> Optional[str]:
@@ -125,6 +150,9 @@ class ReplayConnection(MainboardConnection):
     def send(self, line: str):
         self.replay.receive_from_pi(line)
 
+    def send_data(self, data: bytes):
+        self.replay.receive_data_from_pi(data)
+
 
 class ReplaySocket:
     """Byte level: replaces the RFCOMM socket inside MainboardConnectionBluetooth.
@@ -135,6 +163,9 @@ class ReplaySocket:
         self.replay = replay
 
     def sendall(self, data: bytes):
+        if self.replay.expects_data():
+            self.replay.receive_data_from_pi(data)
+            return
         text = data.decode("utf-8")
         if not text.endswith("\r\n"):
             self.replay.errors.append(f"Pi sent {text!r} without \\r\\n line ending")

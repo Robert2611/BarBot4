@@ -94,7 +94,7 @@ def check_spec(spec: dict):
         name = command["name"]
         _require(re.fullmatch(r"[A-Z][A-Za-z]*", name) is not None, f"{name}: bad command name")
         unknown = set(command) - {"name", "type", "description", "parameters", "result", "since",
-                                  "checks_parameter_count", "error_parameter"}
+                                  "checks_parameter_count", "error_parameter", "sends_data"}
         _require(not unknown, f"{name}: unknown keys {sorted(unknown)}")
         _require(command.get("type") in COMMAND_TYPES, f"{name}: type must be one of {COMMAND_TYPES}")
         _require(bool(command.get("description")), f"{name}: needs a description")
@@ -102,9 +102,14 @@ def check_spec(spec: dict):
         _require((command["type"] == "get") == ("result" in command), f"{name}: Get commands, and only they, have a result")
         if "since" in command:
             parse_version(command["since"])
+        _require(not command.get("sends_data") or command["type"] == "do", f"{name}: only Do commands send data")
         _check_unique([parameter["name"] for parameter in command["parameters"]], f"parameter of {name}")
         for parameter in command["parameters"]:
             check_parameter(name, parameter)
+
+    update = spec["firmware_update"]
+    _require(type(update["chunk_size"]) is int and update["chunk_size"] > 0, "firmware_update: chunk_size must be positive")
+    _require(type(update["timeout_ms"]) is int and update["timeout_ms"] > 0, "firmware_update: timeout_ms must be positive")
 
     errors = spec["errors"]
     for error in errors:
@@ -187,6 +192,10 @@ def render_cpp(spec: dict) -> str:
            "// PROTOCOL_<NAME>_PARAM_COUNT: the number of parameters",
            "// PROTOCOL_<NAME>_<PARAMETER>_MIN/_MAX: the accepted range, inclusive",
            f"#define PROTOCOL_CMD_ABORT {_cpp_string(spec['abort'])}",
+           "",
+           "// --- UpdateFirmware: acknowledged every CHUNK_SIZE bytes, ended by a pause of TIMEOUT_MS",
+           f"#define PROTOCOL_FIRMWARE_UPDATE_CHUNK_SIZE {spec['firmware_update']['chunk_size']}",
+           f"#define PROTOCOL_FIRMWARE_UPDATE_TIMEOUT_MS {spec['firmware_update']['timeout_ms']}UL",
            ]
     for command in spec["commands"]:
         prefix = f"PROTOCOL_{snake(command['name']).upper()}"
@@ -245,6 +254,11 @@ def render_python(spec: dict) -> str:
            "",
            "# the line that stops a running Do command",
            f"ABORT = {spec['abort']!r}",
+           "",
+           "# UpdateFirmware: the board acknowledges every chunk, and ends the update",
+           "# after a pause of this long",
+           f"FIRMWARE_UPDATE_CHUNK_SIZE = {spec['firmware_update']['chunk_size']}",
+           f"FIRMWARE_UPDATE_TIMEOUT_MS = {spec['firmware_update']['timeout_ms']}",
            "",
            "",
            "class Parameter(NamedTuple):",
@@ -369,6 +383,12 @@ def boundary_cases(spec: dict) -> List[dict]:
                                    f" ({_range_text(parameter)})",
                     "boundary": "accepted" if accepted else "rejected",
                 }
+                if accepted and command.get("sends_data"):
+                    # the board waits for the data after the ACK: firmware only,
+                    # the Pi never sends such a command without its data
+                    case["exchange"] = [{"pi": line}, {"board": f"ACK {name}"}]
+                    cases.append(case)
+                    continue
                 if accepted:
                     case["firmware"] = {"outcome": "done"}
                     case["exchange"] = [{"pi": line}, {"board": f"ACK {name}"}]
@@ -423,9 +443,10 @@ def render_boundaries(spec: dict) -> str:
             out.append(f"  firmware: {_yaml_flow(case['firmware'])}")
         out.append("  exchange:")
         out += [f"    - {key}: {_yaml_scalar(value)}" for step in case["exchange"] for key, value in step.items()]
-        out.append("  python:")
-        out.append(f"    call: [{', '.join(_yaml_scalar(item) for item in case['python']['call'])}]")
-        out.append(f"    result: {_yaml_flow(case['python']['result'])}")
+        if "python" in case:
+            out.append("  python:")
+            out.append(f"    call: [{', '.join(_yaml_scalar(item) for item in case['python']['call'])}]")
+            out.append(f"    result: {_yaml_flow(case['python']['result'])}")
     out.append("")
     return "\n".join(out)
 

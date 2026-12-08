@@ -68,6 +68,10 @@ NOT_ON_HARDWARE = {
     "commands_ignored_during_startup": "has its own test, test_commands_ignored_during_startup_on_hardware",
     "connect_stamped_version": "describes a later release that stamps its version",
     "connect_legacy_firmware": "describes firmware older than v4.6.0",
+    "update_firmware_success": "would write the other firmware slot and restart the board",
+    "update_firmware_cannot_begin": "needs a board without an OTA slot",
+    "update_firmware_image_rejected": "would write the other firmware slot",
+    "update_firmware_timeout": "would write the other firmware slot",
 }
 
 # firmware bugs that make the real board differ from the transcript; strict

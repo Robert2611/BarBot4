@@ -11,6 +11,7 @@ __all__ = [
     "StrawState",
     "CleaningCycleState",
     "SingleIngredientState",
+    "FirmwareUpdateState",
 ]
 
 
@@ -36,12 +37,20 @@ from ..communication import (
     ErrorType as CommError,
     Mainboard,
     CommunicationResult,
+    FirmwareVersion,
 )
 
 MIN_IDLE_TIME_SEC = 0.1
 # pause between reads while nothing can be read (connection lost), so waiting
 # loops don't spin the bot thread
 NOTHING_READ_PAUSE_SEC = 0.1
+# after a firmware update: how long the board takes to restart before the Pi
+# connects again, and how long the Pi keeps trying until the board, done with
+# homing, answers. The board rolls back to its old firmware when no command
+# arrives within 180 s (FirmwareUpdate::CONFIRM_TIMEOUT_MS), so stay below that.
+FIRMWARE_RESTART_WAIT_SEC = 2
+FIRMWARE_RECONNECT_TIMEOUT_SEC = 120
+FIRMWARE_RECONNECT_PAUSE_SEC = 1
 
 
 class BarBotState(ABC):
@@ -633,3 +642,72 @@ class SingleIngredientState(BarBotState):
 
         # done, go back to idle
         return IdleState
+
+
+class FirmwareUpdateState(BarBotState):
+    """Install a new mainboard firmware over Bluetooth (B-038).
+
+    Sends the image, waits while the board restarts into it, connects again and
+    asks for the version until the board answers: its first command after
+    homing confirms the new image, without one the board goes back to the old
+    firmware. The progress (percent of the image sent) goes to mixing_progress.
+    """
+
+    def update(self) -> Optional[Type["BarBotState"]]:
+        """Run the whole update, then tell the user how it went"""
+        firmware = self._context.firmware_to_install
+        self._context.firmware_to_install = None
+        self._context.mixing_progress = 0
+        succeeded = self._install(firmware)
+        self._context.message = (
+            UserMessageType.FIRMWARE_UPDATE_DONE if succeeded else UserMessageType.FIRMWARE_UPDATE_FAILED
+        )
+        self._wait_for_user_input()
+        self._context.remove_message()
+        if not self._mainboard.is_connected:
+            return ConnectingState
+        # the board restarted: send the settings again
+        return StartupState if succeeded else IdleState
+
+    def _install(self, firmware) -> bool:
+        """Send the image and check the version afterwards"""
+        try:
+            image = firmware.path.read_bytes()
+        except (AttributeError, OSError):
+            logging.exception("Firmware image can't be read")
+            return False
+        logging.info("Updating the mainboard firmware from %s to %s (%i bytes)",
+                     self._mainboard.firmware_version, firmware.firmware_version or "unknown version", len(image))
+
+        def on_progress(sent: int, total: int):
+            self._context.mixing_progress = sent * 100 // total
+
+        result = self._mainboard.update_firmware(image, on_progress)
+        if not result.was_successful:
+            logging.error("Firmware update failed: %s %s", result.error.name, " ".join(result.return_parameters))
+            return False
+        # the board restarts into the new firmware
+        self._mainboard.disconnect()
+        time.sleep(FIRMWARE_RESTART_WAIT_SEC)
+        if not self._reconnect():
+            logging.error("Mainboard did not answer after the firmware update")
+            return False
+        version = str(self._mainboard.firmware_version)
+        if firmware.firmware_version is not None and version != firmware.firmware_version:
+            logging.error("Mainboard reports %s after the update, expected %s", version, firmware.firmware_version)
+            return False
+        logging.info("Mainboard firmware is now %s", version)
+        return True
+
+    def _reconnect(self) -> bool:
+        """Connect again and ask for the version until the board answers"""
+        deadline = time.time() + FIRMWARE_RECONNECT_TIMEOUT_SEC
+        while time.time() < deadline:
+            if self._mainboard.is_connected:
+                if self._mainboard.read_firmware_version():
+                    return True
+            elif self._mainboard.connect(self._config.mac_address):
+                if self._mainboard.firmware_version != FirmwareVersion(0, 0, 0):
+                    return True
+            time.sleep(FIRMWARE_RECONNECT_PAUSE_SEC)
+        return False

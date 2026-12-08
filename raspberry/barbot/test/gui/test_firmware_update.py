@@ -1,0 +1,206 @@
+"""Firmware update from the admin System screen (B-038): which versions it shows,
+when it offers the update, the confirmation, and how the update ends."""
+import json
+
+import pytest
+from PyQt5 import QtWidgets
+
+from barbot.firmware import FIRMWARE_ENV, BundledFirmware
+from barbot.gui.view.admin import AdminLogin, System
+from barbot.gui.view.general import BusyView
+from barbot.logic.communication import Command
+from barbot.logic.core.common import BarBotStateEnum, UserMessageType
+
+from .machine import Machine, use_temporary_data
+
+IMAGE = bytes(range(256)) * 20
+
+
+@pytest.fixture(name="folders")
+def fixture_folders(monkeypatch, tmp_path):
+    return use_temporary_data(monkeypatch, tmp_path)
+
+
+@pytest.fixture(name="bundle")
+def fixture_bundle(monkeypatch, tmp_path):
+    """Put a firmware next to the app; bundle(version) with None for a dev build"""
+    path = tmp_path / "mainboard_ota.bin"
+
+    def bundle(version="v4.8.0"):
+        path.write_bytes(IMAGE)
+        if version is not None:
+            path.with_suffix(".json").write_text(json.dumps({"firmware_version": version}))
+        monkeypatch.setenv(FIRMWARE_ENV, str(path))
+        return path
+    return bundle
+
+
+@pytest.fixture(name="machine_factory")
+def fixture_machine_factory(qtbot, folders):
+    machines = []
+
+    def factory(board_version=40700):
+        machine = Machine(qtbot)
+        machine.fake.set_result_for_getter(Command.GET_FIRMWARE_VERSION, board_version)
+        machines.append(machine)
+        machine.start()
+        return machine
+    yield factory
+    for machine in machines:
+        machine.stop()
+
+
+def open_system(machine):
+    machine.open_admin()
+    assert isinstance(machine.view, AdminLogin)
+    for digit in "0000":
+        machine.tap(digit)
+    machine.tap("Enter")
+    machine.tap("System")
+    assert isinstance(machine.view, System)
+
+
+def labels(machine):
+    return [label.text() for label in machine.view.findChildren(QtWidgets.QLabel)
+            if label.isVisibleTo(machine.view)]
+
+
+# --- the System screen -----------------------------------------------------------
+
+def test_the_update_from_the_system_screen(machine_factory, bundle):
+    bundle("v4.8.0")
+    machine = machine_factory(40700)
+    machine.fake.firmware_version_after_update = 40800
+    open_system(machine)
+    assert "Mainboard: v4.7.0" in labels(machine)
+    assert "Mitgeliefert: v4.8.0" in labels(machine)
+
+    machine.tap("Firmware aktualisieren")
+    question = "\n".join(labels(machine))
+    assert "Von v4.7.0 auf v4.8.0" in question
+    assert "Plattform fährt zum Start" in question
+    machine.tap("Aktualisieren")
+
+    machine.wait_until(lambda: isinstance(machine.view, BusyView))
+    texts, buttons = machine.wait_screen(UserMessageType.FIRMWARE_UPDATE_DONE)
+    assert "Die Firmware v4.8.0 ist installiert." in texts
+    machine.tap("OK")
+    machine.wait_idle()
+    assert machine.fake.updated_image == IMAGE
+    assert machine.sent(Command.UPDATE_FIRMWARE) == [f"UpdateFirmware {len(IMAGE)}"]
+
+
+def test_the_confirmation_can_be_cancelled(machine_factory, bundle):
+    bundle("v4.8.0")
+    machine = machine_factory(40700)
+    open_system(machine)
+    machine.tap("Firmware aktualisieren")
+    machine.tap("Abbrechen")
+    assert machine.buttons("Firmware aktualisieren")
+    assert machine.bot.state == BarBotStateEnum.IDLE
+    assert machine.sent(Command.UPDATE_FIRMWARE) == []
+
+
+def test_the_progress_is_shown(machine_factory, bundle, qtbot):
+    bundle("v4.8.0")
+    machine = machine_factory(40700)
+    machine.fake.script(Command.UPDATE_FIRMWARE, "ACK UpdateFirmware", f"ACK UpdateFirmware {4096}")
+    machine.bot.start_firmware_update(machine.bot.firmware_update_offer())
+    machine.wait_screen(UserMessageType.FIRMWARE_UPDATE_FAILED)
+    bars = machine.view.findChildren(QtWidgets.QProgressBar)
+    assert len(bars) == 1
+    assert bars[0].value() == 4096 * 100 // len(IMAGE)
+    machine.tap("OK")
+    machine.wait_idle()
+
+
+@pytest.mark.parametrize("bundled, board_version, expected", [
+    ("v4.8.0", 40800, "Die Firmware ist aktuell."),
+    ("v4.8.0", 40600, "Diese Firmware kann nur per USB aktualisiert werden."),
+    (False, 40700, "Mitgeliefert: keine"),
+])
+def test_no_update_offered(machine_factory, bundle, bundled, board_version, expected):
+    if bundled:
+        bundle(bundled)
+    machine = machine_factory(board_version)
+    open_system(machine)
+    assert expected in labels(machine)
+    assert not machine.buttons("Firmware aktualisieren")
+
+
+@pytest.mark.parametrize("bundled, board_version", [
+    ("v4.6.9", 40700),       # going back
+    (None, 40800),           # a dev build next to the app
+    ("v99.99.99", 999999),   # both dev builds: which one isn't known
+])
+def test_update_offered(machine_factory, bundle, bundled, board_version):
+    bundle(bundled)
+    machine = machine_factory(board_version)
+    open_system(machine)
+    if bundled is None:
+        assert "Mitgeliefert: Entwicklungsstand" in labels(machine)
+    assert machine.buttons("Firmware aktualisieren")
+
+
+# --- how the update ends -----------------------------------------------------------
+
+def run_update(machine, firmware):
+    machine.bot.start_firmware_update(firmware)
+    machine.wait_until(lambda: machine.bot.current_message in (
+        UserMessageType.FIRMWARE_UPDATE_DONE, UserMessageType.FIRMWARE_UPDATE_FAILED))
+    return machine.bot.current_message
+
+
+def test_the_old_version_after_the_restart_failed(machine_factory, bundle):
+    path = bundle("v4.8.0")
+    machine = machine_factory(40700)
+    # the board went back to its old firmware
+    assert run_update(machine, BundledFirmware(path, "v4.8.0")) == UserMessageType.FIRMWARE_UPDATE_FAILED
+    machine.wait_screen(UserMessageType.FIRMWARE_UPDATE_FAILED)
+    machine.tap("OK")
+    machine.wait_idle()
+
+
+def test_a_dev_build_counts_as_installed_whatever_it_reports(machine_factory, bundle):
+    path = bundle(None)
+    machine = machine_factory(40700)
+    machine.fake.firmware_version_after_update = 999999
+    assert run_update(machine, BundledFirmware(path)) == UserMessageType.FIRMWARE_UPDATE_DONE
+
+
+def test_an_unreadable_image_is_not_sent(machine_factory, tmp_path):
+    machine = machine_factory(40700)
+    missing = BundledFirmware(tmp_path / "missing.bin", "v4.8.0")
+    assert run_update(machine, missing) == UserMessageType.FIRMWARE_UPDATE_FAILED
+    assert machine.sent(Command.UPDATE_FIRMWARE) == []
+
+
+def test_a_board_that_does_not_come_back(machine_factory, bundle):
+    path = bundle("v4.8.0")
+    machine = machine_factory(40700)
+    machine.fake.connect = lambda identifier="": False
+    assert run_update(machine, BundledFirmware(path, "v4.8.0")) == UserMessageType.FIRMWARE_UPDATE_FAILED
+    machine.wait_screen(UserMessageType.FIRMWARE_UPDATE_FAILED)
+    machine.tap("OK")
+    machine.wait_until(lambda: machine.bot.state == BarBotStateEnum.CONNECTING)
+
+
+def test_a_board_that_answers_only_after_homing(machine_factory, bundle):
+    path = bundle("v4.8.0")
+    machine = machine_factory(40700)
+    machine.fake.firmware_version_after_update = 40800
+    # first connect while homing: GetFirmwareVersion is ignored (3 tries), then once more
+    ignored = ("STATUS IDLE", "STATUS IDLE")
+    for _ in range(4):
+        machine.fake.script(Command.GET_FIRMWARE_VERSION, *ignored)
+    assert run_update(machine, BundledFirmware(path, "v4.8.0")) == UserMessageType.FIRMWARE_UPDATE_DONE
+
+
+def test_no_update_while_busy(machine_factory, bundle):
+    path = bundle("v4.8.0")
+    machine = machine_factory(40700)
+    machine.bot._is_transitioning = True
+    machine.bot.start_firmware_update(BundledFirmware(path, "v4.8.0"))
+    machine.bot._is_transitioning = False
+    assert machine.bot._next_state_by_class is None
+    assert machine.bot.state == BarBotStateEnum.IDLE

@@ -8,7 +8,8 @@ protocol code is refactored (B-017). Only change a transcript when the protocol
 is changed on purpose.
 
 How a transcript is played:
-- `pi` lines are sent with "\\r\\n", `pi_raw` bytes one by one. They reach the
+- `pi` lines are sent with "\\r\\n", `pi_raw` bytes one by one, `pi_data`
+  (UpdateFirmware's image) as one block. They reach the
   firmware when the next answer is due, so a heartbeat recorded before the
   answer can still go out first (it was already on its way).
 - `board: STATUS ...` means 300 ms passed without anything being sent.
@@ -166,6 +167,8 @@ def configure(firmware: Firmware, case):
     settings = case.get("firmware", {})
     if settings.get("started") is False:
         firmware.run("started 0")
+    if settings.get("update_begin_fails"):
+        firmware.run("update_begin_fails")
     outcome = settings.get("outcome")
     if isinstance(outcome, dict):
         firmware.run(f"outcome error {outcome['error']} {outcome['param']}")
@@ -207,6 +210,9 @@ def replay(firmware: Firmware, exchange):
             continue
         if "pi_raw" in step:
             pending.append((step["pi_raw"].encode(), True))
+            continue
+        if "pi_data" in step:
+            pending.append((str(step["pi_data"]).encode(), False))
             continue
         expected = str(step["board"])
         if not sent:
@@ -290,3 +296,63 @@ def test_abort_only_counts_when_it_reaches_the_state_machine(harness):
     finally:
         firmware.close()
     assert any("ABORT never reached" in error for error in errors), errors
+
+
+def spec_value(name):
+    """A firmware_update value of protocol/protocol.yaml"""
+    with open(REPO_ROOT / "protocol" / "protocol.yaml", encoding="utf-8") as file:
+        return yaml.safe_load(file)["firmware_update"][name]
+
+
+def test_update_firmware_writes_an_image_of_several_chunks(harness):
+    """Every chunk is acknowledged with the bytes so far, the board writes exactly
+    the bytes sent (the \\n after the command's \\r is not part of the image), and
+    it restarts after DONE"""
+    chunk = spec_value("chunk_size")
+    image = bytes(range(256)) * ((2 * chunk + 100) // 256 + 1)
+    image = b"\n" + image[: 2 * chunk + 99]  # an image may start with \n itself
+    exchange = [{"pi": f"UpdateFirmware {len(image)}"}, {"board": "ACK UpdateFirmware"}]
+    for start in range(0, len(image), chunk):
+        part = image[start:start + chunk]
+        exchange.append({"pi_data": part.decode("latin-1")})
+        exchange.append({"board": f"ACK UpdateFirmware {start + len(part)}"})
+    exchange.append({"board": "DONE UpdateFirmware"})
+
+    firmware = Firmware(harness)
+    try:
+        # pi_data is encoded as UTF-8 by replay(), so feed the bytes directly here
+        sent = []
+        sent += firmware.run(f"feed {(exchange[0]['pi'] + chr(13) + chr(10)).encode().hex()}")
+        sent += firmware.run("step 1")
+        for start in range(0, len(image), chunk):
+            firmware.run(f"feed {image[start:start + chunk].hex()}")
+            sent += firmware.run("step 1")
+        written = bytes.fromhex(firmware.run("written")[0])
+        restarting = firmware.run("restarting")[0]
+    finally:
+        firmware.close()
+    expected = [step["board"] for step in exchange if "board" in step]
+    assert sent == expected
+    assert firmware.failures == []
+    assert written == image
+    assert restarting == "1"
+
+
+def test_update_firmware_drops_what_still_arrives_after_an_error(harness):
+    """After the image check failed, the rest of a chunk the Pi was still sending
+    is not read as command lines"""
+    firmware = Firmware(harness)
+    try:
+        firmware.run("outcome error 44 9")
+        sent = firmware.run(f"feed {'UpdateFirmware 3'.encode().hex()}0d0a")
+        sent += firmware.run("step 1")
+        sent += firmware.run(f"feed {b'abc'.hex()}")
+        sent += firmware.run("step 1")
+        # bytes that look like a command, still arriving right after the ERROR
+        sent += firmware.run(f"feed {b'Move 100' .hex()}0d")
+        sent += firmware.run("step 1")
+        restarting = firmware.run("restarting")[0]
+    finally:
+        firmware.close()
+    assert sent == ["ACK UpdateFirmware", "ACK UpdateFirmware 3", "ERROR UpdateFirmware 44 9"]
+    assert restarting == "0"
