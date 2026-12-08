@@ -8,7 +8,6 @@ import traceback
 import threading
 import signal
 import os
-from datetime import datetime
 from types import TracebackType
 import psutil
 
@@ -16,6 +15,7 @@ from PyQt5 import QtWidgets
 from PyQt5.QtCore import QTimer
 
 from .gui import MainWindow
+from .logging_setup import setup_logging
 
 from .logic import BarBot, Mainboard
 from .logic.recipes import RecipeCollection
@@ -23,28 +23,6 @@ from .logic.config import log_directory, BarBotConfig, PortConfiguration
 from .logic.communication import MainboardConnectionBluetooth
 from .logic.communication import MainboardConnectionMockup
 
-
-def setup_logging(enable_log_to_stdout: bool):
-    exception_file_path = os.path.join(
-        log_directory,
-        datetime.now().strftime("#Exception %Y-%m-%d %H-%M-%S.txt")
-    )
-    log_file_path = os.path.join(
-        log_directory,
-        datetime.now().strftime("BarBot %Y-%m-%d %H-%M-%S.log")
-    )
-    logging.getLogger().handlers.clear()
-    logging.basicConfig(
-        filename=log_file_path,
-        filemode='w',
-        level=logging.DEBUG,
-        format='%(asctime)s %(levelname)s\t%(message)s'
-    )
-    if enable_log_to_stdout:
-        handler = logging.StreamHandler(sys.stdout)
-        handler.setFormatter(logging.Formatter('%(asctime)s %(levelname)s\t%(message)s'))
-        logging.getLogger().addHandler(handler)
-    return log_file_path, exception_file_path
 
 def handle_exception_factory(exception_file_path):
     def handle_exception(exc_type, exc_value, exc_traceback):
@@ -78,8 +56,8 @@ def setup_sigint(app):
             app.quit()
     signal.signal(signal.SIGINT, sigint_handler)
 
-def run(is_demo: bool, enable_log_to_stdout: bool):
-    _, exception_file_path = setup_logging(enable_log_to_stdout)
+def run(is_demo: bool, force_console_log: bool = False):
+    _, exception_file_path = setup_logging(log_directory, force_console=force_console_log)
     logging.info("<<<<<<BarBot started>>>>>>")
     logging.info("--------------------------")
 
@@ -108,21 +86,16 @@ def run(is_demo: bool, enable_log_to_stdout: bool):
 def main():
     parser = argparse.ArgumentParser(description="BarBot")
     parser.add_argument('--demo', action='store_true', help='Run in demo mode')
-    parser.add_argument('--log', action='store_true', help='Enable logging to stdout')
+    parser.add_argument(
+        '--log', action='store_true',
+        help='Log to stdout even when it is not a terminal (it always does on a terminal)'
+    )
     args = parser.parse_args()
 
-    is_demo = args.demo
-    enable_log_to_stdout = args.log
+    # the console script's name picks the demo mode
+    is_demo = args.demo or 'barbot-demo' in os.path.basename(sys.argv[0])
 
-    # Override based on script name for backward compatibility with console scripts
-    script_name = os.path.basename(sys.argv[0])
-    if 'barbot-demo' in script_name:
-        is_demo = True
-        enable_log_to_stdout = True
-    elif 'barbot-with-log' in script_name:
-        enable_log_to_stdout = True
-
-    run(is_demo=is_demo, enable_log_to_stdout=enable_log_to_stdout)
+    run(is_demo=is_demo, force_console_log=args.log)
 
 if __name__ == "__main__":
     main()

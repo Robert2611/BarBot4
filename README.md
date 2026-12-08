@@ -68,9 +68,8 @@ An editable installation lists an "Editable project location"; otherwise "Versio
 
 ### Running BarBot Manually
 The commands are installed into `~/barbot-venv/bin/`, which is not on your `PATH`. Call them with their full path, or activate the environment first (`source ~/barbot-venv/bin/activate`):
-- `~/barbot-venv/bin/barbot`: Start the standard interface.
+- `~/barbot-venv/bin/barbot`: Start the standard interface. Started from a terminal, it also logs there in color; the log file in `~/.config/barbot/log/` is always written.
 - `~/barbot-venv/bin/barbot-demo`: Start in demo mode (uses mockup hardware for testing).
-- `~/barbot-venv/bin/barbot-with-log`: Start with console logging enabled.
 
 The mainboard accepts only one Bluetooth connection: close the app the autostart started before you start a second one.
 

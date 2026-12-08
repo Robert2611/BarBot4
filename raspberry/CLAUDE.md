@@ -16,7 +16,7 @@ barbot-demo                                      # run the GUI against the mocku
 
 - **Version:** `barbot.logic.version` is the installed package's version (`importlib.metadata`), which setuptools-scm computes from git when the package is built. An editable install keeps the version it had when it was installed. Install modes and dev builds: "Releases" in the root `CLAUDE.md`.
 - **Bundled firmware:** `barbot.firmware.bundled_firmware()` finds the mainboard firmware that came with the package (`barbot/firmware/mainboard_ota.bin` and `.json`, put into the release wheel by `ci/build_wheel.py`, not in git) or `BARBOT_FIRMWARE`. Without a `.json` its version is unknown (a development build).
-- **Entry points:** `barbot`, `barbot-with-log` and `barbot-demo` all start `barbot.__main__:main`. The script name picks the mode (`--demo` and `--log` work too). `barbot-tools` is a CLI helper, and `barbot-setup` (`barbot/setup.py`) creates the data folders and copies the standard recipes into them.
+- **Entry points:** `barbot` and `barbot-demo` both start `barbot.__main__:main`. The script name picks the demo mode (`--demo` works too). `barbot-tools` is a CLI helper, and `barbot-setup` (`barbot/setup.py`) creates the data folders and copies the standard recipes into them.
 
 ## Architecture
 
@@ -57,7 +57,7 @@ barbot-demo                                      # run the GUI against the mocku
 - **Config, ports and orders:** `BarBotConfig.load()`, `PortConfiguration.load()` and the party statistics never raise on a broken file. Broken YAML, a wrong top-level type, values of the wrong kind, unknown ports or ingredients, and broken order entries are logged as warnings and fall back to the default or are skipped. A broken `config.yaml` or `ports.yaml` is not overwritten at startup; only a missing one is written with defaults. `test_config_files.py`, `test_party_files.py` and `test_recipe_names.py` cover this.
 - **Hypothesis:** the round-trip tests use Hypothesis. `conftest.py` loads a derandomized profile, so every run checks the same examples and the coverage gate stays deterministic.
 - **Recipe dates:** `created` is normally a YAML timestamp with a four-digit year, and the app always saves it that way. Text dates are accepted too: ISO text, and hand-written two-digit years (`24-05-17 10:59:49` = 2024-05-17). `RecipeCollection.load()` rewrites such a `created:` line in the user's own recipe files to the four-digit form (`fix_date_format=True`). It never rewrites fixed recipes or any other folder, so tests reading `recipe-collections/` don't change the repo. `test_recipe_files.py` covers this, including every shipped recipe.
-- **Logs:** written to `~/.config/barbot/log/`. Uncaught exceptions also go to a `#Exception …txt` file there.
+- **Logs:** always written to `~/.config/barbot/log/` (`barbot/logging_setup.py`). When stdout is a terminal they also go there, colored by level (`NO_COLOR` turns the color off); the autostart has no terminal, so it only writes the file. `--log` logs to stdout even when it is a pipe. Uncaught exceptions also go to a `#Exception …txt` file in the log folder.
 
 ## Hardware replay (real mainboard)
 
