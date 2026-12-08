@@ -14,7 +14,7 @@
 #define PROTOCOL_CMD_ABORT "ABORT"
 
 // --- UpdateFirmware: acknowledged every CHUNK_SIZE bytes, ended by a pause of TIMEOUT_MS
-#define PROTOCOL_FIRMWARE_UPDATE_CHUNK_SIZE 4096
+#define PROTOCOL_FIRMWARE_UPDATE_CHUNK_SIZE 448
 #define PROTOCOL_FIRMWARE_UPDATE_TIMEOUT_MS 3000UL
 
 // Do: Test command, finishes after the given time.

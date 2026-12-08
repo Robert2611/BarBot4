@@ -6,7 +6,7 @@ from typing import Callable, Optional
 
 from .base import MainboardConnection
 from ..common import ABORT, COMMANDS, BoardType, Command
-from ..protocol_spec import FIRMWARE_UPDATE_CHUNK_SIZE
+from ..protocol_spec import FIRMWARE_UPDATE_CHUNK_SIZE, FIRMWARE_UPDATE_RECEIVE_BUFFER
 
 
 # script items besides answer lines (see MainboardConnectionMockup.script)
@@ -92,6 +92,8 @@ class MainboardConnectionMockup(MainboardConnection):
         self._update_size = 0
         self._update_received = bytearray()
         self._update_acks: deque = deque()
+        # bytes the Pi has read an ACK for, the rest waits in the receive buffer
+        self._update_acknowledged = 0
         self._restarting = False
 
     @property
@@ -191,7 +193,8 @@ class MainboardConnectionMockup(MainboardConnection):
             self._was_ack_sent = True
             return f"ACK {self._current_command}"
         if self._update_acks:
-            return f"ACK {self._current_command} {self._update_acks.popleft()}"
+            self._update_acknowledged = self._update_acks.popleft()
+            return f"ACK {self._current_command} {self._update_acknowledged}"
         if len(self._update_received) < self._update_size:
             self.clock.sleep(0.3)
             return f"STATUS {self._current_command}"
@@ -225,11 +228,14 @@ class MainboardConnectionMockup(MainboardConnection):
 
     def send_data(self, data: bytes):
         """Receive raw bytes; while UpdateFirmware runs, acknowledge every full
-        chunk and the last byte as the firmware does"""
+        chunk and the last byte as the firmware does. Like the board's Bluetooth
+        stack, it drops what doesn't fit in the receive buffer: bytes sent
+        without an acknowledgement read for them"""
         self.sent_data.extend(data)
         if self._current_command != Command.UPDATE_FIRMWARE:
             return
-        for byte in data:
+        room = FIRMWARE_UPDATE_RECEIVE_BUFFER - (len(self._update_received) - self._update_acknowledged)
+        for byte in data[:room]:
             if len(self._update_received) >= self._update_size:
                 break
             self._update_received.append(byte)
@@ -257,6 +263,7 @@ class MainboardConnectionMockup(MainboardConnection):
             self._update_size = int(line_items[1])
             self._update_received = bytearray()
             self._update_acks.clear()
+            self._update_acknowledged = 0
         script = self._scripts.get(self._current_command)
         if script:
             self._scripted_lines = deque(script.popleft())
