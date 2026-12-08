@@ -6,13 +6,18 @@ GIT_REPO="Robert2611/BarBot4"
 PYTHON_PACKAGE_DIR="raspberry"
 VENV_PATH="$HOME/barbot-venv"
 VERBOSE=false
+# which GitHub release to install (B-040): the latest release, or with --dev
+# the "dev" prerelease, a build of master started by hand in GitHub Actions
+RELEASE="latest"
 
 # --- Argument Parsing ---
 for arg in "$@"; do
     case $arg in
         -v|--verbose)
         VERBOSE=true
-        shift
+        ;;
+        --dev)
+        RELEASE="tags/dev"
         ;;
     esac
 done
@@ -74,14 +79,33 @@ install_barbot() {
     if [ -f "pyproject.toml" ] && grep -q 'name = "barbot"' pyproject.toml && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         log "  - Development mode detected: Installing from local source..."
         "$VENV_PATH/bin/pip" install -e . > "$REDIRECT" 2>&1
-    else
-        log "  - Release mode: Installing latest release from GitHub..."
-        LATEST_TAG=$(curl -s "https://api.github.com/repos/$GIT_REPO/releases/latest" | grep -Po '"tag_name": "\K.*?(?=")')
-        [ -z "$LATEST_TAG" ] && LATEST_TAG="master"
-        
-        log "  - Installing version $LATEST_TAG..."
-        "$VENV_PATH/bin/pip" install --upgrade "git+https://github.com/$GIT_REPO.git@$LATEST_TAG#subdirectory=$PYTHON_PACKAGE_DIR" > "$REDIRECT" 2>&1
+        log "  - Mainboard firmware: copy your build to barbot/firmware/mainboard_ota.bin"
+        return
     fi
+
+    # The release's wheel holds the Pi software and the mainboard firmware
+    # built from the same commit, with the version written in.
+    local release_json wheel_url tag
+    if ! release_json=$(curl -fsSL "https://api.github.com/repos/$GIT_REPO/releases/$RELEASE"); then
+        if [ "$RELEASE" = "tags/dev" ]; then
+            error "There is no dev build yet: run the 'Raspberry Archive' workflow on master in GitHub Actions."
+        fi
+        error "Could not read the release '$RELEASE' from GitHub."
+    fi
+    tag=$(echo "$release_json" | grep -Po '"tag_name": "\K.*?(?=")' | head -n 1)
+    wheel_url=$(echo "$release_json" | grep -Po '"browser_download_url": "\K[^"]*\.whl(?=")' | head -n 1)
+
+    if [ -n "$wheel_url" ]; then
+        log "  - Installing $(basename "$wheel_url") from release $tag..."
+        "$VENV_PATH/bin/pip" install "$wheel_url" > "$REDIRECT" 2>&1
+    elif [ "$RELEASE" = "latest" ] && [ -n "$tag" ]; then
+        # releases before B-040 have no wheel: build it from the tagged source
+        log "  - Installing version $tag from source (this release has no wheel)..."
+        "$VENV_PATH/bin/pip" install --upgrade "git+https://github.com/$GIT_REPO.git@$tag#subdirectory=$PYTHON_PACKAGE_DIR" > "$REDIRECT" 2>&1
+    else
+        error "The release '$RELEASE' has no barbot wheel."
+    fi
+    log "  - Installed barbot $("$VENV_PATH/bin/python3" -c 'from importlib.metadata import version; print(version("barbot"))')"
 }
 
 configure_system() {

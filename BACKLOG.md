@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-040 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-041 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -124,18 +124,22 @@ Release files (no special steps for whoever flashes by hand):
   even after OTA updates. Not one image merged at `0x0`, as first planned:
   `merge_bin` fills the gap over `nvs` (`0x9000`) with `0xff`, and the
   Bluetooth stack keeps the Pi's pairing there.
-- `mainboard_ota.bin`, its own release asset next to `firmware.zip` and
-  `install.sh`: only the firmware (`firmware.bin`), for the Pi. Both come from
-  the same build in the release workflow.
+- For the Pi, the firmware alone (`firmware.bin`) goes into the release wheel
+  as `barbot/firmware/mainboard_ota.bin` with its version and commit (B-040),
+  instead of a release asset of its own as first planned. Both come from the
+  same build in the release workflow.
 
 OTA: new commands in `protocol/protocol.yaml` (with `since`), e.g.
 `OtaBegin <size>`, after which the board reads exactly `<size>` raw bytes and
 acknowledges every few KB (the text protocol's 60-character lines would take
 about 15 minutes), then `OtaEnd`. Only accepted while idle. The board restarts,
-homes, and marks the image valid once the Pi has reconnected. The Pi downloads
-`mainboard_ota.bin` of its own release and offers "Firmware aktualisieren" in
-the admin System screen when the board's version is older, gated by the
-generated `supports_ota_command`.
+homes, and marks the image valid once the Pi has reconnected. The Pi takes the
+firmware that came with its own package (`barbot.firmware.bundled_firmware()`,
+B-040) and offers "Firmware aktualisieren" in the admin System screen when the
+board's version differs from it (not only when it is older: a dev build reports
+`v99.99.99`, and going back must be possible), showing both versions, gated by
+the generated `supports_ota_command`. A dev firmware's version alone doesn't
+tell which build it is, so the firmware should also report its commit.
 
 Pitfalls:
 - Every machine needs one USB flash with the new `flash.bat` and merged image
@@ -144,9 +148,33 @@ Pitfalls:
 - The board homes after the restart, so the platform moves; the GUI must say so.
 - The extension boards (AVR, no bootloader) are out of scope.
 
-**Done when:** the release ships the four mainboard flash files (written by `flash.bat`) and `mainboard_ota.bin`, the Pi can update the mainboard over Bluetooth from the admin screen, a broken or interrupted image leaves the old firmware running, `flash.bat` still works after an OTA update, the new commands have success and failure transcript cases and mockup support, and an update has been run once on the real machine.
+**Done when:** the release ships the four mainboard flash files (written by `flash.bat`) and the wheel with the firmware (B-040), the Pi can update the mainboard over Bluetooth from the admin screen, a broken or interrupted image leaves the old firmware running, `flash.bat` still works after an OTA update, the new commands have success and failure transcript cases and mockup support, and an update has been run once on the real machine.
 
-**Status (2026-12-08):** the release files are done (part 1): `firmware/mainboard/release_images.py` collects them and fails the build when `flash.bat`'s offsets differ from PlatformIO's or would overwrite `nvs`; the release workflow zips them and publishes `mainboard_ota.bin`. Not yet run: `flash.bat` with the new files on Windows (needs the machine). Open: the OTA commands, the Pi side, and the run on the real machine.
+**Status (2026-12-08):** the release files are done (part 1): `firmware/mainboard/release_images.py` collects them and fails the build when `flash.bat`'s offsets differ from PlatformIO's or would overwrite `nvs`; the release workflow zips them. The firmware for the Pi is in the wheel (B-040). Not yet run: `flash.bat` with the new files on Windows (needs the machine). Open: the OTA commands, the Pi side, and the run on the real machine.
+
+## B-040: Install and update the Pi with the matching firmware
+**Area:** raspberry, CI · **Priority:** medium · **For:** B-038
+
+Agreed on 2026-12-08. Three ways to run the Pi software, each with the
+mainboard firmware built from the same commit:
+- **Release** (users): `install.sh` installs the wheel of the latest release.
+- **Dev build** (the developer, most of the time): "Run workflow" of the
+  release workflow on `master` replaces the prerelease `dev`;
+  `install.sh --dev` installs its wheel. `master` is the only development branch.
+- **Editable** (rare): `install.sh` in a git checkout, `pip install -e .`; the
+  firmware is a `firmware.bin` copied to `barbot/firmware/mainboard_ota.bin`
+  or named by `BARBOT_FIRMWARE`.
+
+The version comes from git with setuptools-scm (`4.8.0` at a tag, `4.8.1.dev3`
+after it; no `+g<commit>`, which GitHub would mangle in an asset name). Before,
+`pyproject.toml` said `4.4.3` in every release (the workflow changed it only
+in its own checkout) and the admin screen showed "Version: None" (it read a
+`version.txt` nothing created). The wheel built from source also lacked the GUI
+assets (`barbot/gui/asset/`), which setuptools-scm now includes.
+
+**Done when:** the release workflow publishes the wheel with the firmware, the dev prerelease can be built from `master` by hand, `install.sh` installs a release, a dev build and an editable checkout, the admin screen shows the real version, and a release and a dev build have been installed once on the Pi.
+
+**Status (2026-12-08):** implemented: setuptools-scm, `barbot/firmware/` (`bundled_firmware()`), `ci/build_wheel.py` (also run by CI on every PR), the workflow's dev prerelease, `install.sh --dev` with a fallback to the source install for releases without a wheel. Checked here: the workflow's own steps for a release (simulated tag `v4.8.0`) and a dev build, installing and switching wheels with pip, and `install.sh`'s release parsing against the GitHub API. Open: the first dev build in GitHub Actions, and installing a release and a dev build on the Pi.
 
 ## B-039: Firmware updates for the extension boards over I2C
 **Area:** firmware · **Priority:** low

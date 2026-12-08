@@ -1,29 +1,27 @@
 name: Raspberry Archive
+# A tag v<x.y.z> publishes the release (B-040: a wheel with the Pi software and
+# the mainboard firmware built from the same commit, plus firmware.zip for USB).
+# Started by hand on master, the same build replaces the "dev" prerelease,
+# which `install.sh --dev` installs. releases/latest never returns a prerelease.
 on:
   push:
     tags:
-      - '*'
+      - 'v*'
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   release:
+    # a dev build is always of master
+    if: github.event_name == 'push' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    env:
+      IS_DEV: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
     - uses: actions/checkout@v5
-    - name: Set pyproject.toml and firmware version from tag
-      run: |
-        REF_NAME="${GITHUB_REF##*/}"
-
-        if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-          VERSION="${REF_NAME#v}"  # Strip leading 'v' if present
-        else
-          VERSION="0.0.0-dev+${REF_NAME}"  # Or use commit hash for uniqueness
-        fi
-
-        echo "🔧 Setting version to $VERSION in pyproject.toml..."
-        sed -i "s/^version *= *\".*\"/version = \"$VERSION\"/" raspberry/pyproject.toml
-
-        # the mainboard reports this via GetFirmwareVersion, expected format: v<major>.<minor>.<patch>
-        echo "🔧 Setting firmware version to v$VERSION in firmware/shared/Version.h..."
-        echo "#define FIRMWARE_VERSION \"v$VERSION\"" > firmware/shared/Version.h
+      with:
+        # setuptools-scm needs the history and the tags for the version
+        fetch-depth: 0
     - name: Set up Python
       uses: actions/setup-python@v6
       with:
@@ -31,15 +29,49 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install platformio==6.2.0
+        pip install platformio==6.2.0 "setuptools-scm>=8"
+    - name: Versions
+      working-directory: raspberry
+      run: |
+        # Nothing tracked by git may change before the wheel is built: a dirty
+        # tree makes setuptools-scm count past the tag ("4.8.1.dev0").
+        BARBOT_VERSION=$(python -m setuptools_scm)
+        if [ "$IS_DEV" = "true" ]; then
+          # dev firmware keeps the placeholder of firmware/shared/Version.h
+          FIRMWARE_VERSION=$(grep -Po '#define FIRMWARE_VERSION "\K[^"]+' ../firmware/shared/Version.h)
+          EXPECT_VERSION=""
+        else
+          # the mainboard reports this via GetFirmwareVersion, format v<major>.<minor>.<patch>
+          FIRMWARE_VERSION="$GITHUB_REF_NAME"
+          EXPECT_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$BARBOT_VERSION" != "$EXPECT_VERSION" ]; then
+            echo "::error::setuptools-scm finds version $BARBOT_VERSION for the tag $GITHUB_REF_NAME"
+            exit 1
+          fi
+        fi
+        echo "barbot $BARBOT_VERSION, mainboard firmware $FIRMWARE_VERSION"
+        echo "BARBOT_VERSION=$BARBOT_VERSION" >> "$GITHUB_ENV"
+        echo "FIRMWARE_VERSION=$FIRMWARE_VERSION" >> "$GITHUB_ENV"
+        echo "EXPECT_VERSION=$EXPECT_VERSION" >> "$GITHUB_ENV"
     - name: Build mainboard firmware
       run: |
         cd firmware/mainboard/
-        platformio run
+        if [ "$IS_DEV" = "true" ]; then
+          platformio run
+        else
+          # stamped by a build flag, not by editing Version.h (see "Versions")
+          PLATFORMIO_BUILD_FLAGS="-DFIRMWARE_VERSION=\\\"$FIRMWARE_VERSION\\\"" platformio run
+        fi
+        grep -q "$FIRMWARE_VERSION" .pio/build/esp32dev/firmware.bin \
+          || { echo "::error::firmware.bin doesn't report $FIRMWARE_VERSION"; exit 1; }
         # the files flash.bat writes (collected and checked by release_images.py)
         cp .pio/build/esp32dev/release/*.bin ../
-        # the firmware alone, a release asset of its own for updates over Bluetooth (B-038)
-        cp .pio/build/esp32dev/firmware.bin ../../mainboard_ota.bin
+    - name: Build the wheel with the mainboard firmware
+      working-directory: raspberry
+      run: |
+        python ci/build_wheel.py --firmware ../firmware/mainboard/.pio/build/esp32dev/firmware.bin \
+          --firmware-version "$FIRMWARE_VERSION" --commit "$GITHUB_SHA" --out dist \
+          ${EXPECT_VERSION:+--expect-version "$EXPECT_VERSION"}
     - name: Build balance firmware
       run: |
         cd firmware/balance/
@@ -79,7 +111,26 @@ jobs:
         zip firmware.zip flash.bat
         cp firmware.zip ../firmware.zip
     - name: Upload Release
+      if: env.IS_DEV != 'true'
       uses: ncipollo/release-action@v1
       with:
-        artifacts: raspberry/install.sh, firmware.zip, mainboard_ota.bin
+        artifacts: raspberry/install.sh, firmware.zip, raspberry/dist/*.whl
+        token: ${{ secrets.GITHUB_TOKEN }}
+    - name: Move the dev tag to this commit
+      if: env.IS_DEV == 'true'
+      run: |
+        git tag -f dev
+        git push -f origin refs/tags/dev
+    - name: Upload dev prerelease
+      if: env.IS_DEV == 'true'
+      uses: ncipollo/release-action@v1
+      with:
+        tag: dev
+        name: Entwicklungsversion (master)
+        body: "Development build of master at ${{ github.sha }}, barbot ${{ env.BARBOT_VERSION }}. Not for users: install with `install.sh --dev`."
+        prerelease: true
+        makeLatest: false
+        allowUpdates: true
+        removeArtifacts: true
+        artifacts: raspberry/install.sh, firmware.zip, raspberry/dist/*.whl
         token: ${{ secrets.GITHUB_TOKEN }}

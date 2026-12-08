@@ -106,7 +106,7 @@ class Overview(AdminView):
         wrapper.layout().addWidget(QtWidgets.QWidget(), row, 0)
 
     def _add_version_label(self):
-        version_label = QtWidgets.QLabel(f"Version: {barbot_version}")
+        version_label = QtWidgets.QLabel(f"Version: {barbot_version or 'unbekannt'}")
         self._content.layout().addWidget(version_label)
 
     def _set_weight_label(self, weight):
