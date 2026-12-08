@@ -31,37 +31,55 @@ For ease of setup, pre-compiled firmware binaries are automatically generated an
 1. Download the `firmware.zip` from the latest release.
 2. Extract the archive on a Windows PC.
 3. Run `flash.bat` and follow the on-screen instructions to flash your Mainboard (ESP32) or sub-modules (Atmega328p).
-   - *Note: Flashing scripts for Linux/macOS users can be found in the `/firmware` directory.*
+   - *Note: there is no script for Linux/macOS. `flash.bat` shows the `esptool` and `avrdude` commands to run there.*
 
 ### 2. Pi Software Installation
 The easiest way to set up the BarBot software on a fresh Raspberry Pi OS is to use the automated install script:
 
 ```bash
+cd ~
 curl -sSL https://raw.githubusercontent.com/Robert2611/BarBot4/master/raspberry/install.sh | bash
 ```
 
 This script handles dependencies, virtual environment setup, and system configuration. **It also configures the application to start automatically on boot**, so there is no need to run it manually after the initial setup. Run it again to update to the latest release; the release includes the matching mainboard firmware.
 
-To install the latest development build of `master` instead (built by hand in GitHub Actions, not for regular use):
+#### Installation modes
+`install.sh` knows three modes. All of them install into the same virtual environment, `~/barbot-venv`, which the autostart uses. **The last installation wins**, and you can switch between the modes at any time by running the script again. Recipes, settings and orders in `~/.config/barbot/` are kept.
+
+| Mode | For | Command |
+|---|---|---|
+| Release | everyone | `curl -sSL https://raw.githubusercontent.com/Robert2611/BarBot4/master/raspberry/install.sh \| bash` |
+| Development build | testing the current `master` | `curl -sSL https://raw.githubusercontent.com/Robert2611/BarBot4/master/raspberry/install.sh \| bash -s -- --dev` |
+| Editable | changing the code on the Pi | `cd ~/BarBot4/raspberry && ./install.sh` (in a git checkout) |
+
+- **Release:** the latest [release](https://github.com/Robert2611/BarBot4/releases), with the mainboard firmware built from the same commit.
+- **Development build:** the prerelease `dev`, a build of `master`. It only exists after someone started it in GitHub Actions ("Raspberry Archive" → "Run workflow" on `master`); run it again there to get a newer one. Its version counts the commits since the last release, e.g. `4.8.1.dev3`.
+- **Editable:** runs the code of your checkout, so changes take effect on the next start. The script picks this mode whenever it is run inside `raspberry/` of a git checkout, so run the other two from another folder, e.g. your home folder. There is no bundled mainboard firmware: copy a `firmware.bin` you built with PlatformIO (`firmware/mainboard/.pio/build/esp32dev/firmware.bin`) to `raspberry/barbot/firmware/mainboard_ota.bin`, or point the environment variable `BARBOT_FIRMWARE` at it. The version is computed from git when you install; if it shows `0.0.0`, run `git fetch --tags` and install again.
+
+**Which one is active?** The admin screen shows the version, or run:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Robert2611/BarBot4/master/raspberry/install.sh | bash -s -- --dev
+~/barbot-venv/bin/pip show barbot
 ```
+
+An editable installation lists an "Editable project location"; otherwise "Version" names the release or development build.
 
 ## 🛠️ Development
 
-If you are developing for BarBot4 or need to run it manually for testing, you can use the following commands:
-
 ### Running BarBot Manually
-- `barbot`: Start the standard interface.
-- `barbot-demo`: Start in demo mode (uses mockup hardware for testing).
-- `barbot-with-log`: Start with console logging enabled.
+The commands are installed into `~/barbot-venv/bin/`, which is not on your `PATH`. Call them with their full path, or activate the environment first (`source ~/barbot-venv/bin/activate`):
+- `~/barbot-venv/bin/barbot`: Start the standard interface.
+- `~/barbot-venv/bin/barbot-demo`: Start in demo mode (uses mockup hardware for testing).
+- `~/barbot-venv/bin/barbot-with-log`: Start with console logging enabled.
 
-### Local Installation
-To install the package in editable mode from the repository:
+The mainboard accepts only one Bluetooth connection: close the app the autostart started before you start a second one.
+
+### Development on a PC
+To work on the code without the Pi, install the package in editable mode with the test tools, in a virtual environment of your choice:
 ```bash
 cd raspberry
-pip install -e .
+pip install -e ".[dev]"
+QT_QPA_PLATFORM=offscreen python -m pytest -q
 ```
 
 ## 📂 Project Structure
