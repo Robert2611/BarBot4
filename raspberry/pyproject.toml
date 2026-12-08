@@ -30,6 +30,8 @@ dev = ["pytest", "pytest-qt", "pytest-cov", "hypothesis"]
 
 [tool.setuptools.packages.find]
 where = ["."]
+# tools/ holds developer scripts (make_gui_assets.py), not part of the app
+exclude = ["tools", "tools.*"]
 
 [tool.setuptools]
 include-package-data = true

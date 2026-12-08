@@ -13,7 +13,6 @@ class Statistics(UserView):
         self._content.setLayout(QtWidgets.QVBoxLayout())
         self._fixed_content.setLayout(QtWidgets.QVBoxLayout())
 
-        self._add_title_to_fixed_content("Statistik")
         self._add_date_selector()
         self._add_dummy_widget_to_content()
         self._add_statisctics_container()

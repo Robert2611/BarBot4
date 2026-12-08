@@ -45,7 +45,10 @@ barbot-demo                                      # run the GUI against the mocku
   - `main_window.py`: holds the main window.
   - `view/{user,admin,general}/`: one `View` subclass per screen. Screens switch through `switch_view_trigger`.
   - `controls/`: custom touch widgets (keyboard, numpad, list selector, …).
-  - `asset/`: holds the icons and the `main.qss` stylesheet.
+  - `asset/`: holds the icons, the bundled Inter font (`fonts/`, loaded by `common.load_fonts()`) and the `main.qss` stylesheet.
+  - **Look (B-044):** the machine's front: brushed steel with black 3D printed parts. Controls are dark, slightly see-through plastic, with no color accent; the main action of a page is the same plastic, darker and bold (class `PrimaryButton`). The header is a lighter steel plate with the logo and the navigation engraved into it (`common.engrave()`). Views style widgets through their `class` property (`NavButton`, `RecipeCard`, `PrimaryButton`, …), not inline styles.
+  - **Navigation:** `UserView` marks the button of the page shown (`active` property, underlined), `_set_current_navigation_item()` changes it (editing a recipe marks none). Pages in the navigation don't repeat their name as a title; pages outside it (ordering, editing, admin) keep theirs. `test_look.py` covers this and checks that every image and font exists.
+  - **Images:** `Background.png`, the checkboxes and the light icons are made by `tools/make_gui_assets.py` (needs Pillow). Run it again after changing it, and commit the images.
 
 ## Data and recipes
 

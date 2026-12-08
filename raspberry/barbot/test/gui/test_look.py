@@ -1,0 +1,138 @@
+"""The look of the GUI (B-044, issue #38): the navigation marks the page shown,
+pages don't repeat the name the navigation already shows, and every image and
+font the stylesheet and the views use exists."""
+import logging
+import re
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+from PyQt5 import QtWidgets
+
+from barbot.gui import common
+from barbot.gui.view.admin import Overview
+from barbot.gui.view.user import ListRecipes, RecipeNewOrEdit, SingleIngredient
+from barbot.gui.view.user.statistics import Statistics
+from barbot.logic.recipes.recipe import Recipe, RecipeItem
+from barbot.logic.recipes.recipe_collection import RecipeCollection
+
+from .machine import GIN, Machine, use_temporary_data
+
+GUI = Path(common.__file__).parent
+ASSET = GUI / "asset"
+PAGES = [("Liste", ListRecipes), ("Neu", RecipeNewOrEdit),
+         ("Nachschlag", SingleIngredient), ("Statistik", Statistics)]
+
+
+@pytest.fixture(name="machine")
+def fixture_machine(qtbot, monkeypatch, tmp_path):
+    use_temporary_data(monkeypatch, tmp_path)
+    recipes = RecipeCollection()
+    mojito = Recipe()
+    mojito.name = "Mojito"
+    mojito.created = datetime(2024, 1, 1)
+    mojito.items = [RecipeItem(GIN, 4)]
+    assert recipes.add(mojito)
+    recipes.load()
+    machine = Machine(qtbot, recipes=recipes)
+    machine.start()
+    yield machine
+    machine.stop()
+
+
+def marked(view) -> list:
+    """Texts of the navigation buttons marked as the page shown"""
+    return [b.text() for b in view.navigation.findChildren(QtWidgets.QPushButton)
+            if b.property("active") == "true"]
+
+
+def headlines(view) -> list:
+    return [label.text() for label in view.findChildren(QtWidgets.QLabel)
+            if label.property("class") == "Headline" and label.isVisibleTo(view)]
+
+
+# --- navigation ----------------------------------------------------------------
+
+@pytest.mark.parametrize("text, view_class", PAGES)
+def test_navigation_marks_the_page_shown(machine, text, view_class):
+    machine.tap(text)
+    assert isinstance(machine.view, view_class)
+    assert machine.view.current_navigation_item() is view_class
+    assert marked(machine.view) == [text]
+
+
+def test_the_first_page_is_marked(machine):
+    assert isinstance(machine.view, ListRecipes)
+    assert marked(machine.view) == ["Liste"]
+
+
+@pytest.mark.parametrize("text, view_class", PAGES)
+def test_pages_dont_repeat_their_name(machine, text, view_class):
+    machine.tap(text)
+    assert headlines(machine.view) == []
+
+
+def test_editing_a_recipe_marks_no_page(machine):
+    machine.tap_next_to("Mojito", "BtnEdit")
+    assert isinstance(machine.view, RecipeNewOrEdit)
+    assert machine.view.current_navigation_item() is None
+    assert marked(machine.view) == []
+    assert headlines(machine.view) == ["Rezept bearbeiten"]
+
+
+def test_admin_pages_mark_no_page(machine):
+    machine.open_admin()
+    for digit in "0000":
+        machine.tap(digit)
+    machine.tap("Enter")
+    assert isinstance(machine.view, Overview)
+    assert marked(machine.view) == []
+    assert headlines(machine.view) == ["Übersicht"]
+
+
+def test_navigation_is_engraved_into_the_header(machine):
+    for button in machine.view.navigation.findChildren(QtWidgets.QPushButton):
+        assert button.property("class") == "NavButton"
+        assert isinstance(button.graphicsEffect(), QtWidgets.QGraphicsDropShadowEffect)
+
+
+def test_recipes_are_cards_with_a_mix_button(machine):
+    cards = [w for w in machine.view.findChildren(QtWidgets.QWidget)
+             if w.property("class") == "RecipeCard"]
+    assert len(cards) == 1
+    order = [b for b in cards[0].findChildren(QtWidgets.QPushButton)
+             if b.property("class") == "BtnOrder"]
+    assert [b.text() for b in order] == ["Mixen"]
+
+
+# --- assets --------------------------------------------------------------------
+
+def test_every_image_in_the_stylesheet_exists():
+    stylesheet = (ASSET / "main.qss").read_text(encoding="utf-8")
+    images = re.findall(r'url\("#iconpath#/([^"]+)"\)', stylesheet)
+    assert "Background.png" in images
+    assert [name for name in images if not (ASSET / name).is_file()] == []
+
+
+def test_every_icon_the_views_use_exists():
+    names = set()
+    for source in GUI.rglob("*.py"):
+        names.update(re.findall(r'"([\w-]+\.png)"', source.read_text(encoding="utf-8")))
+    assert "edit.png" in names
+    assert sorted(name for name in names if not (ASSET / name).is_file()) == []
+
+
+def test_the_bundled_font_is_loaded(qtbot):
+    assert "Inter" in common.load_fonts()
+    # a second call (a new main window) doesn't load the files again
+    assert common.load_fonts() == ["Inter"]
+
+
+def test_a_broken_font_file_is_skipped(qtbot, monkeypatch, tmp_path, caplog):
+    (tmp_path / "fonts").mkdir()
+    (tmp_path / "fonts" / "Broken.otf").write_bytes(b"not a font")
+    monkeypatch.setattr(common, "css_path", lambda: str(tmp_path))
+    monkeypatch.setattr(common, "_loaded_fonts", {})
+    with caplog.at_level(logging.WARNING):
+        assert common.load_fonts() == []
+    assert "Could not load the font Broken.otf" in caplog.text

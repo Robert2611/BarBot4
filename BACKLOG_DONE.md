@@ -3,6 +3,28 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-044: Show the current page in the navigation (issue #38)
+**Area:** raspberry GUI · **Priority:** medium · **Closed:** 2026-12-08 in PR (branch `claude/steel-look-navigation`)
+
+From GitHub issue #38: the navigation buttons don't show which page is shown,
+and the page repeats its name in its first line.
+
+**Done when:** the navigation marks the page shown, pages in the navigation no
+longer repeat their name as a title, and a GUI test covers both.
+
+**Resolution:** done together with a new look for the GUI, worked out from
+rendered concepts with the owner: the brushed steel front with dark,
+slightly see-through plastic controls and no color accent, and a lighter steel
+header plate with the logo and the navigation engraved into it. `UserView`
+marks the button of the page shown (underlined groove, `active` property);
+editing a recipe marks none. The titles "Neues Rezept", "Nachschlag" and
+"Statistik" are gone; pages outside the navigation (ordering, editing, admin)
+keep theirs. Also: recipes are cards with a "Mixen" button instead of the
+"LOS" glass icon, the main action of a page is a darker `PrimaryButton`, input
+fields are dark, the Inter font is bundled (`barbot/gui/asset/fonts`, OFL), and
+`tools/make_gui_assets.py` makes the background, checkboxes and light icons.
+Tests: `barbot/test/gui/test_look.py`.
+
 ## B-041: Log to the terminal only when one is connected (issue #37)
 **Area:** raspberry · **Priority:** low · **Closed:** 2026-12-08 in d5bbe79 (branch `claude/ecstatic-tesla-uoyk1c`)
 

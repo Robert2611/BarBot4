@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-044 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-046 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -229,3 +229,14 @@ machines that flashing each by USBasp gets expensive. Then add the bootloader
 the next time the boards are flashed anyway.
 
 **Done when:** one of those cases has happened and the extension boards can be updated from the Pi, or it has been decided that they never need it and this item is closed.
+
+## B-045: The wheel installs the ci/ scripts as a top-level package
+**Area:** raspberry packaging · **Priority:** low
+
+`[tool.setuptools.packages.find]` in `raspberry/pyproject.toml` has no filter,
+so `ci/` (`build_wheel.py`, `compare_coverage.py`) is found as a namespace
+package and ends up in the wheel as a top-level `ci` folder in site-packages.
+Found in B-044, which excludes its new `tools/` folder the same way.
+
+**Done when:** the wheel holds only `barbot` and the recipe collections (check
+it in `ci/build_wheel.py`), and `barbot-setup` still finds the recipes.
