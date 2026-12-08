@@ -33,6 +33,14 @@ cd firmware/balance   && pio run -e atmega_usbasp     # AVR boards: CI builds th
 - **Dev envs:** the `arduinonano` envs are for developing on a Nano. Their `upload_port`/`monitor_port` are hard-coded Windows COM ports, so leave them alone unless asked.
 - **Version:** `shared/Version.h` holds a placeholder `FIRMWARE_VERSION` (`v99.99.99`) unless the build defines one (`-DFIRMWARE_VERSION=...`). The release workflow overwrites the file with the tag. Format: `v<major>.<minor>.<patch>`.
 
+## Flash files (mainboard)
+
+`flash.bat` writes four files to the mainboard in one esptool call, at the offsets PlatformIO's own upload uses: `mainboard_bootloader.bin` at `0x1000`, `mainboard_partitions.bin` at `0x8000`, `mainboard_boot_app0.bin` (otadata) at `0xe000` and `mainboard.bin` (the firmware) at `0x10000`. So every USB flash sets up the bootloader with rollback and the default partition table with two OTA slots, and boots `app0`, whatever was on the board before (B-038).
+
+- **NVS stays:** the files leave the `nvs` partition (`0x9000`–`0xdfff`) alone. The Bluetooth stack keeps the Pi's pairing there. That's why the files aren't merged into one image at `0x0`: `esptool merge_bin` fills the gaps with `0xff` and would wipe the pairing.
+- **`release_images.py`:** a post-build script of `esp32dev`. It copies the files to `.pio/build/esp32dev/release/` for the release workflow and fails the build when `flash.bat` writes other files or offsets than PlatformIO, when the partition table has no two OTA slots, or when a file overlaps `nvs`. A change to `flash.bat` rebuilds the image, so the check runs again.
+- **Slot size:** PlatformIO's size check is against one OTA slot (1.25 MB), the limit for updates over Bluetooth.
+
 ## Native tests (mainboard, no hardware)
 
 The `native` env in `mainboard/platformio.ini` builds the protocol code for the host. `host/fakes/` replaces Arduino, `Wire` and the ESP32 libraries.

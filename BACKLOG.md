@@ -115,19 +115,18 @@ an investigation on 2026-12-07 (no code changed):
   credentials and TLS certificates.
 
 Release files (no special steps for whoever flashes by hand):
-- `mainboard.bin` in `firmware.zip`: a complete image merged with
-  `esptool.py merge_bin` (bootloader at `0x1000`, partition table at `0x8000`,
-  `boot_app0.bin` at `0xe000`, firmware at `0x10000`). `flash.bat` writes it at
-  `0x0` instead of `0x10000`; using it stays the same (run it, type `M`). Every
-  USB flash then sets up the OTA partition table and the rollback bootloader,
-  whatever was on the board before, and resets `otadata` to `app0`, so a USB
-  flash always takes effect, even after OTA updates. The firmware stores
-  nothing on the board (no `Preferences`/NVS), so overwriting everything is
-  safe. This part can ship before the OTA commands: the next release then
-  prepares every machine for OTA.
+- `firmware.zip` holds four mainboard files, and `flash.bat` writes them in one
+  esptool call at PlatformIO's offsets: bootloader at `0x1000`, partition table
+  at `0x8000`, `boot_app0.bin` (otadata) at `0xe000`, firmware at `0x10000`.
+  Using it stays the same (run it, type `M`). Every USB flash then sets up the
+  OTA partition table and the rollback bootloader, whatever was on the board
+  before, and resets `otadata` to `app0`, so a USB flash always takes effect,
+  even after OTA updates. Not one image merged at `0x0`, as first planned:
+  `merge_bin` fills the gap over `nvs` (`0x9000`) with `0xff`, and the
+  Bluetooth stack keeps the Pi's pairing there.
 - `mainboard_ota.bin`, its own release asset next to `firmware.zip` and
-  `install.sh`: only the firmware (`firmware.bin`), for the Pi. Both files come
-  from the same build in the release workflow.
+  `install.sh`: only the firmware (`firmware.bin`), for the Pi. Both come from
+  the same build in the release workflow.
 
 OTA: new commands in `protocol/protocol.yaml` (with `since`), e.g.
 `OtaBegin <size>`, after which the board reads exactly `<size>` raw bytes and
@@ -145,7 +144,9 @@ Pitfalls:
 - The board homes after the restart, so the platform moves; the GUI must say so.
 - The extension boards (AVR, no bootloader) are out of scope.
 
-**Done when:** the release ships the merged `mainboard.bin` (written by `flash.bat` at `0x0`) and `mainboard_ota.bin`, the Pi can update the mainboard over Bluetooth from the admin screen, a broken or interrupted image leaves the old firmware running, `flash.bat` still works after an OTA update, the new commands have success and failure transcript cases and mockup support, and an update has been run once on the real machine.
+**Done when:** the release ships the four mainboard flash files (written by `flash.bat`) and `mainboard_ota.bin`, the Pi can update the mainboard over Bluetooth from the admin screen, a broken or interrupted image leaves the old firmware running, `flash.bat` still works after an OTA update, the new commands have success and failure transcript cases and mockup support, and an update has been run once on the real machine.
+
+**Status (2026-12-08):** the release files are done (part 1): `firmware/mainboard/release_images.py` collects them and fails the build when `flash.bat`'s offsets differ from PlatformIO's or would overwrite `nvs`; the release workflow zips them and publishes `mainboard_ota.bin`. Not yet run: `flash.bat` with the new files on Windows (needs the machine). Open: the OTA commands, the Pi side, and the run on the real machine.
 
 ## B-039: Firmware updates for the extension boards over I2C
 **Area:** firmware · **Priority:** low

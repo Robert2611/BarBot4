@@ -107,8 +107,8 @@ not releasing: releases still need a tag pushed by a human (see Releases).
 
 Pushing a tag runs `.github/workflows/raspberry_archive.yml`. The workflow:
 - writes the tag into `raspberry/pyproject.toml` `version`
-- builds all six firmware projects with PlatformIO and zips them into `firmware.zip`, together with `flash.bat`, avrdude and esptool
-- publishes `firmware.zip` and `raspberry/install.sh` as a GitHub release
+- builds all six firmware projects with PlatformIO and zips them into `firmware.zip`, together with `flash.bat`, avrdude and esptool. For the mainboard that is four files: bootloader, partition table, otadata and firmware (see "Flash files" in `firmware/CLAUDE.md`)
+- publishes `firmware.zip`, `raspberry/install.sh` and `mainboard_ota.bin` (the mainboard firmware alone, for updates over Bluetooth) as a GitHub release
 
 `install.sh` installs the Python package from the latest release tag.
 
