@@ -37,13 +37,14 @@ Each file is a list of cases:
     outcome: done                  # Do commands: done, or {error: <code>, param: <n>}
     value: 123                     # Get commands: the value returned
     legacy: true                   # the board runs older firmware, not v4.6.0
+    update_begin_fails: true       # UpdateFirmware: the board can't start writing an image
   exchange:                        # every line on the wire, in order
     - pi: Draft 0 50               # sent by the Pi, followed by "\r\n"
     - board: ACK Draft             # sent by the mainboard, followed by "\r\n"
     - board: STATUS Draft          # heartbeat, at most every 300 ms of silence
     - board: DONE Draft
   python:                          # optional: what the Python side does (B-015)
-    call: [do, Draft, 0, 50]       # Mainboard method and arguments (do, set, get, connect)
+    call: [do, Draft, 0, 50]       # Mainboard method and arguments (do, set, get, connect, update_firmware)
     abort_at: 3                    # optional: index of the `pi: ABORT` step sent by send_abort()
     result: {error: NONE, return_parameters: []}
     firmware_version: v99.99.99    # connect only: Mainboard.firmware_version afterwards
@@ -57,6 +58,14 @@ Each file is a list of cases:
   ending. It is used for firmware parsing cases the Pi never produces itself.
   Cases without `python` are firmware-only. Cases with `legacy: true` describe
   older firmware and are only replayed on the Pi side.
+- `pi_data` is raw data the Pi sends without a line ending: the firmware image
+  after `UpdateFirmware <size>` was acknowledged (`firmware_update.yaml`,
+  B-038). The board acknowledges every `chunk_size` bytes and the last byte
+  with `ACK UpdateFirmware <bytes received>`. For `update_firmware` the
+  `call` gives the image as text. An `ERROR UpdateFirmware 43` (timeout) case
+  is firmware-only, because the Pi always sends the whole image. These cases
+  newer than v4.6.0 are not run on the real board, which would write its
+  other firmware slot.
 - Command names and error codes (33 and up) are the ones in
   `protocol/protocol.yaml`, which v4.6.0 used
   in `main.cpp` and `StateMachine.h`.
