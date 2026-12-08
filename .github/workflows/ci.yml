@@ -106,6 +106,14 @@ jobs:
     - name: Build
       working-directory: firmware/${{ matrix.board }}
       run: pio run -e ${{ matrix.env }}
+    # B-040: the release wheel carries the mainboard firmware; build it the
+    # way the release workflow does, so a broken wheel shows up before a release
+    - name: Build the wheel with the mainboard firmware
+      if: matrix.board == 'mainboard'
+      working-directory: raspberry
+      run: |
+        python ci/build_wheel.py --firmware ../firmware/mainboard/.pio/build/esp32dev/firmware.bin \
+          --firmware-version v99.99.99 --commit "$GITHUB_SHA" --out "$RUNNER_TEMP/dist"
 
   firmware-native:
     name: Firmware native tests

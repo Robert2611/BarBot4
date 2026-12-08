@@ -1,10 +1,12 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=64", "setuptools-scm>=8", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "barbot"
-version = "4.4.3"
+# from git by setuptools-scm (B-040): "4.8.0" at the tag v4.8.0,
+# "4.8.1.dev3" three commits after it
+dynamic = ["version"]
 description = "BarBot4 Raspberry Pi Python application"
 authors = [{ name = "Robert2611" }]
 readme = "README.md"
@@ -32,6 +34,20 @@ where = ["."]
 
 [tool.setuptools]
 include-package-data = true
+
+# the mainboard firmware the release workflow puts into the wheel (B-040);
+# it isn't tracked by git, so it has to be listed here
+[tool.setuptools.package-data]
+"barbot.firmware" = ["mainboard_ota.bin", "mainboard_ota.json"]
+
+[tool.setuptools_scm]
+# the git repository is one level up; "dev" (the rolling prerelease) is no version tag
+root = ".."
+fallback_version = "0.0.0"
+# no "+g<commit>" in the version: GitHub renames release assets with a "+",
+# and pip refuses a wheel whose file name doesn't match its version. The
+# commit is in barbot/firmware/mainboard_ota.json.
+local_scheme = "no-local-version"
 
 [tool.pytest.ini_options]
 testpaths = ["barbot/test"]

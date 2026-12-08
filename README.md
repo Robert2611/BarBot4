@@ -40,7 +40,13 @@ The easiest way to set up the BarBot software on a fresh Raspberry Pi OS is to u
 curl -sSL https://raw.githubusercontent.com/Robert2611/BarBot4/master/raspberry/install.sh | bash
 ```
 
-This script handles dependencies, virtual environment setup, and system configuration. **It also configures the application to start automatically on boot**, so there is no need to run it manually after the initial setup.
+This script handles dependencies, virtual environment setup, and system configuration. **It also configures the application to start automatically on boot**, so there is no need to run it manually after the initial setup. Run it again to update to the latest release; the release includes the matching mainboard firmware.
+
+To install the latest development build of `master` instead (built by hand in GitHub Actions, not for regular use):
+
+```bash
+curl -sSL https://raw.githubusercontent.com/Robert2611/BarBot4/master/raspberry/install.sh | bash -s -- --dev
+```
 
 ## 🛠️ Development
 

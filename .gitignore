@@ -6,3 +6,8 @@ log
 venv
 .venv
 __pycache__/
+build/
+dist/
+# the mainboard firmware the release workflow bundles into the wheel (B-040)
+raspberry/barbot/firmware/mainboard_ota.bin
+raspberry/barbot/firmware/mainboard_ota.json

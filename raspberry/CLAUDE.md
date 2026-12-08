@@ -14,6 +14,8 @@ QT_QPA_PLATFORM=offscreen python -m pytest -q --cov --cov-report=term   # with b
 barbot-demo                                      # run the GUI against the mockup mainboard
 ```
 
+- **Version:** `barbot.logic.version` is the installed package's version (`importlib.metadata`), which setuptools-scm computes from git when the package is built. An editable install keeps the version it had when it was installed. Install modes and dev builds: "Releases" in the root `CLAUDE.md`.
+- **Bundled firmware:** `barbot.firmware.bundled_firmware()` finds the mainboard firmware that came with the package (`barbot/firmware/mainboard_ota.bin` and `.json`, put into the release wheel by `ci/build_wheel.py`, not in git) or `BARBOT_FIRMWARE`. Without a `.json` its version is unknown (a development build).
 - **Entry points:** `barbot`, `barbot-with-log` and `barbot-demo` all start `barbot.__main__:main`. The script name picks the mode (`--demo` and `--log` work too). `barbot-tools` is a CLI helper, and `barbot-setup` (`barbot/setup.py`) creates the data folders and copies the standard recipes into them.
 
 ## Architecture

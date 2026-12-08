@@ -31,7 +31,16 @@ cd firmware/balance   && pio run -e atmega_usbasp     # AVR boards: CI builds th
 - **ESP32 platform pin:** the mainboard pins `espressif32@^6.12.0` (Arduino-ESP32 core 2.x). Core 3.x (platform 7+) removed `ledcSetup`/`ledcAttachPin`, which `StateMachine.cpp` uses. Don't unpin it unless you also port the LEDC calls.
 - **Size check:** the `board = usbasp` definition has ATmega8 limits, so each `atmega_usbasp` env overrides them with `board_upload.maximum_size = 32768` and `board_upload.maximum_ram_size = 2048` (ATmega328p, no bootloader). Keep these when adding a board.
 - **Dev envs:** the `arduinonano` envs are for developing on a Nano. Their `upload_port`/`monitor_port` are hard-coded Windows COM ports, so leave them alone unless asked.
-- **Version:** `shared/Version.h` holds a placeholder `FIRMWARE_VERSION` (`v99.99.99`) unless the build defines one (`-DFIRMWARE_VERSION=...`). The release workflow overwrites the file with the tag. Format: `v<major>.<minor>.<patch>`.
+- **Version:** `shared/Version.h` holds a placeholder `FIRMWARE_VERSION` (`v99.99.99`) unless the build defines one (`-DFIRMWARE_VERSION=...`). The release workflow sets the tag with that flag (`PLATFORMIO_BUILD_FLAGS`) and never edits the file, because a changed tracked file would change the version setuptools-scm gives the Pi package. Format: `v<major>.<minor>.<patch>`.
+
+## Flash files (mainboard)
+
+`flash.bat` writes four files to the mainboard in one esptool call, at the offsets PlatformIO's own upload uses: `mainboard_bootloader.bin` at `0x1000`, `mainboard_partitions.bin` at `0x8000`, `mainboard_boot_app0.bin` (otadata) at `0xe000` and `mainboard.bin` (the firmware) at `0x10000`. So every USB flash sets up the bootloader with rollback and the default partition table with two OTA slots, and boots `app0`, whatever was on the board before (B-038).
+
+- **NVS stays:** the files leave the `nvs` partition (`0x9000`–`0xdfff`) alone. The Bluetooth stack keeps the Pi's pairing there. That's why the files aren't merged into one image at `0x0`: `esptool merge_bin` fills the gaps with `0xff` and would wipe the pairing.
+- **`release_images.py`:** a post-build script of `esp32dev`. It copies the files to `.pio/build/esp32dev/release/` for the release workflow and fails the build when `flash.bat` writes other files or offsets than PlatformIO, when the partition table has no two OTA slots, or when a file overlaps `nvs`. A change to `flash.bat` rebuilds the image, so the check runs again.
+- **Slot size:** PlatformIO's size check is against one OTA slot (1.25 MB), the limit for updates over Bluetooth.
+- **For the Pi:** the firmware alone (`firmware.bin`) goes into the Pi package's wheel as `barbot/firmware/mainboard_ota.bin` (see "Releases" in the root `CLAUDE.md`).
 
 ## Native tests (mainboard, no hardware)
 

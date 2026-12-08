@@ -31,9 +31,11 @@ SET hex_path=%batch_path%\%folder%.hex
 GOTO start
 
 :mainboard
+REM Bootloader, partition table, otadata and firmware at the offsets PlatformIO
+REM uses. Together they set up the OTA partitions, whatever was on the board.
+REM The nvs partition (0x9000) is left alone: it holds the Bluetooth pairing.
 SET esptool_path="%batch_path%esptool\esptool.exe"
-SET bin_path="%batch_path%mainboard.bin"
-%esptool_path% --chip esp32 --baud 460800 --before default_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 40m --flash_size detect 0x10000 "%bin_path%"
+%esptool_path% --chip esp32 --baud 460800 --before default_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 40m --flash_size detect 0x1000 "%batch_path%mainboard_bootloader.bin" 0x8000 "%batch_path%mainboard_partitions.bin" 0xe000 "%batch_path%mainboard_boot_app0.bin" 0x10000 "%batch_path%mainboard.bin"
 GOTO start
 
 PAUSE
