@@ -63,6 +63,7 @@ class ListRecipes(UserView):
     def _add_recipe_to_list_container(self, recipe):
         # box to hold the recipe
         recipe_widget = QtWidgets.QWidget()
+        recipe_widget.setProperty("class", "RecipeCard")
         recipe_widget.setLayout(QtWidgets.QHBoxLayout())
         self._recipe_list_container.layout().addWidget(recipe_widget)
 
@@ -136,8 +137,7 @@ class ListRecipes(UserView):
 
         # order button
         if recipe.is_available(self.barbot_.ports, self.barbot_.config):
-            icon = qt_icon_from_file_name("order.png")
-            order_button = QtWidgets.QPushButton(icon, "")
+            order_button = QtWidgets.QPushButton("Mixen")
             order_button.setProperty("class", "BtnOrder")
             order_button.clicked.connect(
                 lambda _, r=recipe: self._order(r))

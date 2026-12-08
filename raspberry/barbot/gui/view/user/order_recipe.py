@@ -40,12 +40,13 @@ class OrderRecipe(UserView):
         buttons_container.layout().addWidget(button)
         # order
         button = QtWidgets.QPushButton("Los!")
+        button.setProperty("class", "PrimaryButton")
         button.clicked.connect(self._order)
         buttons_container.layout().addWidget(button)
 
     def _add_cocktail_name_to_centered_content(self):
         label = QtWidgets.QLabel(self._recipe.name)
-        label.setProperty("class", "Headline")
+        label.setProperty("class", "RecipeTitle")
         self._centered_content.layout().addWidget(label)
 
     def _add_pre_instruction_to_centered_content(self):

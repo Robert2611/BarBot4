@@ -73,6 +73,7 @@ class Settings(AdminView):
 
     def _add_save_button(self):
         save_button = QtWidgets.QPushButton("Speichern")
+        save_button.setProperty("class", "PrimaryButton")
         save_button.clicked.connect(self._save)
         self._content.layout().addWidget(save_button)
 

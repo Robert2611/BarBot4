@@ -4,7 +4,7 @@ import time
 from PyQt5 import QtWidgets, Qt, QtCore
 from barbot.logic import BarBot, UserMessageType, BarBotStateEnum
 from barbot.logic.recipes import RecipeCollection
-from .common import is_raspberry, css_path, set_no_spacing, InputMethod
+from .common import is_raspberry, css_path, load_fonts, set_no_spacing, InputMethod
 from .controls import Keyboard, Numpad, ListSelector, SelectorButton
 
 SPLASH_MESSAGE_DURATION_IN_SECONDS = 1.5
@@ -35,6 +35,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setCentralWidget(self.center)
 
         self.setProperty("class", "MainWindow")
+        load_fonts()
         with open(os.path.join(css_path(), "main.qss"), encoding="utf-8") as file:
             self.styles = file.read()
         # replace the #iconpath# wildcard

@@ -1,195 +1,332 @@
-.HasError{
-    color: red;
+/*
+  The look of the machine: a brushed steel front (Background.png, made by
+  tools/make_gui_assets.py) with black 3D printed parts. Controls are dark,
+  slightly see-through plastic; there is no color accent. The header is a
+  lighter steel plate: the logo and the navigation are engraved into it.
+*/
+
+QWidget, QCheckBox {
+    font-family: "Inter";
+    font-size: 19px;
+    color: #E8E8E8;
 }
 
-QLabel{
+QLabel {
     qproperty-wordWrap: true;
+    background: transparent;
 }
 
-QWidget, QCheckBox{
-    font-size: 20px;
-    color: #CCCCCC;
+.HasError {
+    color: #FF6B5B;
 }
 
-QCheckBox{
-    color: #CCCCCC;
-    font-size: 20px;
-    border: none;
-}
-
-QCheckBox::indicator{    
-    width:30px;
-    height:30px;
-}
-
-QPushButton{
-    background: rgba(0,0,0,5%);
-    border-radius: 5px;
-    border: 2px solid gray;
-    padding: 2px 10px;
-}
-
-.BtnOrder{
-    padding:2px;
-    icon-size: 50px;
-}
-
-.BtnEdit{
-    padding:2px;
-    icon-size: 20px;
-}
-
-.IconButton{
-    padding: 2px;
-    icon-size: 64px;
-    background-color: #DDDDDD;
-}
-
-.IconCheckButton:checked{
-    padding: 2px;
-    icon-size: 64px;
-    background-color: #DDDDDD;
-}
-
-.IconCheckButton{
-    padding: 2px;
-    icon-size: 64px;
-    background-color: #777777;
-}
-
-.IconPresenter{
-    padding: 2px;
-    icon-size: 30px;
-    background-color: transparent;
-    border: none;
-}
-
-.Boards{
-    border-radius: 5px;
-    border: 2px solid gray;
-    padding: 10px;
-    margin: 10px;
-    background: rgba(240,240,240,5%);
-}
-
-QScrollArea, .ContentWrapper, .IdleContent{    
-    background-color:transparent;
-}
-
-QScrollArea{
-    border: 0px;
-    border-top: 2px solid gray;
-}
-
-.MainWindow{
+.MainWindow {
     background: url("#iconpath#/Background.png");
-    background-position: 0px 100px;
+    background-position: 0px 0px;
 }
 
-.BarBotHeader{
+.BarBotHeader {
     min-height: 65px;
+    background: transparent;
 }
 
-.Headline{
-    font-size: 20px;
+/* ---- navigation: engraved into the header plate ---------------------------- */
+
+.Navigation {
+    background: transparent;
 }
 
-.RecipeTitle{
-    font-size: 20px;
+.NavButton {
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    border-radius: 0px;
+    color: #26282B;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 8px 2px 6px 2px;
 }
 
-.NumpadButton{
-    font-size: 30px;
-    width: 100px;
-    height: 100px;
-    background: rgba(0,0,0,30%);
+/* the page that is shown: darker lettering and a groove below it */
+.NavButton[active="true"] {
+    color: #0B0C0D;
+    font-weight: 700;
+    border-bottom: 3px solid #1B1C1E;
 }
 
-.PasswordBox{
-    font-size: 30px;
-    width: 200px;
+.NavButton:pressed {
+    color: #000000;
 }
 
-.BarChartBar{
-    background-color: gray;
+/* ---- text ----------------------------------------------------------------- */
+
+/* page titles: small capitals, like a label plate */
+.Headline {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #C4C7CB;
+    padding: 14px 6px 6px 6px;
 }
 
-.BarChartWrapper{
-    border-color: gray;
-    border-width: 1px;
+/* what the machine is doing right now */
+BusyView .Headline {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0px;
+    text-transform: none;
+    color: #FFFFFF;
+}
+
+.RecipeTitle {
+    font-size: 22px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+/* ---- buttons: black plastic parts ----------------------------------------- */
+
+QPushButton {
+    background: rgba(16, 16, 17, 82%);
+    color: #E8E8E8;
+    border: 1px solid rgba(255, 255, 255, 14%);
+    border-bottom: 2px solid #000000;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-weight: 500;
+}
+
+QPushButton:pressed {
+    background: rgba(0, 0, 0, 92%);
+    border-bottom: 1px solid #000000;
+}
+
+/* the main action of a page: the same plastic, darker, with bold lettering */
+.PrimaryButton, .BtnOrder {
+    background: rgba(8, 8, 9, 90%);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 22%);
+    border-bottom: 3px solid #000000;
+    border-radius: 10px;
+    font-weight: 700;
+    padding: 10px 22px;
+}
+
+.PrimaryButton:pressed, .BtnOrder:pressed {
+    background: #000000;
+}
+
+.BtnOrder {
+    font-size: 17px;
+    padding: 8px 18px;
+    min-width: 70px;
+}
+
+.CancelButton {
+    background: transparent;
+    color: #C4C7CB;
+}
+
+.BtnEdit {
+    background: transparent;
+    border: none;
+    padding: 2px;
+    icon-size: 22px;
+}
+
+.IconButton, .IconCheckButton {
+    padding: 8px;
+    icon-size: 56px;
+}
+
+.IconCheckButton:checked {
+    background: rgba(60, 60, 63, 85%);
+    border: 2px solid #D8DADD;
+}
+
+.IconPresenter {
+    padding: 2px;
+    icon-size: 28px;
+    background: transparent;
+    border: none;
+}
+
+/* ---- panels: cutouts in the steel front ------------------------------------ */
+
+.RecipeCard, .Boards, .CenterPanel {
+    background: rgba(10, 10, 11, 62%);
+    border: 1px solid rgba(0, 0, 0, 60%);
+    border-top: 1px solid #000000;
+    border-bottom: 1px solid rgba(255, 255, 255, 22%);
+    border-radius: 14px;
+}
+
+.RecipeCard {
+    margin: 6px 4px;
+}
+
+.Boards {
+    padding: 12px;
+    margin: 10px;
+}
+
+.CenterPanel {
+    width: 300px;
+    padding: 12px;
+}
+
+QScrollArea, .ContentWrapper, .IdleContent {
+    background: transparent;
+    border: none;
+}
+
+QScrollArea {
+    border-top: 1px solid rgba(0, 0, 0, 50%);
 }
 
 QScrollBar:vertical {
     border: 0;
     background: transparent;
+    width: 6px;
+    margin: 4px 0px;
 }
 
-QScrollBar::sub-page, QScrollBar::add-page{
-    background: transparent;    
+QScrollBar::handle {
+    background: rgba(255, 255, 255, 30%);
+    border-radius: 3px;
+    min-height: 40px;
 }
 
-QScrollBar::handle{
-    background: rgba(0,0,0,10%);
-    border: 1px solid gray;
+QScrollBar::sub-page, QScrollBar::add-page {
+    background: transparent;
 }
 
-QScrollBar::add-line, QScrollBar::sub-line{
+QScrollBar::add-line, QScrollBar::sub-line {
     height: 0px;
 }
 
-.Splash{
+/* ---- inputs: dark wells ---------------------------------------------------- */
+
+QLineEdit, QSpinBox, .SelectorButton {
+    background: rgba(8, 8, 9, 80%);
+    color: #E8E8E8;
+    border: 1px solid rgba(255, 255, 255, 16%);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-weight: 400;
+    selection-background-color: #55585C;
+}
+
+QLineEdit:focus, QSpinBox:focus {
+    border: 1px solid rgba(255, 255, 255, 45%);
+}
+
+/* the numpad opens on touch, the arrows are not needed */
+QSpinBox {
+    min-width: 70px;
+    max-width: 110px;
+}
+
+QSpinBox::up-button, QSpinBox::down-button {
+    width: 0px;
+    border: none;
+}
+
+QCheckBox {
+    border: none;
+    spacing: 10px;
+}
+
+QCheckBox::indicator {
+    width: 30px;
+    height: 30px;
+}
+
+QCheckBox::indicator:checked {
+    image: url("#iconpath#/check_on.png");
+}
+
+QCheckBox::indicator:unchecked {
+    image: url("#iconpath#/check_off.png");
+}
+
+/* ---- on-screen keyboard, numpad and list selector -------------------------- */
+
+.Keyboard {
+    background: #161617;
+    border-top: 1px solid rgba(0, 0, 0, 50%);
+}
+
+.Keyboard QPushButton {
+    background: #262628;
+    border: none;
+    border-bottom: 2px solid #000000;
+    border-radius: 6px;
+    padding: 8px 0px;
     font-size: 20px;
-    background-color: #333333;
+}
+
+.NumpadButton {
+    font-size: 32px;
+    font-weight: 400;
+    width: 100px;
+    height: 100px;
+    background: #262628;
+    border: 1px solid rgba(255, 255, 255, 14%);
+    border-bottom: 3px solid #000000;
+    border-radius: 14px;
+}
+
+.PasswordBox {
+    font-size: 30px;
+    width: 200px;
+}
+
+/* ---- messages and progress ------------------------------------------------- */
+
+.Splash {
+    font-size: 20px;
+    background: #161617;
     max-width: 300px;
-    padding: 20px;
-    border-style: solid;
-    border-color: #CCCCCC;
-    border-width: 10px;
-}
-
-QComboBox, QLineEdit, QComboBox QListView{
-    color: black;
-}
-
-.Keyboard{
-    background: #777777;
-}
-
-GlasIndicator{
-    margin-right: 30px;
-}
-
-.CenterPanel{
-    width:300px;
-    padding:10px;
-    border-radius: 5px;
-    border: 1px solid gray;
-    padding: 2px 10px;
-}
-
-QSpinBox{
-    min-width:50px;
-    max-width:100px;
-    color: black;
+    padding: 24px;
+    border: 1px solid rgba(255, 255, 255, 25%);
+    border-radius: 16px;
 }
 
 QProgressBar {
-    border-radius: 5px;
-    border: 1px solid gray;
-    background-color: #93DBE9;
-    background-color: white;
-    padding: 5px;
+    border: 1px solid rgba(255, 255, 255, 16%);
+    border-radius: 8px;
+    background: rgba(8, 8, 9, 80%);
+    padding: 3px;
     text-align: center;
-    color: #222222;
-}
-QProgressBar::chunk {
-    background-color: #689CC5;
-    width: 20px;
-    margin: 1px;
+    color: #E8E8E8;
 }
 
-.IngredientToDoList{
-    background-color: transparent;
+QProgressBar::chunk {
+    background: #C9CCD0;
+    border-radius: 5px;
+}
+
+.IngredientToDoList {
+    background: transparent;
     border: 0px;
     height: 100%;
+}
+
+GlasIndicator {
+    margin-right: 20px;
+}
+
+/* ---- statistics ------------------------------------------------------------ */
+
+.BarChartBar {
+    background-color: #9A9EA3;
+    border-radius: 3px;
+}
+
+.BarChartWrapper {
+    border-color: rgba(255, 255, 255, 16%);
+    border-width: 1px;
 }

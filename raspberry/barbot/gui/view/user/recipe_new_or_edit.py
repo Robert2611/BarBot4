@@ -18,8 +18,10 @@ class RecipeNewOrEdit(UserView):
         self._content.setLayout(QtWidgets.QVBoxLayout())
         self._fixed_content.setLayout(QtWidgets.QVBoxLayout())
 
-        title = "Neues Rezept" if self._is_new_cocktail else "Rezept bearbeiten"
-        self._add_title_to_fixed_content(title)
+        # a new recipe is the "Neu" page, the navigation shows it; editing is no page of its own
+        if not self._is_new_cocktail:
+            self._add_title_to_fixed_content("Rezept bearbeiten")
+            self._set_current_navigation_item(None)
 
         self._add_name_and_instruction()
         self._add_ingredients(10)
@@ -116,6 +118,7 @@ class RecipeNewOrEdit(UserView):
         row.layout().addWidget(self._filling_label)
         # save button
         button = QtWidgets.QPushButton("Speichern")
+        button.setProperty("class", "PrimaryButton")
         button.clicked.connect(self._save)
         row.layout().addWidget(button)
         row.layout().setAlignment(button, QtCore.Qt.AlignCenter)

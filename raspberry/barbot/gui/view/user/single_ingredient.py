@@ -22,7 +22,6 @@ class SingleIngredient(UserView):
         self._content.setLayout(QtWidgets.QVBoxLayout())
         self._fixed_content.setLayout(QtWidgets.QVBoxLayout())
 
-        self._add_title_to_fixed_content("Nachschlag")
         self._add_info_text()
         self._add_ingredient_section()
 
@@ -60,6 +59,7 @@ class SingleIngredient(UserView):
 
         # start button
         self._start_button = QtWidgets.QPushButton("Los")
+        self._start_button.setProperty("class", "PrimaryButton")
         self._start_button.clicked.connect(
             lambda: self._start(self.ActionType.INGREDIENT)
         )

@@ -31,6 +31,7 @@ class Ports(AdminView):
 
     def _add_save_button(self):
         button = QtWidgets.QPushButton("Speichern")
+        button.setProperty("class", "PrimaryButton")
         button.clicked.connect(self._save)
         self._content.layout().addWidget(button)
         self._content.layout().setAlignment(button, QtCore.Qt.AlignCenter)

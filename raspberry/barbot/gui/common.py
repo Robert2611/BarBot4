@@ -4,7 +4,9 @@ import platform
 import logging
 import shlex
 from enum import Enum, auto
-from PyQt5 import QtWidgets, Qt
+from PyQt5 import QtGui, QtWidgets, Qt
+
+logger = logging.getLogger(__name__)
 
 class InputMethod(Enum):
     KEYBOARD = auto()
@@ -38,6 +40,30 @@ def css_path() -> str:
     """Get the absolute path to the css folder"""
     script_dir = os.path.dirname(__file__)
     return os.path.join(script_dir, "asset")
+
+_loaded_fonts = {}
+
+def load_fonts() -> list:
+    """Make the fonts in asset/fonts (Inter) known to Qt, so the stylesheet can use
+    them on any system. Loads each file once; returns the font families."""
+    folder = os.path.join(css_path(), "fonts")
+    for file_name in sorted(os.listdir(folder)):
+        if not file_name.endswith(".otf") or file_name in _loaded_fonts:
+            continue
+        font_id = QtGui.QFontDatabase.addApplicationFont(os.path.join(folder, file_name))
+        if font_id < 0:
+            logger.warning("Could not load the font %s", file_name)
+            continue
+        _loaded_fonts[file_name] = QtGui.QFontDatabase.applicationFontFamilies(font_id)
+    return sorted({family for families in _loaded_fonts.values() for family in families})
+
+def engrave(widget: QtWidgets.QWidget):
+    """Make dark text look engraved into the steel: a light edge one pixel below it"""
+    effect = QtWidgets.QGraphicsDropShadowEffect(widget)
+    effect.setOffset(0, 1)
+    effect.setBlurRadius(0)
+    effect.setColor(QtGui.QColor(190, 192, 196, 200))
+    widget.setGraphicsEffect(effect)
 
 def qt_icon_from_file_name(file_name) -> Qt.QIcon:
     """Get a QtIcon from containing an image located at a given path.
