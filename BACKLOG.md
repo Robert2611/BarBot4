@@ -236,3 +236,22 @@ the app doesn't restart. The System screen offers "Vorherige Version <x>
 wiederherstellen", the CLI `barbot-update --previous`. Tested with
 `test_update.py`, `test_software_update.py` and `test_start_check.py`. Still
 open for "Done when": an update in both directions on the Pi.
+
+## B-048: Mutation survivors left after the first run (B-023)
+**Area:** raspberry tests · **Priority:** low
+
+The first mutmut run with the whole suite (B-023, 2026-12-09) left these survivors without a test. Each one is a change in `barbot/logic/` that no test notices (`mutmut show <name>` after a run):
+
+- **Firmware update state:** `FirmwareUpdateState._install` (the progress formula, `sent * 100 // total`), `_reconnect` (the deadline compare, connecting with the configured MAC address, `return False` at the timeout), and `update` resetting `firmware_to_install` and `mixing_progress`.
+- **Startup and the run loop:** `StartupState._parse_connected_boards` (no answer means no boards), `_update_connected_boards_list`, `BarBot.run` clearing `_should_reconnect`, `BarBot.get_weight` with an answer without a value, and `_transition_to_state` (`break` → `return`).
+- **Waiting for the user:** `_wait_for_user_input` and `_ask_for_straw_retry` returning `False` on abort, `_wait_for_glass` blinking the platform LED, `_get_remaining_ice_amount` without a value, and `CrushingState.__init__`.
+- **Recipe files:** `RecipeCollection.replace` (the name check `or` → `and`, the staging folder inside the recipes folder, removing the archive and the staging folder after a failure), `add` passing `ignore=recipe`, `load` skipping files (`continue` → `break`), `_fix_date_format_in_file` (`count=1`), `Recipe.equal_to` and `Recipe.is_available`.
+- **Parties:** the boundaries in `PartyCollection.__init__` and `_get_parties` (`PARTY_MAX_DURATION`, `PARTY_MIN_ORDER_COUNT`, `STATISTICS_MAX_DISTANCE`, `<` against `<=`), skipping an empty or unreadable orders file (`continue` → `break`), and `get_order_from_json` (`or` → `and`).
+
+Not worth a test (equivalent, or behaviour nobody uses):
+- log message text and arguments, `encoding="utf-8"` and `"utf-8-sig"` (Python's default on the Pi, and PyYAML drops a BOM by itself), `default_flow_style` for flat mappings, start values that are always overwritten.
+- `Ingredient.density`: every density is `DENSITY_WATER` (1), so `amount * density` and `amount / density` are the same. Real densities would make the drafted weights right for sirups; until then the code does nothing.
+- `Mainboard.get(command, *parameters)`: no caller passes parameters. `_read_firmware_commit`'s `or` → `and` and `read_firmware_version`'s `> 0` → `>= 0`: `get()` never returns success without a value.
+- `IdleState.update`'s check of the `IsIdle` answer only logs a warning.
+
+**Done when:** each survivor above has a test that kills it, or is listed here as equivalent with the reason.

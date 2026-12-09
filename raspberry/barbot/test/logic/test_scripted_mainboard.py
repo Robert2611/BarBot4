@@ -5,9 +5,11 @@ lines a test gives: NAK, ERROR with any code, garbage, heartbeats in between,
 no answer, or a lost connection. Lines split across reads happen below this
 level, in MainboardConnectionBluetooth; test_bluetooth_connection.py covers them.
 """
+import logging
+
 import pytest
 
-from barbot.logic.communication import Mainboard
+from barbot.logic.communication import Command, Mainboard
 from barbot.logic.communication.common import ErrorType, is_mainboard_error
 from barbot.logic.communication.connection.mockup import (
     DISCONNECT, HOLD, NO_ANSWER, InstantClock, MainboardConnectionMockup,
@@ -269,3 +271,19 @@ def test_connect_passes_the_address(fake, board):
     fake.connect = connect
     board.connect("30:AE:A4:9C:9E:7A")
     assert addresses == ["30:AE:A4:9C:9E:7A"]
+
+
+def test_idle_heartbeats_in_a_row_are_logged_once(fake, board, caplog):
+    fake.script("Delay", "STATUS IDLE", "STATUS IDLE", "STATUS IDLE", "ACK Delay", "DONE Delay")
+    with caplog.at_level(logging.DEBUG):
+        assert board.do("Delay", 1).was_successful
+    received = [r.getMessage() for r in caplog.records if r.getMessage().startswith("<-")]
+    assert received == ["<- 'STATUS IDLE'", "<- 'ACK Delay'", "<- 'DONE Delay'"]
+
+
+def test_is_idle_is_not_logged_as_sent(fake, board, caplog):
+    with caplog.at_level(logging.DEBUG):
+        board.get(Command.IS_IDLE)
+        board.get(Command.HAS_GLAS)
+    sent_logs = [r.getMessage() for r in caplog.records if r.getMessage().startswith("->")]
+    assert sent_logs == [f"-> '{Command.HAS_GLAS}'"]

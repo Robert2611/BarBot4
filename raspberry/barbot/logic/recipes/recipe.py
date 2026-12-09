@@ -168,7 +168,6 @@ class Recipe:
         recipe.name = self.name
         recipe.pre_instruction = self.pre_instruction
         recipe.post_instruction = self.post_instruction
-        recipe.name = self.name
         for item in self.items:
             item_copy = RecipeItem(item.ingredient, item.amount)
             recipe.items.append(item_copy)

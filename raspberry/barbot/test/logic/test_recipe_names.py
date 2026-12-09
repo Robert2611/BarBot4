@@ -5,11 +5,11 @@ from datetime import datetime
 import pytest
 from hypothesis import given, strategies as st
 
-from barbot.logic.config import get_ingredient_by_identifier
+from barbot.logic.config import BarBotConfig, PortConfiguration, get_ingredient_by_identifier
 from barbot.logic.config.ingredients import get_all_ingredients
 from barbot.logic.recipes import recipe_collection
 from barbot.logic.recipes.recipe import (
-    Recipe, RecipeItem, clean_recipe_name, load_recipe_from_file, recipe_file_name,
+    Recipe, RecipeFilter, RecipeItem, clean_recipe_name, load_recipe_from_file, recipe_file_name,
 )
 from barbot.logic.recipes.recipe_collection import RecipeCollection
 
@@ -293,3 +293,34 @@ def test_failed_swap_keeps_the_original(dirs, monkeypatch, new_name):
     assert files(dirs["recipes"]) == ["Mojito.yaml"]
     assert load_recipe_from_file(str(dirs["recipes"]), "Mojito.yaml").items[0].amount == 4
     assert collection._recipes == [original]
+
+
+def test_the_list_shows_the_newest_recipe_first(dirs):
+    collection = RecipeCollection()
+    for day, name in [(1, "Alt"), (3, "Neu"), (2, "Mittel")]:
+        recipe = make_recipe(name)
+        recipe.created = datetime(2026, 1, day)
+        collection._recipes.append(recipe)
+    collection.filter.only_available = False
+    ports, config = PortConfiguration(load_on_init=False), BarBotConfig(load_on_init=False)
+    names = [r.name for r in collection.get_filtered(ports, config)]
+    assert names == ["Neu", "Mittel", "Alt"]
+    oldest_first = RecipeFilter(only_available=False, descending=False)
+    assert [r.name for r in collection.get_filtered(ports, config, oldest_first)] == ["Alt", "Mittel", "Neu"]
+
+
+def test_a_copy_keeps_the_instructions():
+    recipe = make_recipe("Hey")
+    recipe.pre_instruction = "Glas kühlen"
+    recipe.post_instruction = "Umrühren"
+    copy = recipe.copy()
+    assert (copy.name, copy.pre_instruction, copy.post_instruction) == ("Hey", "Glas kühlen", "Umrühren")
+    assert [(i.ingredient, i.amount) for i in copy.items] == [(i.ingredient, i.amount) for i in recipe.items]
+
+
+def test_a_recipe_that_cannot_be_written_is_not_saved(tmp_path):
+    recipe = make_recipe("Hey")
+    assert recipe.save(str(tmp_path / "missing")) is False
+    assert recipe.filename is None
+    assert recipe.save(str(tmp_path)) is True
+    assert recipe.filename == "Hey.yaml"

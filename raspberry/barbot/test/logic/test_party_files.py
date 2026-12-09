@@ -114,3 +114,23 @@ def test_new_party_starts_now(monkeypatch):
 
     monkeypatch.setattr(party, "datetime", FakeDatetime)
     assert Party().start == later
+
+
+def test_statistics_add_up_orders_by_recipe_hour_and_ingredient():
+    from barbot.logic.recipes.order import Order, OrderItem
+    gin = get_ingredient_by_identifier("gin")
+    start = datetime(2026, 5, 1, 20, 10)
+    stir = OrderItem(10, "ruehren")
+    the_party = Party(start=start)
+    the_party.orders = [
+        Order("Gin Tonic", datetime(2026, 5, 1, 20, 15), [OrderItem(4, "gin"), stir]),
+        Order("Gin Tonic", datetime(2026, 5, 1, 20, 50), [OrderItem(4, "gin")]),
+        Order("Gin Pur", datetime(2026, 5, 1, 21, 5), [OrderItem(2, "gin")]),
+        Order("Gin Pur", datetime(2026, 5, 2, 20, 5), [OrderItem(1, "gin")]),
+    ]
+    statistics = the_party.get_statistics()
+    assert statistics.total_cocktails == 4
+    assert statistics.cocktail_count == {"Gin Tonic": 2, "Gin Pur": 2}
+    assert statistics.ingredients_amount == {gin.name: 11}
+    assert statistics.cocktails_by_time == {
+        datetime(2026, 5, 1, 20): 2, datetime(2026, 5, 1, 21): 1, datetime(2026, 5, 2, 20): 1}

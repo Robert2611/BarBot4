@@ -16,6 +16,7 @@ DEVELOPMENT = 999999
     (0x1a2b3c4, "1a2b3c4"),
     (0xfffffff, "fffffff"),
     (0x123, "0000123"),     # leading zeros of the hash stay
+    (1, "0000001"),         # the smallest commit is still one
     (0, None),              # a build without a commit
     (-5, None),
 ])
