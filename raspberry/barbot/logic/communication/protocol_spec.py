@@ -7,6 +7,7 @@ from typing import Dict, NamedTuple, Optional, Tuple
 
 FIRMWARE_VERSION_MAJOR_FACTOR = 10000
 FIRMWARE_VERSION_MINOR_FACTOR = 100
+FIRMWARE_COMMIT_HEX_DIGITS = 7
 
 # the line that stops a running Do command
 ABORT = 'ABORT'
@@ -65,6 +66,7 @@ class Command:
     SET_LED = 'SetLED'
     IS_IDLE = 'IsIdle'
     GET_FIRMWARE_VERSION = 'GetFirmwareVersion'
+    GET_FIRMWARE_COMMIT = 'GetFirmwareCommit'
     GET_WEIGHT = 'GetWeight'
     HAS_GLAS = 'HasGlas'
     GET_CONNECTED_BOARDS = 'GetConnectedBoards'
@@ -145,6 +147,9 @@ COMMANDS: Dict[str, CommandSpec] = {
     Command.GET_FIRMWARE_VERSION: CommandSpec(
         'GetFirmwareVersion', 'get', (
         ), False, None),
+    Command.GET_FIRMWARE_COMMIT: CommandSpec(
+        'GetFirmwareCommit', 'get', (
+        ), False, (4, 7, 0)),
     Command.GET_WEIGHT: CommandSpec(
         'GetWeight', 'get', (
         ), False, None),
@@ -228,3 +233,10 @@ class VersionGates:
         version = self.firmware_version
         return version is not None \
             and (version.major, version.minor, version.patch) >= (4, 4, 0)
+
+    @property
+    def supports_get_firmware_commit_command(self) -> bool:
+        """Whether the mainboard knows GetFirmwareCommit (firmware v4.7.0 and later)"""
+        version = self.firmware_version
+        return version is not None \
+            and (version.major, version.minor, version.patch) >= (4, 7, 0)

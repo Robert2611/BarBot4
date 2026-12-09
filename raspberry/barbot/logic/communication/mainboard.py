@@ -4,10 +4,14 @@ import re
 from typing import Callable, Optional
 from .common import (
     ErrorType, CommunicationResult, RawResponse, ResponseTypes, WIRE_RESPONSE_TYPES,
-    FirmwareVersion, decode_firmware_version, is_mainboard_error, ABORT, Command
+    FirmwareVersion, decode_firmware_commit, decode_firmware_version, is_mainboard_error, ABORT, Command
 )
 from .protocol_spec import VersionGates, FIRMWARE_UPDATE_CHUNK_SIZE
 from .connection import MainboardConnection
+
+# what a development build of the firmware reports (the placeholder of
+# firmware/shared/Version.h); v4.6.0 reports it as well
+DEVELOPMENT_FIRMWARE_VERSION = FirmwareVersion(99, 99, 99)
 
 MAX_RETRIES = 3
 # lines in a row that don't belong to a running Do command before giving up
@@ -47,6 +51,7 @@ class Mainboard(VersionGates):
         self._last_message_was_status_idle = False
         self._firmware_version: FirmwareVersion = FirmwareVersion(0, 0, 0)
         self._firmware_version_answered = False
+        self._firmware_commit: Optional[str] = None
 
     @property
     def is_connected(self):
@@ -57,6 +62,13 @@ class Mainboard(VersionGates):
     def firmware_version(self):
         """Get the firmware version, only valid after connecting!"""
         return self._firmware_version
+
+    @property
+    def firmware_commit(self) -> Optional[str]:
+        """The first hex digits of the commit a development build (v99.99.99) was
+        built from (B-042), None if unknown: a release, a build without a commit,
+        or firmware that can't tell (v4.6.0 reports v99.99.99 too)"""
+        return self._firmware_commit
 
     @property
     def firmware_version_answered(self) -> bool:
@@ -105,9 +117,29 @@ class Mainboard(VersionGates):
                 logging.warning("Invalid firmware version '%s'", response.return_parameters[0])
             else:
                 logging.info("Firmware version is: %s", self._firmware_version)
+                self._firmware_commit = self._read_firmware_commit()
                 return True
         self._firmware_version = FirmwareVersion(0, 0, 0)
+        self._firmware_commit = None
         return False
+
+    def _read_firmware_commit(self) -> Optional[str]:
+        """Ask a development build which commit it was built from. A release
+        is told apart by its version, so it isn't asked."""
+        if self._firmware_version != DEVELOPMENT_FIRMWARE_VERSION or not self.supports_get_firmware_commit_command:
+            return None
+        response = self.get(Command.GET_FIRMWARE_COMMIT)
+        if not response.was_successful or not response.return_parameters:
+            # v4.6.0 reports v99.99.99 too, but doesn't know the command
+            logging.info("Firmware commit is unknown")
+            return None
+        try:
+            commit = decode_firmware_commit(int(response.return_parameters[0]))
+        except ValueError:
+            logging.warning("Invalid firmware commit '%s'", response.return_parameters[0])
+            return None
+        logging.info("Firmware commit is: %s", commit or "unknown")
+        return commit
 
     def disconnect(self):
         """Disconnect from the mainboard"""

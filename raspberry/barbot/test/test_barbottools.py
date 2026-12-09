@@ -1,4 +1,6 @@
 import pytest
+
+from barbot.logic.communication.common import COMMANDS
 import os
 import tempfile
 import threading
@@ -82,7 +84,9 @@ def test_get_commands_from_real_firmware():
     assert commands["SetSpeed"] == ("Set", 1)
     assert commands["GetWeight"] == ("Get", 0)
     assert commands["UpdateFirmware"] == ("Do", 1)
-    assert len(commands) == 22
+    assert commands["GetFirmwareCommit"] == ("Get", 0)
+    # the firmware registers every command of the spec, and nothing else
+    assert set(commands) == set(COMMANDS)
 
 def test_protocol_thread_logic():
     mock_mb = MagicMock(spec=Mainboard)

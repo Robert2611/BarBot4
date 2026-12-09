@@ -112,7 +112,7 @@ Pushing a tag `v<x.y.z>` runs `.github/workflows/raspberry_archive.yml`. The wor
 - builds all six firmware projects with PlatformIO and zips them into `firmware.zip`, together with `flash.bat`, avrdude and esptool. For the mainboard that is four files: bootloader, partition table, otadata and firmware (see "Flash files" in `firmware/CLAUDE.md`)
 - publishes the wheel, `firmware.zip` and `raspberry/install.sh` as a GitHub release
 
-**Dev builds:** started by hand ("Run workflow", only on `master`), the same workflow builds `master` and replaces the prerelease `dev` (it moves the `dev` tag). Its version counts commits since the last tag (`4.8.1.dev3`) and its firmware reports the placeholder `v99.99.99`.
+**Dev builds:** started by hand ("Run workflow", only on `master`), the same workflow builds `master` and replaces the prerelease `dev` (it moves the `dev` tag). Its version counts commits since the last tag (`4.8.1.dev3`) and its firmware reports the placeholder `v99.99.99`. Every build passes the commit to the firmware (`-DFIRMWARE_COMMIT`), which reports it with `GetFirmwareCommit`, so the Pi can tell dev builds apart (B-042).
 
 **On the Pi** `install.sh` has three modes (B-040):
 - release: installs the wheel of the latest release (`releases/latest` skips prereleases). For releases from before the wheel it builds the tagged source, as before.

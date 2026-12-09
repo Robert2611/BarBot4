@@ -20,6 +20,7 @@
 //   written                     OUT the image bytes written so far, as hex
 //   restarting                  OUT 1 if the board is about to restart, else 0
 //   version                     OUT the GetFirmwareVersion value of this build
+//   commit                      OUT the GetFirmwareCommit value of this build
 #include <iostream>
 #include <string>
 #include <sstream>
@@ -225,6 +226,7 @@ int main()
         else if (op == "written") { std::cout << "OUT " << to_hex(stub_update_written) << "\n"; }
         else if (op == "restarting") { std::cout << "OUT " << (stub_update_restarting ? 1 : 0) << "\n"; }
         else if (op == "version") { std::cout << "OUT " << firmwareVersionToLong(FIRMWARE_VERSION) << "\n"; }
+        else if (op == "commit") { std::cout << "OUT " << firmwareCommitToLong(FIRMWARE_COMMIT) << "\n"; }
         else fail("unknown instruction: " + line);
         flush_output();
     }

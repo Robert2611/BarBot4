@@ -57,7 +57,7 @@ def test_case_is_well_formed(case):
 # Commands whose start can't fail in v4.6.0, so no NAK case exists for them:
 # the Get commands always return a value, and Home only fails while another
 # command runs, which is ignored without an answer instead.
-CANNOT_FAIL = {"Home", "IsIdle", "GetWeight", "HasGlas", "GetFirmwareVersion"}
+CANNOT_FAIL = {"Home", "IsIdle", "GetWeight", "HasGlas", "GetFirmwareVersion", "GetFirmwareCommit"}
 
 
 def _answers_by_command():
@@ -140,6 +140,8 @@ def check_result(case: dict, mainboard: Mainboard, replay: Replay, result):
         assert result is expected["connected"]
         version = FirmwareVersion(*(int(p) for p in python["firmware_version"][1:].split(".")))
         assert mainboard.firmware_version == version
+        if "firmware_commit" in python:
+            assert mainboard.firmware_commit == python["firmware_commit"]
     else:
         assert result.error == ErrorType[expected["error"]]
         assert result.return_parameters == expected["return_parameters"]

@@ -56,14 +56,18 @@ jobs:
     - name: Build mainboard firmware
       run: |
         cd firmware/mainboard/
+        # the commit for GetFirmwareCommit (B-042), so a dev build can be told apart
+        COMMIT_FLAG="-DFIRMWARE_COMMIT=\\\"$GITHUB_SHA\\\""
         if [ "$IS_DEV" = "true" ]; then
-          platformio run
+          PLATFORMIO_BUILD_FLAGS="$COMMIT_FLAG" platformio run
         else
           # stamped by a build flag, not by editing Version.h (see "Versions")
-          PLATFORMIO_BUILD_FLAGS="-DFIRMWARE_VERSION=\\\"$FIRMWARE_VERSION\\\"" platformio run
+          PLATFORMIO_BUILD_FLAGS="-DFIRMWARE_VERSION=\\\"$FIRMWARE_VERSION\\\" $COMMIT_FLAG" platformio run
         fi
         grep -q "$FIRMWARE_VERSION" .pio/build/esp32dev/firmware.bin \
           || { echo "::error::firmware.bin doesn't report $FIRMWARE_VERSION"; exit 1; }
+        grep -q "$GITHUB_SHA" .pio/build/esp32dev/firmware.bin \
+          || { echo "::error::firmware.bin doesn't hold the commit $GITHUB_SHA"; exit 1; }
         # the files flash.bat writes (collected and checked by release_images.py)
         cp .pio/build/esp32dev/release/*.bin ../
     - name: Build the wheel with the mainboard firmware

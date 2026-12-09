@@ -146,6 +146,28 @@
     call: [get, IsIdle]
     result: {error: NONE, return_parameters: ["1"]}
 
+- name: get_firmware_commit
+  description: >
+    The first 7 hex digits of the commit the firmware was built from, as a
+    number: 1a2b3c4 is 27440068 (B-042)
+  firmware: {value: 27440068}
+  exchange:
+    - pi: GetFirmwareCommit
+    - board: ACK GetFirmwareCommit 27440068
+  python:
+    call: [get, GetFirmwareCommit]
+    result: {error: NONE, return_parameters: ["27440068"]}
+
+- name: get_firmware_commit_unknown
+  description: A build without a commit (a local build) reports 0
+  firmware: {value: 0}
+  exchange:
+    - pi: GetFirmwareCommit
+    - board: ACK GetFirmwareCommit 0
+  python:
+    call: [get, GetFirmwareCommit]
+    result: {error: NONE, return_parameters: ["0"]}
+
 - name: get_weight
   description: Current weight on the balance in g, as an integer
   firmware: {value: 312}

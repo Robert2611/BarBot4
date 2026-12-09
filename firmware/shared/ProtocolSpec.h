@@ -6,6 +6,7 @@
 // --- firmware version: v<major>.<minor>.<patch> as one number
 #define FIRMWARE_VERSION_MAJOR_FACTOR 10000L
 #define FIRMWARE_VERSION_MINOR_FACTOR 100L
+#define FIRMWARE_COMMIT_HEX_DIGITS 7
 
 // --- Pi <-> mainboard commands (Bluetooth, text)
 // PROTOCOL_CMD_<NAME>: the name on the wire
@@ -118,6 +119,9 @@
 
 // Get: The firmware version.
 #define PROTOCOL_CMD_GET_FIRMWARE_VERSION "GetFirmwareVersion"
+
+// Get: The commit the firmware was built from.
+#define PROTOCOL_CMD_GET_FIRMWARE_COMMIT "GetFirmwareCommit"
 
 // Get: The weight on the balance.
 #define PROTOCOL_CMD_GET_WEIGHT "GetWeight"

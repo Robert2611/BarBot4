@@ -41,7 +41,7 @@ LINK_TIME_MS = 300  # PROTOCOL_LINK_TIME in Protocol.h
 # loop that never ends must fail the test, not hang CI)
 TIMEOUT_SEC = 10
 # legacy cases describe firmware older than v4.6.0 and are only replayed on the Pi side
-LEFT_OUT = {"connect_legacy_firmware"}
+LEFT_OUT = {"connect_legacy_firmware", "connect_release_v4_6_0"}
 
 
 def load_cases():
@@ -184,8 +184,8 @@ def configure(firmware: Firmware, case):
                 firmware.run("busy")
         elif command == "GetConnectedBoards":
             firmware.run(f"ping_result {value}")
-        elif command == "GetFirmwareVersion":
-            pass  # chosen by building the harness with that version, see harness_for()
+        elif command in ("GetFirmwareVersion", "GetFirmwareCommit"):
+            pass  # chosen by building the harness with that version or commit, see harness_for()
         else:
             raise AssertionError(f"don't know how to make {command} report {value}")
 
@@ -236,13 +236,28 @@ def replay(firmware: Firmware, exchange):
 
 
 def harness_for(case, harnesses):
-    """The build that reports the version a GetFirmwareVersion case expects, else the normal one"""
+    """The build that reports the version a GetFirmwareVersion case expects, or
+    the commit a GetFirmwareCommit case expects, else the normal one"""
     value = case.get("firmware", {}).get("value")
     if first_command(case) == "GetFirmwareVersion":
         assert value in harnesses, (f"no harness build reports {value}, add a native env with that "
                                     f"FIRMWARE_VERSION (builds: {harnesses})")
         return harnesses[value]
+    if first_command(case) == "GetFirmwareCommit":
+        by_commit = {commit_of(path): path for path in harnesses.values()}
+        assert value in by_commit, (f"no harness build reports the commit {value}, add a native env with that "
+                                    f"FIRMWARE_COMMIT (builds: {by_commit})")
+        return by_commit[value]
     return harnesses[PLACEHOLDER_VERSION]
+
+
+def commit_of(harness: Path) -> int:
+    """The GetFirmwareCommit value a harness build reports"""
+    firmware = Firmware(harness)
+    try:
+        return int(firmware.run("commit")[0])
+    finally:
+        firmware.close()
 
 
 @pytest.mark.parametrize("case", FIRMWARE_CASES, ids=lambda case: case["name"])
@@ -267,6 +282,12 @@ def test_both_versions_are_built(harnesses):
     """The placeholder build reports v99.99.99, the stamped one v4.7.0"""
     assert PLACEHOLDER_VERSION == 999999
     assert sorted(harnesses) == [40700, PLACEHOLDER_VERSION]
+
+
+def test_only_the_stamped_build_has_a_commit(harnesses):
+    """A local build has no FIRMWARE_COMMIT (0); the stamped one its first 7 hex digits, 1a2b3c4"""
+    assert commit_of(harnesses[PLACEHOLDER_VERSION]) == 0
+    assert commit_of(harnesses[40700]) == 0x1a2b3c4
 
 
 # --- the replay itself must notice wrong answers ------------------------------

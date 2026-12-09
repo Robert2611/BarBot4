@@ -3,6 +3,36 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-042: The mainboard reports the commit it was built from
+**Area:** firmware, raspberry · **Priority:** low · **Closed:** 2026-12-09 in PR #50
+
+A dev build of the mainboard firmware always reports `v99.99.99`, so the Pi
+can't tell whether the board already runs the dev firmware that came with it
+and offers the update every time (B-038). A Get command (e.g.
+`GetFirmwareCommit`, with `since`) could report the commit the release
+workflow builds it from (`mainboard_ota.json` already has it on the Pi side).
+The text protocol only carries numbers, so it would send e.g. the first 7 hex
+digits as a number.
+
+**Done when:** the firmware reports its commit, the System screen shows it, and
+`BarBot.firmware_update_offer()` doesn't offer the same dev build again.
+
+**Resolution:** a new Get command `GetFirmwareCommit` (since v4.7.0) reports
+the first 7 hex digits of `FIRMWARE_COMMIT` as a number (`firmware_commit` in
+the spec, 0 for a build without one). The release workflow sets
+`-DFIRMWARE_COMMIT=$GITHUB_SHA` for releases and dev builds and checks that
+the hash is in `firmware.bin`. The Pi asks for it only when the board reports
+the development version `v99.99.99` (a release is told apart by its version).
+v4.6.0 reports `v99.99.99` too and answers `NAK`: its commit is unknown, so the
+update stays offered. `firmware_update_offer()` doesn't offer a dev build the
+board already runs (its commit is the start of the bundled `.json`'s
+`commit`), and the System screen and the confirmation show a dev build's
+commit next to its version. Transcripts: `get_firmware_commit`,
+`get_firmware_commit_unknown`, `connect_development_build`, and
+`connect_release_v4_6_0` is now a legacy case (Pi side only) with the `NAK`s.
+The `native_stamped` replay build has a commit. Not tried on the machine yet:
+a dev build from the workflow should show its commit in the System screen.
+
 ## B-032: Fake mainboard built from the protocol spec
 **Area:** raspberry tests, protocol · **Priority:** medium · **After:** B-017, B-018 · **Closed:** 2026-12-09 in PR #49
 

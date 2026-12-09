@@ -102,6 +102,12 @@ def _start_up(m):
     m.state(StartupState).update()
 
 
+def _start_up_development_build(m):
+    """a development build (v99.99.99) is also asked for its commit (B-042)"""
+    m.fake.set_result_for_getter(Command.GET_FIRMWARE_VERSION, 999999)
+    _start_up(m)
+
+
 def _idle(m):
     m.connect()
     m.state(IdleState).update()
@@ -140,6 +146,7 @@ SENT_BY = {
     Command.IS_IDLE: _idle,
     Command.GET_WEIGHT: _get_weight,
     Command.GET_FIRMWARE_VERSION: _start_up,
+    Command.GET_FIRMWARE_COMMIT: _start_up_development_build,
     Command.GET_CONNECTED_BOARDS: _start_up,
     Command.SET_SPEED: _start_up,
     Command.SET_ACCEL: _start_up,

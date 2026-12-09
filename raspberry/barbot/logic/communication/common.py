@@ -8,7 +8,7 @@ from typing import List, NamedTuple, Optional
 from .protocol_spec import (  # noqa: F401  (re-exported)
     ABORT, COMMANDS, Command, CommandSpec, Parameter,
     BoardType, ErrorType, LEDMode, PlatformLEDMode,
-    FIRMWARE_VERSION_MAJOR_FACTOR, FIRMWARE_VERSION_MINOR_FACTOR,
+    FIRMWARE_VERSION_MAJOR_FACTOR, FIRMWARE_VERSION_MINOR_FACTOR, FIRMWARE_COMMIT_HEX_DIGITS,
 )
 
 def is_mainboard_error(error: ErrorType) -> bool:
@@ -64,6 +64,14 @@ def decode_firmware_version(version: int) -> FirmwareVersion:
     major, version = divmod(version, FIRMWARE_VERSION_MAJOR_FACTOR)
     minor, patch = divmod(version, FIRMWARE_VERSION_MINOR_FACTOR)
     return FirmwareVersion(major=major, minor=minor, patch=patch)
+
+def decode_firmware_commit(value: int) -> Optional[str]:
+    """The commit a GetFirmwareCommit answer stands for, as its first hex digits
+    ('1a2b3c4'), or None for 0: a build without a commit (B-042)"""
+    value = int(value)
+    if value <= 0:
+        return None
+    return f"{value:0{FIRMWARE_COMMIT_HEX_DIGITS}x}"
 
 class CommunicationResult():
     """Result of a command sent to the mainboard"""
