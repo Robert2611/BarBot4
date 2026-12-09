@@ -200,17 +200,6 @@ the next time the boards are flashed anyway.
 
 **Done when:** one of those cases has happened and the extension boards can be updated from the Pi, or it has been decided that they never need it and this item is closed.
 
-## B-045: The wheel installs the ci/ scripts as a top-level package
-**Area:** raspberry packaging · **Priority:** low
-
-`[tool.setuptools.packages.find]` in `raspberry/pyproject.toml` has no filter,
-so `ci/` (`build_wheel.py`, `compare_coverage.py`) is found as a namespace
-package and ends up in the wheel as a top-level `ci` folder in site-packages.
-Found in B-044, which excludes its new `tools/` folder the same way.
-
-**Done when:** the wheel holds only `barbot` and the recipe collections (check
-it in `ci/build_wheel.py`), and `barbot-setup` still finds the recipes.
-
 ## B-046: Update the Pi software from the admin screen
 **Area:** raspberry · **Priority:** medium · **After:** B-040
 

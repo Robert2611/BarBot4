@@ -31,8 +31,10 @@ dev = ["pytest", "pytest-qt", "pytest-cov", "hypothesis"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-# tools/ holds developer scripts (make_gui_assets.py), not part of the app
-exclude = ["tools", "tools.*"]
+# only the app and its recipes (a folder of data files that barbot-setup
+# copies): without this, every folder here would become a top-level
+# package in site-packages (ci/, tools/, a leftover build/; B-045)
+include = ["barbot", "barbot.*", "recipe-collections", "recipe-collections.*"]
 
 [tool.setuptools]
 include-package-data = true
