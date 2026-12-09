@@ -244,16 +244,18 @@ def _set_up_and_check(wheel: KeptWheel, run: Callable):
 
 
 def install_wheel(wheel: KeptWheel, run: Callable = subprocess.run):
-    """Install a kept wheel and run barbot-setup and the start check. If those fail, the
-    wheel of the version installed before is installed again, when one is kept."""
+    """Install a kept wheel and run barbot-setup and the start check. If any of them fails,
+    the wheel is removed and the one of the version installed before is installed again,
+    when one is kept."""
     before = installed_version()
     previous = _kept_wheel_of(before)
     if previous is not None and previous.path == wheel.path:
         previous = None  # the same version again: nothing else to go back to
     logging.info("Update: installing %s over %s (kept: %s)", wheel.path, before,
                  previous.path if previous else "none")
-    _run(install_commands(wheel)[0], run, INSTALL_TIMEOUT_SEC)
     try:
+        # a failed pip may leave a half installed version: go back after it too
+        _run(install_commands(wheel)[0], run, INSTALL_TIMEOUT_SEC)
         _set_up_and_check(wheel, run)
     except UpdateError as e:
         logging.error("Update: %s failed: %s", wheel.version, e)

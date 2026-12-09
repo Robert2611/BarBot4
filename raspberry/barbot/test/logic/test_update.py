@@ -131,7 +131,7 @@ class FakePip(Runner):
         self.installed = installed
         self.broken = set()        # versions whose start check fails
         self.setup_fails = set()   # versions whose barbot-setup fails
-        self.pip_fails = False
+        self.pip_fails = set()     # versions pip can't install
         self.envs = []
 
     def keep(self, version):
@@ -148,7 +148,7 @@ class FakePip(Runner):
         result = super().__call__(command, **kwargs)
         code = 0
         if command[2:4] == ["pip", "install"]:
-            if self.pip_fails:
+            if update.wheel_version(command[-1]) in self.pip_fails:
                 code = 1
             else:
                 self.installed = update.wheel_version(command[-1])
@@ -244,13 +244,16 @@ def test_the_same_version_again_has_nothing_to_go_back_to(pip):
         update.install(RELEASE, pip, answering(WHEEL_BYTES))
 
 
-def test_a_failing_pip_stops_before_setup(pip):
+def test_a_failing_pip_goes_back_and_removes_the_wheel(pip):
+    """pip may leave a half installed version; the wheel it couldn't install is never offered"""
     pip.keep("4.7.0")
-    pip.pip_fails = True
-    with pytest.raises(UpdateError, match="Installation fehlgeschlagen: ImportError: x"):
+    pip.pip_fails.add("4.8.0")
+    with pytest.raises(UpdateError, match="Installation fehlgeschlagen: ImportError: x. 4.7.0 wurde wiederhergestellt."):
         update.install(RELEASE, pip, answering(WHEEL_BYTES))
-    assert pip.steps() == ["pip 4.8.0"]
+    assert pip.steps() == ["pip 4.8.0", "pip 4.7.0", "setup"]
     assert pip.installed == "4.7.0"
+    assert pip.kept() == ["barbot-4.7.0-py3-none-any.whl"]
+    assert update.previous_wheel() is None
 
 
 @pytest.mark.parametrize("error", [OSError("no python"), subprocess.TimeoutExpired("pip", 900)])
@@ -258,6 +261,7 @@ def test_pip_that_cannot_run(pip, error):
     pip.error = error
     with pytest.raises(UpdateError, match="Installation fehlgeschlagen"):
         update.install(RELEASE, pip, answering(WHEEL_BYTES))
+    assert pip.kept() == []
 
 
 class BrokenResponse(FakeResponse):
