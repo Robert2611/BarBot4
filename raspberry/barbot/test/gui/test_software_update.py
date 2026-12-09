@@ -178,3 +178,19 @@ def shiboken_alive(widget) -> bool:
         return True
     except RuntimeError:
         return False
+
+
+@pytest.mark.parametrize("step", ["check", "install"])
+def test_an_unexpected_error_does_not_leave_the_screen_waiting(machine, github, monkeypatch, step):
+    def broken(*_):
+        raise TypeError("a bug")
+    monkeypatch.setattr(update, "fetch_release" if step == "check" else "install", broken)
+    open_system(machine)
+    machine.tap("Nach Updates suchen")
+    if step == "install":
+        machine.wait_until(lambda: machine.buttons("Release 4.8.0 installieren"))
+        machine.tap("Release 4.8.0 installieren")
+        machine.tap("Installieren")
+    machine.wait_until(lambda: "Unerwarteter Fehler" in "\n".join(labels(machine)))
+    assert machine.buttons("Nach Updates suchen")[0].isEnabled()
+    assert github.restarts == 0

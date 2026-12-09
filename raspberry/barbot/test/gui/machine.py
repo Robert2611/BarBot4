@@ -9,7 +9,7 @@ import time as real_time
 from pathlib import Path
 from typing import List, Optional
 
-from PyQt5 import QtWidgets
+from PyQt5 import QtCore, QtGui, QtWidgets
 
 from barbot.gui.main_window import MainWindow
 from barbot.gui.view.general import BusyView
@@ -120,6 +120,13 @@ class Machine:
         self.bot.abort()
         self.bot.abort_mixing()  # releases a held command
         self.thread.join(5)
+        # nothing to record once stopped: messages the bot sent while stopping arrive later
+        self.window._message_trigger.disconnect(self._record_screen)
+        self.window._show_message_trigger.disconnect(self.splashes.append)
+        # delete the screens the window let go of (deleteLater), as the app's event loop does
+        # right away. Left pending after the test, they were freed later by the garbage
+        # collector in pieces, which segfaulted Qt in an unrelated test (B-047).
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
 
     # --- what the screen shows -------------------------------------------------
 
@@ -171,7 +178,7 @@ class Machine:
     def type_text(self, line_edit: QtWidgets.QLineEdit, text: str, clear: bool = True):
         """Type on the on-screen keyboard that tapping the field opens,
         first deleting what is in the field (unless clear is False)"""
-        line_edit.mousePressEvent(None)
+        tap_field(self.view, line_edit)
         keyboard = self.window._keyboard
         assert keyboard is not None, "no keyboard opened"
         while clear and line_edit.text():
@@ -189,12 +196,20 @@ class Machine:
 
     def enter_number(self, spin_box: QtWidgets.QSpinBox, digits: str):
         """Enter a number on the numpad that opens when the finger is on the field"""
-        spin_box.enterEvent(None)
+        QtWidgets.QApplication.sendEvent(spin_box, QtCore.QEvent(QtCore.QEvent.Enter))
         numpad = self.window._keyboard
         assert numpad is not None, "no numpad opened"
         for digit in digits:
             self.tap(digit, numpad)
         self.tap("Ok", numpad)
+
+
+def tap_field(view: QtWidgets.QWidget, field: QtWidgets.QWidget):
+    """Tap a text field: give the press to the screen's event filter, which sees it before the
+    field does. Sent through Qt, a press on a field of the hidden test window never arrives."""
+    press = QtGui.QMouseEvent(QtCore.QEvent.MouseButtonPress, QtCore.QPointF(2, 2), QtCore.Qt.LeftButton,
+                              QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+    assert view.eventFilter(field, press), "the screen ignored the tap"
 
 
 def visible_buttons(window) -> List[QtWidgets.QPushButton]:

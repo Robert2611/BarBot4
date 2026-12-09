@@ -50,33 +50,34 @@ class RecipeNewOrEdit(UserView):
 
         # name
         self._name_widget = QtWidgets.QLineEdit(self._recipe.name)
-        self._name_widget.mousePressEvent = self._open_keyboard_for_name_widget
+        self._name_widget.installEventFilter(self)
         label = QtWidgets.QLabel("Name:")
         wrapper.layout().addRow(label, self._name_widget)
 
         # pre instruction
         self._pre_instruction_widget = QtWidgets.QLineEdit()
         self._pre_instruction_widget.setText(self._recipe.pre_instruction)
-        self._pre_instruction_widget.mousePressEvent = self._open_keyboard_for_pre_instruction
+        self._pre_instruction_widget.installEventFilter(self)
         label = QtWidgets.QLabel("Vorher:")
         wrapper.layout().addRow(label, self._pre_instruction_widget)
 
         # post instruction
         widget  = QtWidgets.QLineEdit()
         widget.setText(self._recipe.post_instruction)
-        widget.mousePressEvent = self._open_keyboard_for_post_instruction_widget
+        widget.installEventFilter(self)
         self._post_instruction_widget = widget
         label = QtWidgets.QLabel("Nachher:")
         wrapper.layout().addRow(label, self._post_instruction_widget)
 
-    def _open_keyboard_for_name_widget(self, _):
-        self.open_input_method_trigger.emit(self._name_widget, InputMethod.KEYBOARD)
-
-    def _open_keyboard_for_pre_instruction(self, _):
-        self.open_input_method_trigger.emit(self._pre_instruction_widget, InputMethod.KEYBOARD)
-
-    def _open_keyboard_for_post_instruction_widget(self, _):
-        self.open_input_method_trigger.emit(self._post_instruction_widget, InputMethod.KEYBOARD)
+    def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:  # pylint: disable=invalid-name
+        """Open the keyboard when a text field is tapped.
+        An event filter, not a replaced mousePressEvent holding self: that would be a
+        reference cycle that keeps the screen alive after closing (B-047)."""
+        if event.type() == QtCore.QEvent.MouseButtonPress and watched in (
+                self._name_widget, self._pre_instruction_widget, self._post_instruction_widget):
+            self.open_input_method_trigger.emit(watched, InputMethod.KEYBOARD)
+            return True  # like the replaced handler: the field itself doesn't handle the tap
+        return super().eventFilter(watched, event)
 
     def _add_ingredients(self, max_count):
         self._content.layout().addWidget(QtWidgets.QLabel("Zutaten:"))
