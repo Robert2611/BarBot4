@@ -6,7 +6,10 @@ import pytest
 from hypothesis import given, strategies as st
 
 from barbot.logic.config import barbot_config, port_config
-from barbot.logic.config.barbot_config import BarBotConfig, PUMP_POWER_MIN, PUMP_POWER_MAX
+from barbot.logic.config.barbot_config import (
+    BarBotConfig, CLEANING_TIME_MAX, CLEANING_TIME_MIN, PUMP_POWER_MAX, PUMP_POWER_MIN,
+    STIRRING_TIME_MIN,
+)
 from barbot.logic.config.ingredients import get_all_ingredients
 from barbot.logic.config.port_config import PortConfiguration, PORT_COUNT
 
@@ -24,9 +27,9 @@ CONFIG_VALUES = st.fixed_dictionaries({
     "pump_power_sirup": st.integers(PUMP_POWER_MIN, PUMP_POWER_MAX),
     "balance_offset": st.floats(-1e6, 1e6, allow_nan=False) | NUMBER,
     "balance_calibration": NUMBER,
-    "cleaning_time": NUMBER,
+    "cleaning_time": st.integers(CLEANING_TIME_MIN, CLEANING_TIME_MAX),
     "stirrer_connected": st.booleans(),
-    "stirring_time": NUMBER,
+    "stirring_time": st.integers(STIRRING_TIME_MIN, 100000),
     "ice_crusher_connected": st.booleans(),
     "ice_amount": NUMBER,
     "straw_dispenser_connected": st.booleans(),

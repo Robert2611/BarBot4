@@ -1,6 +1,9 @@
 """Barbot main configuration"""
 
-__all__ = ["BarBotConfig", "PUMP_POWER_MIN", "PUMP_POWER_MAX"]
+__all__ = [
+    "BarBotConfig", "PUMP_POWER_MIN", "PUMP_POWER_MAX", "CLEANING_TIME_MIN", "CLEANING_TIME_MAX",
+    "STIRRING_TIME_MIN", "stirring_seconds",
+]
 
 from io import TextIOWrapper
 import logging
@@ -19,7 +22,30 @@ from .port_config import PortConfiguration
 _PUMP_POWER = COMMANDS[Command.SET_PUMP_POWER].parameters[0]
 PUMP_POWER_MIN: int = _PUMP_POWER.minimum
 PUMP_POWER_MAX: int = _PUMP_POWER.maximum
-_PUMP_POWER_FIELDS = ("pump_power", "pump_power_sirup")
+
+# Cleaning time in ms, sent as Clean's duration as it is.
+_CLEAN_DURATION = COMMANDS[Command.CLEAN].parameters[1]
+CLEANING_TIME_MIN: int = _CLEAN_DURATION.minimum
+CLEANING_TIME_MAX: int = _CLEAN_DURATION.maximum
+
+# Stirring time is stored in ms but Mix takes whole seconds and has no maximum
+# (B-036): anything below its minimum would be sent as 'Mix 0' and refused.
+_MIX_SECONDS_MIN: int = COMMANDS[Command.MIX].parameters[0].minimum
+STIRRING_TIME_MIN: int = _MIX_SECONDS_MIN * 1000
+
+# setting -> (minimum, maximum or None), the ranges the mainboard accepts
+_FIRMWARE_RANGES = {
+    "pump_power": (PUMP_POWER_MIN, PUMP_POWER_MAX),
+    "pump_power_sirup": (PUMP_POWER_MIN, PUMP_POWER_MAX),
+    "cleaning_time": (CLEANING_TIME_MIN, CLEANING_TIME_MAX),
+    "stirring_time": (STIRRING_TIME_MIN, None),
+}
+
+
+def stirring_seconds(stirring_time_ms: float) -> int:
+    """The whole seconds Mix is sent for a stirring time in ms: rounded half
+    up, and never below what Mix accepts"""
+    return max(_MIX_SECONDS_MIN, int(stirring_time_ms / 1000 + 0.5))
 
 
 def _same_kind(value, default) -> bool:
@@ -159,23 +185,25 @@ class BarBotConfig:
                 setattr(self, field, value)
             else:
                 logging.warning("Config '%s' is %r, using %r", field, value, default)
-        self._limit_pump_power()
+        self._limit_to_firmware_ranges()
         return True
 
-    def _limit_pump_power(self):
-        """Keep the pump power within what the mainboard accepts. Values outside
-        were always rejected by the mainboard, so limiting them can't change a
-        setup that works."""
-        for field in _PUMP_POWER_FIELDS:
+    def _limit_to_firmware_ranges(self):
+        """Keep settings that are sent to the mainboard within what it accepts.
+        Values outside were always rejected by the mainboard, so limiting them
+        can't change a setup that works."""
+        for field, (minimum, maximum) in _FIRMWARE_RANGES.items():
             value = getattr(self, field)
             default = getattr(BarBotConfig, field)
-            # bool is a subclass of int, but 'true' is not a power
+            # bool is a subclass of int, but 'true' is not a number
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 logging.warning("Config '%s' is %r, not a number, using %i", field, value, default)
                 setattr(self, field, default)
                 continue
-            limited = min(max(int(value), PUMP_POWER_MIN), PUMP_POWER_MAX)
+            limited = max(int(value), minimum)
+            if maximum is not None:
+                limited = min(limited, maximum)
             if limited != value:
-                logging.warning("Config '%s' is %r, outside %i..%i %%, using %i",
-                                field, value, PUMP_POWER_MIN, PUMP_POWER_MAX, limited)
+                logging.warning("Config '%s' is %r, outside %i..%s, using %i",
+                                field, value, minimum, maximum or "", limited)
                 setattr(self, field, limited)
