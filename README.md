@@ -56,6 +56,8 @@ This script handles dependencies, virtual environment setup, and system configur
 - **Development build:** the prerelease `dev`, a build of `master`. It only exists after someone started it in GitHub Actions ("Raspberry Archive" → "Run workflow" on `master`); run it again there to get a newer one. Its version counts the commits since the last release, e.g. `4.8.1.dev3`.
 - **Editable:** runs the code of your checkout, so changes take effect on the next start. The script picks this mode whenever it is run inside `raspberry/` of a git checkout, so run the other two from another folder, e.g. your home folder. There is no bundled mainboard firmware: copy a `firmware.bin` you built with PlatformIO (`firmware/mainboard/.pio/build/esp32dev/firmware.bin`) to `raspberry/barbot/firmware/mainboard_ota.bin`, or point the environment variable `BARBOT_FIRMWARE` at it. The version is computed from git when you install; if it shows `0.0.0`, run `git fetch --tags` and install again.
 
+**Updating from the touchscreen:** once a release or a dev build is installed, the admin screen updates it without SSH or a keyboard: Admin → System → "Nach Updates suchen" shows the latest release and the dev build. Tap the one you want (going back from a dev build to the release works too); the Pi downloads it, installs new Python dependencies and new standard recipes, and restarts BarBot. It needs internet. On the command line, `~/barbot-venv/bin/barbot-update` does the same (`--dev` for the dev build, `--check` to only show the versions). Use `install.sh` for everything else: the first installation, system packages, the editable mode.
+
 **Which one is active?** The admin screen shows the version, or run:
 
 ```bash

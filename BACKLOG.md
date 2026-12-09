@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-047 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-048 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -261,10 +261,12 @@ behavior tried with test wheels in a `--system-site-packages` venv):
   `install.sh` runs it today: the update has to run it too.
 
 Plan:
-1. Move "find the release and install its wheel" from `install.sh` into a
-   Python module with a `barbot-update` command; `install.sh` calls it.
-2. Run `barbot-setup` after every update. Move the autostart and rotation
-   setup there too, so changes to them reach existing machines.
+1. Move "find the release and install its wheel" into a Python module with a
+   `barbot-update` command. (`install.sh` keeps its own lookup: it runs before
+   barbot is installed, so it can't call the module.)
+2. Run `barbot-setup` after every update. Moving the autostart and rotation
+   setup there too, so changes to them reach existing machines, is left open:
+   it would rewrite desktop config files on every update.
 3. The admin System screen shows the installed version and lets the user
    choose **Release** (latest release) or **Entwicklungsversion** (the `dev`
    prerelease), each with its available version, in either direction (a
@@ -279,5 +281,32 @@ Plan:
 
 **Done when:** the System screen installs the latest release or the dev build
 from GitHub and restarts into it, new dependencies and standard recipes arrive
-with it, `install.sh` uses the same code, it is tested without network access
-to GitHub (mocked), and an update in both directions has been run once on the Pi.
+with it, it is tested without network access to GitHub (mocked), and an update
+in both directions has been run once on the Pi.
+
+**Status (2026-12-09):** steps 1 to 3 are implemented: `barbot/update.py`
+(`barbot-update [--dev] [--check]`) and the "Software-Update" part of the
+System screen, which checks both channels and installs the chosen one in the
+background, runs `barbot-setup` and restarts. Tested with `test_update.py` and
+`test_software_update.py`. Open: an update in both directions on the Pi, and
+step 4. While writing the GUI tests, the full suite started to segfault: the
+admin Overview's weight timer was connected to a lambda holding the screen, so
+a closed Overview was left to the garbage collector, which crashed Qt when it
+collected it. That is fixed; the other lambdas like it are B-047.
+
+## B-047: Signal lambdas that hold their own widget
+**Area:** raspberry GUI · **Priority:** low
+
+Found in B-046: a signal connected to a lambda that calls `self.…` makes a
+reference cycle between the widget and its connection. After the screen is
+closed, the garbage collector deletes it whenever it runs, possibly on the bot
+thread, and PyQt can segfault there. The admin Overview's timer did this and is
+fixed; about 30 button connections in `gui/view/` and `gui/controls/` still
+follow the pattern (`grep -rn "connect(lambda" raspberry/barbot/gui`). None
+of them has crashed so far, perhaps because buttons don't fire on their own
+the way a running timer does.
+
+**Done when:** the views and controls connect signals to bound methods (or
+otherwise hold no cycle), and a test shows a closed screen is freed without
+the garbage collector (e.g. a weak reference is dead right after closing and
+processing the deferred deletes).
