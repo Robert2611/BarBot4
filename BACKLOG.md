@@ -24,7 +24,7 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-032 → B-023. B-017 (the spec) and B-032 are done.
+B-032 → B-023. B-017 (the spec), B-032 and B-023 are done.
 B-028 needs the real machine and is done whenever it is available (before
 flashing a release with B-010, B-026 or B-030).
 
