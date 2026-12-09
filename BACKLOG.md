@@ -82,22 +82,6 @@ release runs on Node.js 24.
 
 **Done when:** the next release run shows no Node.js 20 warning for it, or the action is moved to a version that runs on Node.js 24.
 
-## B-036: Settings screen allows values the mainboard refuses
-**Area:** raspberry · **Priority:** medium
-
-Found in B-017 while comparing the settings screen
-(`raspberry/barbot/gui/view/admin/settings.py`) with the ranges in
-`protocol/protocol.yaml`:
-- "Dauer Reinigung [ms]" allows 1..20000, but `Clean` accepts 101..10000 ms,
-  so cleaning with a value outside that gets a NAK and does nothing.
-- "Dauer Rühren [ms]" allows 1..10000, but the Pi sends
-  `Mix stirring_time / 1000` and `Mix` needs at least 1 s, so any value below
-  1000 ms sends `Mix 0` and stirring is refused.
-
-`max_speed`/`max_accel` (1..1000) are inside `SetSpeed`/`SetAccel`'s 1..4999.
-
-**Done when:** the settings screen and `BarBotConfig.load()` take these limits from `COMMANDS` (as for `PUMP_POWER_MIN`/`MAX`), the stirring time is sent as a whole number of seconds that is at least 1, and tests cover both.
-
 ## B-038: Update the mainboard firmware over Bluetooth (OTA)
 **Area:** firmware, raspberry · **Priority:** medium
 
@@ -202,7 +186,7 @@ assets (`barbot/gui/asset/`), which setuptools-scm now includes.
 
 **Done when:** the release workflow publishes the wheel with the firmware, the dev prerelease can be built from `master` by hand, `install.sh` installs a release, a dev build and an editable checkout, the admin screen shows the real version, and a release and a dev build have been installed once on the Pi.
 
-**Status (2026-12-08):** implemented: setuptools-scm, `barbot/firmware/` (`bundled_firmware()`), `ci/build_wheel.py` (also run by CI on every PR), the workflow's dev prerelease, `install.sh --dev` with a fallback to the source install for releases without a wheel. Checked here: the workflow's own steps for a release (simulated tag `v4.8.0`) and a dev build, installing and switching wheels with pip, and `install.sh`'s release parsing against the GitHub API. Open: the first dev build in GitHub Actions, and installing a release and a dev build on the Pi.
+**Status (2026-12-08):** implemented: setuptools-scm, `barbot/firmware/` (`bundled_firmware()`), `ci/build_wheel.py` (also run by CI on every PR), the workflow's dev prerelease, `install.sh --dev` with a fallback to the source install for releases without a wheel. Checked here: the workflow's own steps for a release (simulated tag `v4.8.0`) and a dev build, installing and switching wheels with pip, and `install.sh`'s release parsing against the GitHub API. On 2026-12-08 the first dev build ran in GitHub Actions (`4.6.1.dev111`), and the user installed it on the Pi with `install.sh --dev`. Open: installing a release on the Pi. No release has a wheel yet (v4.6.0 predates B-040), so this waits for the next release tag.
 
 ## B-039: Firmware updates for the extension boards over I2C
 **Area:** firmware · **Priority:** low
@@ -264,9 +248,10 @@ Plan:
 1. Move "find the release and install its wheel" into a Python module with a
    `barbot-update` command. (`install.sh` keeps its own lookup: it runs before
    barbot is installed, so it can't call the module.)
-2. Run `barbot-setup` after every update. Moving the autostart and rotation
-   setup there too, so changes to them reach existing machines, is left open:
-   it would rewrite desktop config files on every update.
+2. Run `barbot-setup` after every update. The autostart and rotation setup
+   stay in `install.sh` (decided 2026-12-09): they rarely change, a new
+   Raspberry Pi OS with another compositor needs a fresh install anyway, and
+   rewriting the desktop config on every update could undo changes made by hand.
 3. The admin System screen shows the installed version and lets the user
    choose **Release** (latest release) or **Entwicklungsversion** (the `dev`
    prerelease), each with its available version, in either direction (a

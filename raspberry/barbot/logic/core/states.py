@@ -21,7 +21,7 @@ from abc import ABC
 from typing import List, Optional, Type
 
 
-from barbot.logic.config.barbot_config import BarBotConfig
+from barbot.logic.config.barbot_config import BarBotConfig, stirring_seconds
 from barbot.logic.config.ingredients import IngredientType
 from barbot.logic.config.port_config import PortConfiguration
 from barbot.logic.recipes.recipe import RecipeItem
@@ -139,7 +139,7 @@ class BarBotState(ABC):
             return False
         if item.ingredient.type == IngredientType.STIRR:
             logging.info("Start stirring")
-            self._mainboard.do(Command.MIX, int(self._config.stirring_time / 1000))
+            self._mainboard.do(Command.MIX, stirring_seconds(self._config.stirring_time))
             return True
         if item.ingredient.type == IngredientType.SUGAR:
             # take sugar per unit from config

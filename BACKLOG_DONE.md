@@ -3,6 +3,32 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-036: Settings screen allows values the mainboard refuses
+**Area:** raspberry · **Priority:** medium · **Closed:** 2026-12-09 in PR #46
+
+Found in B-017 while comparing the settings screen
+(`raspberry/barbot/gui/view/admin/settings.py`) with the ranges in
+`protocol/protocol.yaml`:
+- "Dauer Reinigung [ms]" allows 1..20000, but `Clean` accepts 101..10000 ms,
+  so cleaning with a value outside that gets a NAK and does nothing.
+- "Dauer Rühren [ms]" allows 1..10000, but the Pi sends
+  `Mix stirring_time / 1000` and `Mix` needs at least 1 s, so any value below
+  1000 ms sends `Mix 0` and stirring is refused.
+
+`max_speed`/`max_accel` (1..1000) are inside `SetSpeed`/`SetAccel`'s 1..4999.
+
+**Done when:** the settings screen and `BarBotConfig.load()` take these limits from `COMMANDS` (as for `PUMP_POWER_MIN`/`MAX`), the stirring time is sent as a whole number of seconds that is at least 1, and tests cover both.
+
+**Resolution:** `barbot_config.py` takes the ranges from `COMMANDS`:
+`CLEANING_TIME_MIN`/`MAX` from `Clean`'s duration (101..10000 ms) and
+`STIRRING_TIME_MIN` from `Mix`'s minimum (1 s = 1000 ms; `Mix` has no
+maximum). `load()` limits `cleaning_time` and `stirring_time` like the pump
+power, with a warning (`_limit_to_firmware_ranges`). The stirring time is
+still stored in ms; `stirring_seconds()` sends it rounded half up and never
+below 1 s, so `Mix 0` can't happen. The settings screen uses the same limits;
+the stirring field steps by 1000 ms and keeps its own maximum of 10 s. Tests:
+`test_firmware_ranges.py` and `test_settings_view.py`.
+
 ## B-047: Signal lambdas that hold their own widget
 **Area:** raspberry GUI · **Priority:** low · **Closed:** 2026-12-09 in PR #45
 

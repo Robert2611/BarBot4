@@ -1,6 +1,8 @@
 from PyQt5 import QtWidgets, QtCore
 from barbot.logic import RecipeCollection, BarBot
-from barbot.logic.config.barbot_config import PUMP_POWER_MAX, PUMP_POWER_MIN
+from barbot.logic.config.barbot_config import (
+    CLEANING_TIME_MAX, CLEANING_TIME_MIN, PUMP_POWER_MAX, PUMP_POWER_MIN, STIRRING_TIME_MIN,
+)
 from .base import AdminView
 from ...common import InputMethod
 
@@ -21,11 +23,12 @@ class Settings(AdminView):
             {"name": "Leistung Pumpe Sirup [%]", "setting": "pump_power_sirup",
                 "type": int, "min": PUMP_POWER_MIN, "max": PUMP_POWER_MAX},
             {"name": "Dauer Reinigung [ms]", "setting": "cleaning_time",
-                "type": int, "min": 1, "max": 20000},
+                "type": int, "min": CLEANING_TIME_MIN, "max": CLEANING_TIME_MAX},
             {"name": "Rührer verbunden", "setting": "stirrer_connected",
                 "type": bool},
+            # Mix has no maximum; 10 s is this screen's own limit
             {"name": "Dauer Rühren [ms]", "setting": "stirring_time",
-                "type": int, "min": 1, "max": 10000},
+                "type": int, "min": STIRRING_TIME_MIN, "max": 10000, "step": 1000},
             {"name": "Eis Crucher verbunden", "setting": "ice_crusher_connected",
                 "type": bool},
             {"name": "Eis Menge [g]", "setting": "ice_amount",
@@ -57,6 +60,8 @@ class Settings(AdminView):
                     edit_widget.setMinimum(entry["min"])
                 if "max" in entry:
                     edit_widget.setMaximum(entry["max"])
+                if "step" in entry:
+                    edit_widget.setSingleStep(entry["step"])
                 edit_widget.setValue(getattr(config, entry["setting"]))
                 # an event filter, not a replaced enterEvent holding self: that would be a
                 # reference cycle that keeps the screen alive after closing (B-047)
