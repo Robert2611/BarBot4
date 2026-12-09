@@ -18,12 +18,15 @@ FIRMWARE = b"\xe9firmware image"
 INFO = {"firmware_version": "v4.8.0", "commit": "1a2b3c4"}
 
 
-def make_wheel(path: Path, leave_out=(), firmware=FIRMWARE, info=None) -> Path:
+def make_wheel(path: Path, leave_out=(), firmware=FIRMWARE, info=None, extra=()) -> Path:
     files = {
+        "barbot/__init__.py": b"",
+        "barbot-4.8.0.dist-info/METADATA": b"Name: barbot",
         "barbot/firmware/__init__.py": b"",
         "barbot/firmware/mainboard_ota.bin": firmware,
         "barbot/firmware/mainboard_ota.json": json.dumps(info or INFO).encode(),
         "recipe-collections/standard/Anti.yaml": b"items: []",
+        **{name: b"" for name in extra},
     }
     wheel = path / "barbot-4.8.0-py3-none-any.whl"
     with zipfile.ZipFile(wheel, "w") as z:
@@ -53,6 +56,14 @@ def test_a_complete_wheel_passes(tmp_path, firmware):
 def test_a_wheel_without_a_file_fails(tmp_path, firmware, leave_out):
     with pytest.raises(SystemExit, match="lacks"):
         build_wheel.check_wheel(make_wheel(tmp_path, leave_out=(leave_out,)), firmware, "v4.8.0", "1a2b3c4")
+
+
+@pytest.mark.parametrize("extra", ["ci/build_wheel.py", "tools/make_gui_assets.py",
+                                   "build/lib/barbot/__init__.py", "conftest.py"])
+def test_a_wheel_with_other_top_level_files_fails(tmp_path, firmware, extra):
+    """everything at the top of the wheel lands in site-packages (B-045)"""
+    with pytest.raises(SystemExit, match="installs more than"):
+        build_wheel.check_wheel(make_wheel(tmp_path, extra=(extra,)), firmware, "v4.8.0", "1a2b3c4")
 
 
 def test_a_wheel_with_another_firmware_fails(tmp_path, firmware):

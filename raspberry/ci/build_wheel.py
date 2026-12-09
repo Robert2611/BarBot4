@@ -52,10 +52,19 @@ def build_wheel(firmware: Path, firmware_version: str, commit: str, out: Path) -
     return wheel
 
 
+# what the wheel may put into site-packages, besides its .dist-info (B-045)
+TOP_LEVEL = {"barbot", "recipe-collections"}
+
+
 def check_wheel(wheel: Path, firmware: Path, firmware_version: str, commit: str):
-    """Fail unless the wheel holds the firmware, its info and the recipe collections"""
+    """Fail unless the wheel holds the firmware, its info and the recipe collections,
+    and nothing else at the top level than barbot and the recipe collections"""
     with zipfile.ZipFile(wheel) as z:
         names = set(z.namelist())
+        top_level = {name.split("/")[0] for name in names}
+        extra = sorted(top for top in top_level - TOP_LEVEL if not top.endswith(".dist-info"))
+        if extra:
+            raise SystemExit(f"{wheel.name} installs more than {sorted(TOP_LEVEL)}: {', '.join(extra)}")
         missing = [name for name in ("barbot/firmware/__init__.py", "barbot/firmware/mainboard_ota.bin",
                                      "barbot/firmware/mainboard_ota.json")
                    if name not in names]

@@ -3,6 +3,28 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-045: The wheel installs the ci/ scripts as a top-level package
+**Area:** raspberry packaging · **Priority:** low · **Closed:** 2026-12-09 in PR #48
+
+`[tool.setuptools.packages.find]` in `raspberry/pyproject.toml` has no filter,
+so `ci/` (`build_wheel.py`, `compare_coverage.py`) is found as a namespace
+package and ends up in the wheel as a top-level `ci` folder in site-packages.
+Found in B-044, which excludes its new `tools/` folder the same way.
+
+**Done when:** the wheel holds only `barbot` and the recipe collections (check
+it in `ci/build_wheel.py`), and `barbot-setup` still finds the recipes.
+
+**Resolution:** `[tool.setuptools.packages.find]` now lists what goes in:
+`include = ["barbot", "barbot.*", "recipe-collections", "recipe-collections.*"]`
+(the `tools` exclude is no longer needed). It was worse than `ci/`: pip builds
+in place and leaves a `build/` folder in `raspberry/`, so the next local build
+put all of `build/lib/barbot/` into the wheel as a top-level `build` package
+too. `ci/build_wheel.py` fails when the wheel has anything at the top level
+other than `barbot`, `recipe-collections` and its `.dist-info`
+(`test_build_wheel.py`). Checked by hand: the wheel installs only those into a
+venv, `barbot-setup` from that venv copies the 19 standard recipes from
+site-packages, and an editable install still works.
+
 ## B-043: Firmware version is read as v0.0.0 when the Pi connects during homing
 **Area:** raspberry · **Priority:** medium · **Closed:** 2026-12-09 in PR #47
 
@@ -91,7 +113,7 @@ handlers directly; they now give the press to the screen's event filter and
 send a real Enter event.
 
 ## B-044: Show the current page in the navigation (issue #38)
-**Area:** raspberry GUI · **Priority:** medium · **Closed:** 2026-12-08 in PR (branch `claude/steel-look-navigation`)
+**Area:** raspberry GUI · **Priority:** medium · **Closed:** 2026-12-08 in PR #43
 
 From GitHub issue #38: the navigation buttons don't show which page is shown,
 and the page repeats its name in its first line.
