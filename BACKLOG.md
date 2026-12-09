@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-046 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-047 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -240,3 +240,44 @@ Found in B-044, which excludes its new `tools/` folder the same way.
 
 **Done when:** the wheel holds only `barbot` and the recipe collections (check
 it in `ci/build_wheel.py`), and `barbot-setup` still finds the recipes.
+
+## B-046: Update the Pi software from the admin screen
+**Area:** raspberry · **Priority:** medium · **After:** B-040
+
+Today the Pi software is only updated with `install.sh` over SSH or with a
+keyboard. Since B-040 every release and the `dev` prerelease ship a wheel, so
+the app can update itself. Findings from an investigation on 2026-12-09 (pip
+behavior tried with test wheels in a `--system-site-packages` venv):
+- A newer wheel's new Python dependencies are installed by pip from PyPI or
+  piwheels; ones the system Python already has (PyQt5 from apt) are used as
+  they are. Going back to an older wheel works; a removed dependency stays
+  installed (harmless); the same version again is skipped. Limits: it needs
+  internet, and only pure Python dependencies or ones with ARM wheels work.
+  Anything that needs apt stays in `install.sh`. Check once on the Pi that
+  `pip show PyQt5` finds the apt copy, so an update never builds PyQt5.
+- `install.sh` stays for the first installation and for anything else (apt
+  packages, the venv, editable installs). The update only replaces the wheel.
+- `barbot-setup` copies new standard recipes into the user's folder, and only
+  `install.sh` runs it today: the update has to run it too.
+
+Plan:
+1. Move "find the release and install its wheel" from `install.sh` into a
+   Python module with a `barbot-update` command; `install.sh` calls it.
+2. Run `barbot-setup` after every update. Move the autostart and rotation
+   setup there too, so changes to them reach existing machines.
+3. The admin System screen shows the installed version and lets the user
+   choose **Release** (latest release) or **Entwicklungsversion** (the `dev`
+   prerelease), each with its available version, in either direction (a
+   release after a dev build is a lower version, so it is a downgrade). It
+   installs that wheel, runs `barbot-setup` and restarts the app
+   (`os.execv`, the autostart doesn't restart it). The new bundled firmware is
+   then offered by "Firmware aktualisieren" (B-038). Disabled for an editable
+   install.
+4. Later: keep the previous wheel to go back, or install into a second venv and
+   switch only after a start check, so a version that doesn't start can't
+   lock the user out of the GUI.
+
+**Done when:** the System screen installs the latest release or the dev build
+from GitHub and restarts into it, new dependencies and standard recipes arrive
+with it, `install.sh` uses the same code, it is tested without network access
+to GitHub (mocked), and an update in both directions has been run once on the Pi.
