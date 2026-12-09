@@ -8,13 +8,14 @@ import pytest
 
 from barbot import update
 from barbot.gui.view.admin import system
-from barbot.update import Channel, Release, UpdateError
+from barbot.update import Channel, KeptWheel, Release, UpdateError
 
 from .machine import Machine, use_temporary_data
 from .test_firmware_update import labels, open_system
 
 RELEASE = Release(Channel.RELEASE, "v4.8.0", "4.8.0", "https://example.invalid/barbot-4.8.0-py3-none-any.whl")
 DEV = Release(Channel.DEV, "dev", "4.8.1.dev3", "https://example.invalid/barbot-4.8.1.dev3-py3-none-any.whl")
+PREVIOUS = KeptWheel("4.6.0", "/kept/barbot-4.6.0-py3-none-any.whl")
 
 
 class FakeGitHub:
@@ -24,6 +25,7 @@ class FakeGitHub:
         self.installed = "4.7.0"
         self.editable = False
         self.releases = {Channel.RELEASE: RELEASE, Channel.DEV: DEV}
+        self.previous = None
         self.install_error = None
         self.installs = []
         self.restarts = 0
@@ -42,6 +44,9 @@ class FakeGitHub:
         if self.install_error is not None:
             raise self.install_error
 
+    def previous_wheel(self):
+        return self.previous
+
     def restart(self):
         self.restarts += 1
 
@@ -53,6 +58,8 @@ def fixture_github(monkeypatch):
     monkeypatch.setattr(update, "is_editable_install", lambda: fake.editable)
     monkeypatch.setattr(update, "fetch_release", fake.fetch_release)
     monkeypatch.setattr(update, "install", fake.install)
+    monkeypatch.setattr(update, "install_wheel", fake.install)
+    monkeypatch.setattr(update, "previous_wheel", fake.previous_wheel)
     monkeypatch.setattr(system, "restart_barbot", fake.restart)
     return fake
 
@@ -123,6 +130,39 @@ def test_cancel(machine, github):
     machine.tap("Abbrechen")
     assert machine.buttons("Release 4.8.0 installieren")
     assert github.installs == []
+
+
+def test_go_back_to_the_version_before(machine, github):
+    github.previous = PREVIOUS
+    open_system(machine)
+    machine.tap("Vorherige Version 4.6.0 wiederherstellen")
+    question = "\n".join(labels(machine))
+    assert "Vorherige Version 4.6.0 wiederherstellen?" in question
+    assert "Installiert ist 4.7.0." in question
+    machine.tap("Wiederherstellen")
+    machine.wait_until(lambda: github.restarts == 1)
+    assert github.installs == [PREVIOUS]
+
+
+def test_no_version_before(machine, github):
+    open_system(machine)
+    assert not [b for b in machine.buttons() if b.text().startswith("Vorherige Version") and b.isVisible()]
+
+
+def test_a_version_that_does_not_start_is_reported(machine, github):
+    """update.install went back to the version before: the app keeps running, no restart"""
+    github.previous = PREVIOUS
+    github.release_install.clear()
+    github.install_error = UpdateError("4.8.0 startet nicht. 4.7.0 wurde wiederhergestellt.")
+    open_system(machine)
+    check(machine)
+    machine.tap("Release 4.8.0 installieren")
+    machine.tap("Installieren")
+    assert not machine.buttons("Vorherige Version 4.6.0 wiederherstellen")[0].isEnabled()
+    github.release_install.set()
+    machine.wait_until(lambda: "4.8.0 startet nicht. 4.7.0 wurde wiederhergestellt." in labels(machine))
+    assert github.restarts == 0
+    assert machine.buttons("Vorherige Version 4.6.0 wiederherstellen")[0].isEnabled()
 
 
 def test_a_failed_install_is_shown_and_nothing_restarts(machine, github):

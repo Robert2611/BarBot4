@@ -96,8 +96,19 @@ install_barbot() {
     wheel_url=$(echo "$release_json" | grep -Po '"browser_download_url": "\K[^"]*\.whl(?=")' | head -n 1)
 
     if [ -n "$wheel_url" ]; then
-        log "  - Installing $(basename "$wheel_url") from release $tag..."
-        "$VENV_PATH/bin/pip" install "$wheel_url" > "$REDIRECT" 2>&1
+        # kept, so the touchscreen update can go back to this version (B-046)
+        local wheel_dir="${BARBOT_DATA_DIR:-$HOME/.config/barbot}/wheels"
+        local wheel_file
+        wheel_file="$wheel_dir/$(basename "$wheel_url")"
+        mkdir -p "$wheel_dir"
+        log "  - Downloading $(basename "$wheel_url") from release $tag..."
+        if ! curl -fsSL -o "$wheel_file.part" "$wheel_url"; then
+            rm -f "$wheel_file.part"
+            error "Could not download $wheel_url"
+        fi
+        mv "$wheel_file.part" "$wheel_file"
+        log "  - Installing $(basename "$wheel_url")..."
+        "$VENV_PATH/bin/pip" install "$wheel_file" > "$REDIRECT" 2>&1
     elif [ "$RELEASE" = "latest" ] && [ -n "$tag" ]; then
         # releases before B-040 have no wheel: build it from the tagged source
         log "  - Installing version $tag from source (this release has no wheel)..."

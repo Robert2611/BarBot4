@@ -224,3 +224,15 @@ and step 4. While writing the GUI tests, the full suite started to segfault: the
 admin Overview's weight timer was connected to a lambda holding the screen, so
 a closed Overview was left to the garbage collector, which crashed Qt when it
 collected it. The real cause was the tests, see B-047.
+
+**Status (2026-12-09, step 4):** implemented, so a version that doesn't start
+can't lock the user out of the touchscreen. Each update downloads its wheel
+into `~/.config/barbot/wheels/` (`install.sh` keeps its wheel there too), and
+the wheel of the version before stays. After `pip install` and `barbot-setup`
+the old, still running app starts the new version with `barbot --check-start`
+(offscreen, mockup mainboard, ends after 5 s, exit code 1 on any uncaught
+exception). If setup or the check fails, the kept wheel is installed again and
+the app doesn't restart. The System screen offers "Vorherige Version <x>
+wiederherstellen", the CLI `barbot-update --previous`. Tested with
+`test_update.py`, `test_software_update.py` and `test_start_check.py`. Still
+open for "Done when": an update in both directions on the Pi.
