@@ -1,13 +1,13 @@
 import logging
 import queue
 import threading
-from typing import Callable, Optional
+from typing import Callable, Optional, Union
 from PyQt5 import QtWidgets, QtCore
 from barbot.logic import RecipeCollection, BarBot
 from barbot.firmware import BundledFirmware, bundled_firmware
 from barbot.logic.communication.common import FIRMWARE_COMMIT_HEX_DIGITS
 from barbot import update
-from barbot.update import CHANNEL_NAMES, Channel, Release, UpdateError
+from barbot.update import CHANNEL_NAMES, Channel, KeptWheel, Release, UpdateError
 from ...common import restart_barbot
 from .base import AdminView
 from ..base import View
@@ -32,10 +32,12 @@ class System(AdminView):
         super().__init__(barbot, recipes)
 
         self._offer: BundledFirmware = None
-        # what the confirmation's button starts: a release to install, or None for the firmware.
+        # what the confirmation's button starts: a release to install, the kept wheel of the
+        # version before, or None for the firmware.
         # No callables on self: a lambda holding self makes a reference cycle, and the garbage
         # collector may then delete the screen from another thread, which crashes Qt.
-        self._confirmed_release: Optional[Release] = None
+        self._confirmed_release: Optional[Union[Release, KeptWheel]] = None
+        self._previous: Optional[KeptWheel] = None
         self._releases: dict = {}
         self._results: Optional[queue.Queue] = None
         self._result_handler = ""
@@ -98,6 +100,19 @@ class System(AdminView):
             button.clicked.connect(self._channel_button_clicked)
             layout.addWidget(button)
             self._channel_buttons[channel] = button
+        # going back after an update (B-046 step 4)
+        self._previous = update.previous_wheel()
+        self._previous_button = QtWidgets.QPushButton()
+        if self._previous is not None:
+            self._previous_button.setText(f"Vorherige Version {self._previous.version} wiederherstellen")
+        self._previous_button.setVisible(self._previous is not None)
+        self._previous_button.clicked.connect(self._show_previous_confirmation)
+        layout.addWidget(self._previous_button)
+
+    def _set_software_buttons_enabled(self, enabled: bool):
+        """The buttons that start a check or an install; disabled while one runs"""
+        self._check_button.setEnabled(enabled)
+        self._previous_button.setEnabled(enabled)
 
     def _channel_button_clicked(self):
         for channel, button in self._channel_buttons.items():
@@ -143,7 +158,7 @@ class System(AdminView):
         getattr(self, self._result_handler)(result)
 
     def _check_for_updates(self):
-        self._check_button.setEnabled(False)
+        self._set_software_buttons_enabled(False)
         for button in self._channel_buttons.values():
             button.setVisible(False)
         self._show_update_status("Suche nach Updates...")
@@ -152,7 +167,7 @@ class System(AdminView):
 
     def _show_releases(self, found):
         """found: the release or UpdateError of every channel, or one UpdateError for the whole check"""
-        self._check_button.setEnabled(True)
+        self._set_software_buttons_enabled(True)
         if isinstance(found, UpdateError):
             self._show_update_status(str(found))
             return
@@ -180,16 +195,25 @@ class System(AdminView):
         self._confirmed_release = release
         self._show_confirmation(text, "Installieren")
 
-    def _start_software_update(self, release: Release):
-        self._check_button.setEnabled(False)
+    def _show_previous_confirmation(self):
+        text = f"Vorherige Version {self._previous.version} wiederherstellen?\n"
+        text += f"Installiert ist {update.installed_version() or 'eine unbekannte Version'}.\n\n"
+        text += "Die Software startet danach neu."
+        self._confirmed_release = self._previous
+        self._show_confirmation(text, "Wiederherstellen")
+
+    def _start_software_update(self, release: Union[Release, KeptWheel]):
+        """Install a release from GitHub or the kept wheel of the version before"""
+        self._set_software_buttons_enabled(False)
         for button in self._channel_buttons.values():
             button.setVisible(False)
         self._show_update_status(f"{release.version} wird installiert. Bitte warten...")
-        self._run_in_background(_install, release, "_software_update_finished")
+        work = _install if isinstance(release, Release) else _install_wheel
+        self._run_in_background(work, release, "_software_update_finished")
 
     def _software_update_finished(self, result):
         if isinstance(result, UpdateError):
-            self._check_button.setEnabled(True)
+            self._set_software_buttons_enabled(True)
             self._show_update_status(str(result))
             return
         self._show_update_status("Installiert. BarBot startet neu...")
@@ -264,3 +288,7 @@ def _fetch_all_releases(_) -> dict:
 
 def _install(release: Release):
     update.install(release)
+
+
+def _install_wheel(wheel: KeptWheel):
+    update.install_wheel(wheel)

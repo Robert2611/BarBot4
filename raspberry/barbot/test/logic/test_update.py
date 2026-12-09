@@ -118,35 +118,187 @@ def test_fetch_errors(urlopen, message):
 # --- installing ------------------------------------------------------------------
 
 RELEASE = Release(Channel.RELEASE, "v4.8.0", "4.8.0", WHEEL_URL)
+WHEEL_BYTES = b"PK the wheel"
 
 
-def test_install_runs_pip_then_setup_with_the_running_python():
-    run = Runner()
-    update.install(RELEASE, run)
-    pip, setup = run.commands
-    assert pip[:4] == [sys.executable, "-m", "pip", "install"]
-    assert pip[-1] == WHEEL_URL
+class FakePip(Runner):
+    """Stands in for subprocess.run in an environment: pip installs a wheel file (its version
+    becomes the installed one), barbot-setup and the start check pass unless told otherwise"""
+
+    def __init__(self, folder, installed="4.7.0"):
+        super().__init__()
+        self.folder = folder
+        self.installed = installed
+        self.broken = set()        # versions whose start check fails
+        self.setup_fails = set()   # versions whose barbot-setup fails
+        self.pip_fails = False
+        self.envs = []
+
+    def keep(self, version):
+        """A wheel already in the wheels folder (install.sh or an earlier update put it there)"""
+        path = self.folder / f"barbot-{version}-py3-none-any.whl"
+        path.write_bytes(b"old")
+        return str(path)
+
+    def kept(self):
+        return sorted(p.name for p in self.folder.iterdir())
+
+    def __call__(self, command, **kwargs):
+        self.envs.append(kwargs.get("env"))
+        result = super().__call__(command, **kwargs)
+        code = 0
+        if command[2:4] == ["pip", "install"]:
+            if self.pip_fails:
+                code = 1
+            else:
+                self.installed = update.wheel_version(command[-1])
+        elif command[2] == "barbot.setup":
+            code = 1 if self.installed in self.setup_fails else 0
+        elif command[2:] == ["barbot", "--check-start"]:
+            assert kwargs["timeout"] == update.START_CHECK_TIMEOUT_SEC
+            code = 1 if self.installed in self.broken else 0
+        return subprocess.CompletedProcess(command, code, stdout=result.stdout, stderr="Traceback\nImportError: x\n" if code else "")
+
+    def steps(self):
+        """What ran, in short: pip <version>, setup, check"""
+        names = []
+        for command in self.commands:
+            if command[2] == "pip":
+                names.append(f"pip {update.wheel_version(command[-1])}")
+            else:
+                names.append("setup" if command[2] == "barbot.setup" else "check")
+        return names
+
+
+@pytest.fixture(name="pip")
+def fixture_pip(monkeypatch, tmp_path):
+    folder = tmp_path / "wheels"
+    folder.mkdir()
+    fake = FakePip(folder)
+    monkeypatch.setattr(update, "wheel_directory", lambda: str(folder))
+    monkeypatch.setattr(update, "installed_version", lambda: fake.installed)
+    return fake
+
+
+def test_the_wheels_folder_is_in_the_data_folder(monkeypatch, tmp_path):
+    monkeypatch.setattr(update, "data_directory", str(tmp_path))
+    assert update.wheel_directory() == str(tmp_path / "wheels")
+    assert (tmp_path / "wheels").is_dir()
+
+
+def test_install_downloads_the_wheel_then_runs_pip_setup_and_the_start_check(pip):
+    urlopen = answering(WHEEL_BYTES)
+    update.install(RELEASE, pip, urlopen)
+    (request, timeout), = urlopen.requests
+    assert request.full_url == WHEEL_URL
+    assert timeout == update.DOWNLOAD_TIMEOUT_SEC
+    path = str(pip.folder / "barbot-4.8.0-py3-none-any.whl")
+    assert (pip.folder / "barbot-4.8.0-py3-none-any.whl").read_bytes() == WHEEL_BYTES
+    install, setup, check = pip.commands
+    assert install[:4] == [sys.executable, "-m", "pip", "install"]
+    assert install[-1] == path
     assert setup == [sys.executable, "-m", "barbot.setup"]
+    assert check == [sys.executable, "-m", "barbot", "--check-start"]
+    assert pip.envs[2]["QT_QPA_PLATFORM"] == "offscreen"
+    assert pip.installed == "4.8.0"
 
 
-def test_a_failing_pip_stops_before_setup():
-    run = Runner(1)
-    with pytest.raises(UpdateError, match="Installation fehlgeschlagen: ERROR: no space left"):
-        update.install(RELEASE, run)
-    assert len(run.commands) == 1
+def test_the_wheel_before_is_kept_and_older_ones_removed(pip):
+    pip.keep("4.6.0")
+    pip.keep("4.7.0")
+    (pip.folder / "notes.txt").write_text("not a wheel")
+    update.install(RELEASE, pip, answering(WHEEL_BYTES))
+    assert pip.kept() == ["barbot-4.7.0-py3-none-any.whl", "barbot-4.8.0-py3-none-any.whl", "notes.txt"]
+    assert update.previous_wheel().version == "4.7.0"
 
 
-def test_a_failing_setup_fails_the_update():
-    run = Runner(0, 2)
-    with pytest.raises(UpdateError):
-        update.install(RELEASE, run)
-    assert len(run.commands) == 2
+@pytest.mark.parametrize("failure", ["broken", "setup_fails"])
+def test_a_version_that_does_not_start_is_replaced_by_the_one_before(pip, failure):
+    pip.keep("4.7.0")
+    getattr(pip, failure).add("4.8.0")
+    message = "4.8.0 startet nicht. 4.7.0 wurde wiederhergestellt." if failure == "broken" else \
+        "Installation fehlgeschlagen: ImportError: x. 4.7.0 wurde wiederhergestellt."
+    with pytest.raises(UpdateError, match=message):
+        update.install(RELEASE, pip, answering(WHEEL_BYTES))
+    expected = ["pip 4.8.0", "setup", "check"] if failure == "broken" else ["pip 4.8.0", "setup"]
+    assert pip.steps() == expected + ["pip 4.7.0", "setup"]
+    assert pip.installed == "4.7.0"
+    # the broken one is not offered to go back to
+    assert pip.kept() == ["barbot-4.7.0-py3-none-any.whl"]
+    assert update.previous_wheel() is None
+
+
+def test_without_a_kept_wheel_there_is_nothing_to_go_back_to(pip):
+    pip.broken.add("4.8.0")
+    with pytest.raises(UpdateError, match="4.8.0 startet nicht. Keine vorherige Version gespeichert: bitte install.sh"):
+        update.install(RELEASE, pip, answering(WHEEL_BYTES))
+    assert pip.steps() == ["pip 4.8.0", "setup", "check"]
+    assert pip.kept() == []
+
+
+def test_the_same_version_again_has_nothing_to_go_back_to(pip):
+    pip.installed = "4.8.0"
+    pip.keep("4.8.0")
+    pip.broken.add("4.8.0")
+    with pytest.raises(UpdateError, match="Keine vorherige Version gespeichert"):
+        update.install(RELEASE, pip, answering(WHEEL_BYTES))
+
+
+def test_a_failing_pip_stops_before_setup(pip):
+    pip.keep("4.7.0")
+    pip.pip_fails = True
+    with pytest.raises(UpdateError, match="Installation fehlgeschlagen: ImportError: x"):
+        update.install(RELEASE, pip, answering(WHEEL_BYTES))
+    assert pip.steps() == ["pip 4.8.0"]
+    assert pip.installed == "4.7.0"
 
 
 @pytest.mark.parametrize("error", [OSError("no python"), subprocess.TimeoutExpired("pip", 900)])
-def test_pip_that_cannot_run(error):
+def test_pip_that_cannot_run(pip, error):
+    pip.error = error
     with pytest.raises(UpdateError, match="Installation fehlgeschlagen"):
-        update.install(RELEASE, Runner(error=error))
+        update.install(RELEASE, pip, answering(WHEEL_BYTES))
+
+
+class BrokenResponse(FakeResponse):
+    def read(self, *args):
+        raise ConnectionResetError("cut off")
+
+
+@pytest.mark.parametrize("urlopen", [
+    answering(error=urllib.error.HTTPError("u", 404, "Not Found", {}, None)),
+    answering(error=urllib.error.URLError("no route")),
+    lambda request, timeout: BrokenResponse(b""),
+])
+def test_a_failed_download_installs_nothing(pip, urlopen):
+    with pytest.raises(UpdateError, match="Download fehlgeschlagen"):
+        update.install(RELEASE, pip, urlopen)
+    assert pip.commands == []
+    assert pip.kept() == []
+
+
+def test_a_wheel_whose_name_does_not_match_the_version(pip):
+    release = Release(Channel.RELEASE, "v4.8.0", "4.8.0", "https://example.invalid/barbot-4.9.0-py3-none-any.whl")
+    with pytest.raises(UpdateError, match="Unerwarteter Paketname"):
+        update.install(release, pip, answering(WHEEL_BYTES))
+
+
+def test_go_back_to_the_version_before(pip):
+    pip.keep("4.6.0")
+    pip.keep("4.7.0")
+    assert update.previous_wheel().version == "4.6.0"
+    assert update.install_previous(pip).version == "4.6.0"
+    assert pip.steps() == ["pip 4.6.0", "setup", "check"]
+    # and forward again
+    assert update.previous_wheel().version == "4.7.0"
+    assert pip.kept() == ["barbot-4.6.0-py3-none-any.whl", "barbot-4.7.0-py3-none-any.whl"]
+
+
+def test_nothing_to_go_back_to(pip):
+    pip.keep("4.7.0")
+    with pytest.raises(UpdateError, match="Keine vorherige Version gespeichert"):
+        update.install_previous(pip)
+    assert pip.commands == []
 
 
 def test_last_line_of_empty_output():
@@ -195,15 +347,26 @@ def test_installed_version(monkeypatch):
 # --- barbot-update ---------------------------------------------------------------
 
 @pytest.fixture(name="wheel_install")
-def fixture_wheel_install(monkeypatch):
+def fixture_wheel_install(monkeypatch, pip):
     monkeypatch.setattr(update, "is_editable_install", lambda: False)
-    monkeypatch.setattr(update, "installed_version", lambda: "4.7.0")
+    return pip
 
 
-def test_cli_installs_the_release(wheel_install, capsys):  # pylint: disable=unused-argument
-    run = Runner()
-    assert update.main([], answering(release_json()), run) == 0
-    assert run.commands[0][-1] == WHEEL_URL
+class GitHub:
+    """Answers the API with the release and the download with the wheel"""
+
+    def __init__(self, data):
+        self.data = data
+
+    def __call__(self, request, timeout):
+        if request.full_url.startswith("https://api.github.com/"):
+            return FakeResponse(json.dumps(self.data).encode())
+        return FakeResponse(WHEEL_BYTES)
+
+
+def test_cli_installs_the_release(wheel_install, capsys):
+    assert update.main([], GitHub(release_json()), wheel_install) == 0
+    assert wheel_install.steps() == ["pip 4.8.0", "setup", "check"]
     out = capsys.readouterr().out
     assert "Installed: 4.7.0" in out
     assert "Available (release): 4.8.0 (v4.8.0)" in out
@@ -221,6 +384,15 @@ def test_cli_dev_check_installs_nothing(wheel_install, capsys):  # pylint: disab
 def test_cli_reports_errors(wheel_install, capsys):  # pylint: disable=unused-argument
     assert update.main([], answering(error=urllib.error.URLError("x")), Runner()) == 1
     assert "Keine Verbindung zu GitHub" in capsys.readouterr().err
+
+
+def test_cli_goes_back(wheel_install, capsys):
+    wheel_install.keep("4.6.0")
+    assert update.main(["--previous"], answering(error=AssertionError("no network")), wheel_install) == 0
+    assert wheel_install.installed == "4.6.0"
+    assert "Installed 4.6.0." in capsys.readouterr().out
+    assert update.main(["--previous"], answering(), wheel_install) == 1
+    assert "Keine vorherige Version gespeichert" in capsys.readouterr().err
 
 
 def test_cli_refuses_an_editable_install(monkeypatch):
