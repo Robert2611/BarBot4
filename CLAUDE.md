@@ -120,6 +120,8 @@ Pushing a tag `v<x.y.z>` runs `.github/workflows/raspberry_archive.yml`. The wor
 
 Running it again updates in the same mode.
 
+**From the touchscreen** (B-046): Admin → System → "Nach Updates suchen" lists the latest release and the `dev` build and installs the chosen wheel with the running venv's pip, runs `barbot-setup` and restarts the app. `barbot-update [--dev] [--check]` is the same on the command line. Not for an editable install, and nothing that needs apt or sudo: that stays with `install.sh`.
+
 ## Backlog
 
 - `BACKLOG.md` holds only open items. Read it when picking up work.

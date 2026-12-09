@@ -38,11 +38,15 @@ class Overview(AdminView):
     def _start_updating_weight(self):
         # Timer for updating the current weight display
         self._update_timer = QtCore.QTimer(self)
-        self._update_timer.timeout.connect(
-            lambda: self.get_weight(self._set_weight_label)
-        )
+        # a bound method, not a lambda holding self: that reference cycle leaves the
+        # screen to the garbage collector after it is closed, and collecting it
+        # crashed Qt (seen in the tests, B-046)
+        self._update_timer.timeout.connect(self._request_weight)
         self._update_timer.start(500)
 
+        self._request_weight()
+
+    def _request_weight(self):
         self.get_weight(self._set_weight_label)
 
     def _add_admin_navigation_by_items(self):
