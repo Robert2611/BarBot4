@@ -46,6 +46,7 @@ class Mainboard(VersionGates):
         self._buffer: str = ""
         self._last_message_was_status_idle = False
         self._firmware_version: FirmwareVersion = FirmwareVersion(0, 0, 0)
+        self._firmware_version_answered = False
 
     @property
     def is_connected(self):
@@ -56,6 +57,13 @@ class Mainboard(VersionGates):
     def firmware_version(self):
         """Get the firmware version, only valid after connecting!"""
         return self._firmware_version
+
+    @property
+    def firmware_version_answered(self) -> bool:
+        """Whether the board answered the last GetFirmwareVersion: with its
+        version, or with NAK (legacy firmware, v0.0.0). False while it ignores
+        commands, which it does until homing has finished (B-043)."""
+        return self._firmware_version_answered
 
     def read_non_status_message(self) -> RawResponse:
         """Read a response message.
@@ -75,7 +83,10 @@ class Mainboard(VersionGates):
         if not self._connection.is_connected:
             return False
         if not self.read_firmware_version():
-            logging.warning("Could not read firmware version, probably legacy")
+            if self._firmware_version_answered:
+                logging.warning("Could not read firmware version, probably legacy")
+            else:
+                logging.info("Mainboard ignores commands, probably still homing")
         return self._connection.is_connected
 
     def read_firmware_version(self) -> bool:
@@ -85,6 +96,8 @@ class Mainboard(VersionGates):
         :returns: whether the board answered
         """
         response = self.get(Command.GET_FIRMWARE_VERSION)
+        self._firmware_version_answered = \
+            response.was_successful or response.error == ErrorType.NACK_RECEIVED
         if response.was_successful and len(response.return_parameters) > 0:
             try:
                 self._firmware_version = decode_firmware_version(int(response.return_parameters[0]))
