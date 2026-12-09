@@ -3,8 +3,36 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-048: Mutation survivors left after the first run (B-023)
+**Area:** raspberry tests · **Priority:** low · **Closed:** 2026-12-09 on branch `ccr-648db062-9t2rib`
+
+The first mutmut run with the whole suite (B-023, 2026-12-09) left these survivors without a test. Each one is a change in `barbot/logic/` that no test notices (`mutmut show <name>` after a run):
+
+- **Firmware update state:** `FirmwareUpdateState._install` (the progress formula, `sent * 100 // total`), `_reconnect` (the deadline compare, connecting with the configured MAC address, `return False` at the timeout), and `update` resetting `firmware_to_install` and `mixing_progress`.
+- **Startup and the run loop:** `StartupState._parse_connected_boards` (no answer means no boards), `_update_connected_boards_list`, `BarBot.run` clearing `_should_reconnect`, `BarBot.get_weight` with an answer without a value, and `_transition_to_state` (`break` → `return`).
+- **Waiting for the user:** `_wait_for_user_input` and `_ask_for_straw_retry` returning `False` on abort, `_wait_for_glass` blinking the platform LED, `_get_remaining_ice_amount` without a value, and `CrushingState.__init__`.
+- **Recipe files:** `RecipeCollection.replace` (the name check `or` → `and`, the staging folder inside the recipes folder, removing the archive and the staging folder after a failure), `add` passing `ignore=recipe`, `load` skipping files (`continue` → `break`), `_fix_date_format_in_file` (`count=1`), `Recipe.equal_to` and `Recipe.is_available`.
+- **Mixing:** the abort checks inside the ice and straw loops of `MixingState.update` (`break` → `return` skips `Move 0`), the straw retry answer, and the delays in `update` and `_finish_mixing` (1 s and 4 s).
+- **Recipe list:** `get_filtered` with `only_available` skipping the rest of the list (`continue` → `break`).
+- **Parties:** the boundaries in `PartyCollection.__init__` and `_get_parties` (`PARTY_MAX_DURATION`, `PARTY_MIN_ORDER_COUNT`, `STATISTICS_MAX_DISTANCE`, `<` against `<=`), skipping an empty or unreadable orders file (`continue` → `break`), and `get_order_from_json` (`or` → `and`).
+
+Not worth a test (equivalent, or behaviour nobody uses):
+- log message text and arguments, `encoding="utf-8"` and `"utf-8-sig"` (Python's default on the Pi, and PyYAML drops a BOM by itself), `default_flow_style` for flat mappings, start values that are always overwritten.
+- `Ingredient.density`: every density is `DENSITY_WATER` (1), so `amount * density` and `amount / density` are the same. Real densities would make the drafted weights right for sirups; until then the code does nothing.
+- `Mainboard.get(command, *parameters)`: no caller passes parameters. `_read_firmware_commit`'s `or` → `and` and `read_firmware_version`'s `> 0` → `>= 0`: `get()` never returns success without a value.
+- `IdleState.update`'s check of the `IsIdle` answer only logs a warning.
+- `BarBotConfig._limit_to_firmware_ranges`' check for a value that isn't a number: `load()` already replaced it with the default. `get_ingredient_list`'s `continue` → `break`: stirring and sugar come last in the ingredient list.
+- `get_filtered` without a filter uses `self.filter`, so its `recipe_filter is not None` checks never see `None`.
+
+**Done when:** each survivor above has a test that kills it, or is listed here as equivalent with the reason.
+
+**Resolution:** a full mutmut run, then the survivors above run again with the new tests. Every listed survivor is now killed or equivalent:
+- **Tests:** `test_state_details.py` (new): the firmware update's progress in percent, taking the firmware from the context once, reconnecting to the configured MAC address, the reconnect timeout (tries up to just before it ends) and a dev build failing when the board doesn't come back; the connected boards at startup; waiting for the user and asking for a straw returning `False` on abort, the straw retry answer, the blinking platform LED; an ice error without a remaining amount; aborting while adding ice or a straw, ice tried again with what is left, the 1 s and 4 s delays; a reconnect done once in `BarBot.run`; `get_weight` without a value. `test_recipe_names.py`: `replace` with a name taken by a fixed recipe or by a file that isn't loaded, a name without usable characters, the staging folder inside the recipes folder and gone afterwards, no copy left after a failed swap (also without an original file), the new `filename`, an original without `filename`; `add` when saving fails; `load` going on after skipped files; `only_available` in any order; `is_available` and `equal_to`. `test_party_files.py`: each limit at its boundary, a skipped orders file of each kind not ending the search, `get_order_from_json` with items that aren't a list.
+- **Removed:** `add()` passed `ignore=recipe` to `name_is_taken`, but a recipe being added is never in the list yet.
+- **Equivalent, added to the list above:** `_transition_to_state`'s `break` → `return` (the loop is the last statement); `CrushingState.__init__` (the start value is overwritten by `on_enter`, and the state doesn't use `ports`); `_fix_date_format_in_file`'s `count=1` (only differs for a file with two top-level `created:` keys); `MixingState`'s `stopped = None` and `requires_user_confirmation = None` (falsy like `False`); `replace`'s `archive = ""`, the staging folder's prefix and `ignore_errors` (removing a folder that exists); the text of `ValueError` messages. Three `StartupState.update` mutants time out (the test waits for a board message that never comes), which counts as detected.
+
 ## B-037: Check the release action's Node.js runtime at the next release
-**Area:** CI · **Priority:** low · **Closed:** 2026-12-09 in PR #<n>
+**Area:** CI · **Priority:** low · **Closed:** 2026-12-09 on branch `ccr-648db062-9t2rib`
 
 Split off from B-033. `.github/workflows/raspberry_archive.yml` uses
 `ncipollo/release-action@v1`. It only runs on a tag, so it hasn't been seen

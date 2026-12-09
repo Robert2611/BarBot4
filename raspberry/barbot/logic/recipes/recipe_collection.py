@@ -148,7 +148,7 @@ class RecipeCollection:
         if not name:
             logging.warning("Recipe name %r has no usable characters", recipe.name)
             return False
-        if self.name_is_taken(name, ignore=recipe) \
+        if self.name_is_taken(name) \
                 or os.path.exists(os.path.join(recipes_directory, recipe_file_name(name))):
             logging.warning("Recipe name '%s' is taken, not saved", name)
             return False

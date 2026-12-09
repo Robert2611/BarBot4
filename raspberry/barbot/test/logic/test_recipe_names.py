@@ -465,3 +465,80 @@ def test_a_recipe_is_available_only_with_every_ingredient():
         assert not recipe.is_available(ports, config)
     recipe.items = []
     assert recipe.is_available(ports, config)
+
+
+def test_replace_refuses_a_name_without_usable_characters(dirs):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.name = "?!"
+    assert collection.replace(original, edited) is False
+    assert files(dirs["recipes"]) == ["Alt.yaml"]
+
+
+def test_replace_remembers_the_new_file(dirs):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.name = "Neu"
+    assert collection.replace(original, edited)
+    assert edited.filename == "Neu.yaml"
+
+
+def test_replace_finds_the_file_of_a_recipe_by_its_name(dirs):
+    """A recipe that doesn't know its file (filename None) uses its name's file"""
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    original = collection._recipes[0]
+    original.filename = None
+    edited = original.copy()
+    edited.name = "Neu"
+    assert collection.replace(original, edited)
+    assert files(dirs["recipes"]) == ["Neu.yaml"]
+    assert files(dirs["old"]) == ["Alt_001.yaml"]
+
+
+def test_a_failed_swap_without_an_original_file(dirs, monkeypatch):
+    """The original's file was removed by hand: nothing to archive, nothing to clean up"""
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    original = collection._recipes[0]
+    os.remove(dirs["recipes"] / "Alt.yaml")
+    edited = original.copy()
+
+    def fail(*_args):
+        raise OSError("disk gone")
+    monkeypatch.setattr(recipe_collection.os, "replace", fail)
+    assert collection.replace(original, edited) is False
+    assert files(dirs["recipes"]) == []
+    assert files(dirs["old"]) == []
+
+
+def test_add_fails_when_saving_fails(dirs, monkeypatch):
+    collection = RecipeCollection()
+    monkeypatch.setattr(Recipe, "save", lambda self, folder=None: False)
+    assert collection.add(make_recipe("Neu")) is False
+    assert collection._recipes == []
+
+
+def test_equal_recipes():
+    gin = get_ingredient_by_identifier("gin")
+    stir = get_ingredient_by_identifier("ruehren")
+    recipe = make_recipe("Hey")
+    recipe.items = [RecipeItem(stir, 5), RecipeItem(gin, 4)]
+    other = recipe.copy()
+    assert recipe.equal_to(other)
+    # the stirring time doesn't count
+    other.items[0] = RecipeItem(stir, 9)
+    assert recipe.equal_to(other)
+    # but what comes after it does
+    other.items[1] = RecipeItem(gin, 5)
+    assert not recipe.equal_to(other)
+    other.items[1] = RecipeItem(get_ingredient_by_identifier("saft zitrone"), 4)
+    assert not recipe.equal_to(other)
+    other.items[1] = RecipeItem(gin, 4)
+    other.items.append(RecipeItem(gin, 1))
+    assert not recipe.equal_to(other)
+    assert not other.equal_to(recipe)

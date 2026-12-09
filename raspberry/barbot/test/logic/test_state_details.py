@@ -318,3 +318,26 @@ def test_the_weight_is_none_without_a_value(machine, result, weight):
             return result
     bot._context.get_next_idle_task().execute(Board())
     assert weights == [weight]
+
+
+@pytest.mark.parametrize("answer, crushes", [
+    (UserInputType.YES, ["Crush 100", "Crush 40"]),
+    (UserInputType.NO, ["Crush 100"]),
+])
+def test_ice_is_tried_again_with_what_is_left(machine, answer, crushes):
+    order(machine, ice=True)
+    machine.user.answer = answer
+    machine.fake.script("Crush", "ACK Crush", f"ERROR Crush {ErrorType.INGREDIENT_EMPTY.value} 40")
+    assert machine.state.update() is IdleState
+    assert machine.sent("Crush") == crushes
+    assert machine.sent("Move") == ["Move 0"]
+    assert len(machine.finished) == 1
+
+
+def test_a_development_build_fails_when_the_board_does_not_come_back(machine, update, clock, monkeypatch):
+    """Without a version to compare, only the reconnect tells whether it worked"""
+    monkeypatch.setattr(states, "FIRMWARE_RECONNECT_TIMEOUT_SEC", 3)
+    machine.context.firmware_to_install = BundledFirmware(machine.context.firmware_to_install.path)
+    BoardThatDoesNotComeBack(machine, clock)
+    assert update.update() is ConnectingState
+    assert machine.user.messages == [UserMessageType.FIRMWARE_UPDATE_FAILED]
