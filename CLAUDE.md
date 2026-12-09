@@ -52,7 +52,8 @@ with `raspberry/barbot/test/hardware/` (manual, needs the machine). Only change
 a transcript when the protocol is changed on purpose, never to make a refactor
 pass. A new firmware command needs a success case and a failure case there (a
 test enforces this). `boundaries.yaml` is generated from the spec: just inside
-and just outside every parameter limit.
+and just outside every parameter limit, and one parameter too many and too few
+for every command.
 
 ## CI
 

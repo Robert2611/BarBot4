@@ -53,7 +53,10 @@ Each file is a list of cases:
 - `boundaries.yaml` is generated from `protocol/protocol.yaml` by
   `protocol/generate.py`: for every parameter limit one case just inside
   (`boundary: accepted`) and one just outside (`boundary: rejected`, the Pi
-  tries three times). Don't edit it; change the spec and regenerate.
+  tries three times), and for every command one parameter too many and one too
+  few: refused (`boundary: rejected`) where the firmware checks the count;
+  Home, which doesn't, ignores an extra one. Don't edit it; change the spec and
+  regenerate.
 - `pi_raw` instead of `pi` gives the exact bytes sent, including the line
   ending. It is used for firmware parsing cases the Pi never produces itself.
   Cases without `python` are firmware-only. Cases with `legacy: true` describe

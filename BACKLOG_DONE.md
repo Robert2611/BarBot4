@@ -3,6 +3,39 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-032: Fake mainboard built from the protocol spec
+**Area:** raspberry tests, protocol · **Priority:** medium · **After:** B-017, B-018 · **Closed:** 2026-12-09 in PR #49
+
+The spec-driven part split off from B-018. Build the fake mainboard's command
+table (commands, parameter counts and ranges, error codes) from the spec, and
+generate per-command cases from it: valid, boundary and invalid values, wrong
+parameter counts.
+
+**Done when:** every command and every error code from the spec has at least one test through the state machine, and `mockup.py`'s hand-written `commands` table is gone.
+
+**Status (2026-12-01):** B-017 already builds `mockup.py`'s `commands` table
+from the generated `COMMANDS`, and generates the boundary cases
+(`protocol/transcripts/boundaries.yaml`) that both replays run. Open: cases
+through the state machine for every command and error code, and wrong
+parameter counts (the spec's `checks_parameter_count` says where the firmware
+ignores them).
+
+**Resolution:** the generator adds one parameter too many and one too few
+for every command to `boundaries.yaml` (refused where the firmware checks the
+count, accepted for `Home`, which doesn't); the firmware replay and the Pi
+replay pass them. The fake mainboard now refuses like the firmware: a wrong
+count where the spec checks it, or a value outside the spec's range, gets
+`NAK` (atoi semantics for text), and the line is kept in `refused_lines`
+instead of failing an assert. `test_fake_mainboard.py` plays every generated
+boundary case against it, and the GUI `Machine` fails a test whose app sent a
+line the board would refuse. `test_commands_in_states.py` has a row for every
+spec command: the real state that sends it sends only accepted lines, and a
+`NAK` (three times, once for `UpdateFirmware`) doesn't stop or hang it;
+`Delay` is the only command the app never sends. It also has a row for every
+mainboard error: the command that reports it, run through its state, and
+what the user is shown. A new command or error in the spec fails the test
+until it gets a row.
+
 ## B-045: The wheel installs the ci/ scripts as a top-level package
 **Area:** raspberry packaging · **Priority:** low · **Closed:** 2026-12-09 in PR #48
 
