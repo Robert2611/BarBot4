@@ -5,7 +5,6 @@ otherwise, which makes the Pi skip the ingredient with an 'unknown error'.
 """
 import logging
 from io import StringIO
-from pathlib import Path
 
 import pytest
 import yaml
@@ -13,7 +12,9 @@ import yaml
 from barbot.logic.config import barbot_config
 from barbot.logic.config.barbot_config import BarBotConfig, PUMP_POWER_MAX, PUMP_POWER_MIN
 
-SPEC = Path(__file__).resolve().parents[4] / "protocol" / "protocol.yaml"
+from ..protocol.transcripts import REPO_ROOT
+
+SPEC = REPO_ROOT / "protocol" / "protocol.yaml"
 PUMP_POWER_FIELDS = ["pump_power", "pump_power_sirup"]
 
 

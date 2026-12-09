@@ -222,6 +222,11 @@ class BusyView(View):
         self._content_container.setVisible(False)
         self._title_label.setVisible(False)
 
+    def _abort(self):
+        """Abort the running step. A slot of its own: connected directly, clicked would pass
+        its checked flag to abort_mixing whenever that is wrapped (mutmut, B-023)"""
+        self.barbot_.abort_mixing()
+
     def set_progress(self, progress: int):
         """Set the progress for the items of recipe_list_widgets.
         :param process: The current process"""
@@ -272,7 +277,7 @@ class BusyView(View):
 
             # buttons
             button = QtWidgets.QPushButton("Abbrechen")
-            button.clicked.connect(self.barbot_.abort_mixing)
+            button.clicked.connect(self._abort)
             self._content_container.layout().addWidget(button)
 
             if options is not None:
@@ -284,7 +289,7 @@ class BusyView(View):
         elif state == BarBotStateEnum.CLEANING_CYCLE:
             # buttons
             button = QtWidgets.QPushButton("Abbrechen")
-            button.clicked.connect(self.barbot_.abort_mixing)
+            button.clicked.connect(self._abort)
             self._content_container.layout().addWidget(button)
             self._title_label.setText("Reinigung (Zyklus)")
         elif state == BarBotStateEnum.SINGLE_INGREDIENT:

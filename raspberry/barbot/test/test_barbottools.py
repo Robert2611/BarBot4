@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch, mock_open
 from PyQt5 import QtWidgets, QtCore
 from barbot.barbottools import get_commands, get_errors, ProtocolThread, GuiLogger, ToolsWindow
 from barbot.logic.communication import Mainboard
+from barbot.test.protocol.transcripts import REPO_ROOT
 
 SPEC = """
 commands:
@@ -56,7 +57,7 @@ def test_get_errors(mock_firmware_dir):
     assert errors[34] == "Two"
 
 
-REAL_MAINBOARD = os.path.join(os.path.dirname(__file__), "..", "..", "..", "firmware", "mainboard")
+REAL_MAINBOARD = str(REPO_ROOT / "firmware" / "mainboard")
 
 
 def test_get_errors_from_real_firmware():

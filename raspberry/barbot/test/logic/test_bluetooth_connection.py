@@ -131,3 +131,44 @@ def test_idle_polling_does_not_fall_behind():
         assert result.error == ErrorType.NONE
         assert result.return_parameters == ["1"]
     assert len(connection._conn.sent) == 20
+
+
+def test_a_heartbeat_before_an_incomplete_line_is_returned():
+    connection = connection_with(b"STATUS IDLE\r\nACK Get", b"Weight 3\r\n")
+    assert read_all(connection) == ["STATUS IDLE", "ACK GetWeight 3"]
+
+
+def test_bytes_that_are_not_utf8_do_not_break_the_line():
+    connection = connection_with(b"ACK \xff\xfe Draft\r\nDONE Draft\r\n")
+    assert read_all(connection) == ["ACK �� Draft", "DONE Draft"]
+
+
+def test_a_line_of_the_maximum_length_is_kept(monkeypatch):
+    monkeypatch.setattr(bluetooth, "MAX_LINE_LENGTH", 10)
+    connection = connection_with(b"ACK Draft ", b"1\r\n")
+    assert connection.read_line() == "ACK Draft 1"
+
+
+def test_lost_connections_report_false():
+    for connection in (connection_with(), connection_with(b"")):
+        assert connection.read_line() is None
+        assert connection.is_connected is False
+    unconnected = MainboardConnectionBluetooth()
+    unconnected._is_connected = True
+    assert unconnected.read_line() is None
+    assert unconnected.is_connected is False
+
+
+def test_disconnect_closes_the_socket():
+    closed = []
+    connection = connection_with()
+    connection._conn.close = lambda: closed.append(True)
+    connection.disconnect()
+    assert closed == [True]
+    assert connection.is_connected is False
+    connection.disconnect()     # a second time does nothing
+    assert closed == [True]
+
+
+def test_a_new_connection_is_not_connected():
+    assert MainboardConnectionBluetooth().is_connected is False

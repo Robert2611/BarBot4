@@ -24,19 +24,11 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-032 → B-023. B-017 (the spec) and B-032 are done.
+B-032 → B-023. B-017 (the spec), B-032 and B-023 are done.
 B-028 needs the real machine and is done whenever it is available (before
 flashing a release with B-010, B-026 or B-030).
 
 ---
-
-## B-023: Occasional mutation testing
-**Area:** raspberry tests · **Priority:** low
-
-Run a mutation testing tool (for example `mutmut`) on `logic/` from time to time
-to find code where tests pass even when it's changed, i.e. weak assertions.
-
-**Done when:** there's a documented command to run it, and one run's surviving mutants have been reviewed and turned into tests or backlog items.
 
 ## B-028: Replay the transcripts against the real mainboard
 **Area:** raspberry tests, protocol · **Priority:** high · **Needs:** the real machine
@@ -236,3 +228,26 @@ the app doesn't restart. The System screen offers "Vorherige Version <x>
 wiederherstellen", the CLI `barbot-update --previous`. Tested with
 `test_update.py`, `test_software_update.py` and `test_start_check.py`. Still
 open for "Done when": an update in both directions on the Pi.
+
+## B-048: Mutation survivors left after the first run (B-023)
+**Area:** raspberry tests · **Priority:** low
+
+The first mutmut run with the whole suite (B-023, 2026-12-09) left these survivors without a test. Each one is a change in `barbot/logic/` that no test notices (`mutmut show <name>` after a run):
+
+- **Firmware update state:** `FirmwareUpdateState._install` (the progress formula, `sent * 100 // total`), `_reconnect` (the deadline compare, connecting with the configured MAC address, `return False` at the timeout), and `update` resetting `firmware_to_install` and `mixing_progress`.
+- **Startup and the run loop:** `StartupState._parse_connected_boards` (no answer means no boards), `_update_connected_boards_list`, `BarBot.run` clearing `_should_reconnect`, `BarBot.get_weight` with an answer without a value, and `_transition_to_state` (`break` → `return`).
+- **Waiting for the user:** `_wait_for_user_input` and `_ask_for_straw_retry` returning `False` on abort, `_wait_for_glass` blinking the platform LED, `_get_remaining_ice_amount` without a value, and `CrushingState.__init__`.
+- **Recipe files:** `RecipeCollection.replace` (the name check `or` → `and`, the staging folder inside the recipes folder, removing the archive and the staging folder after a failure), `add` passing `ignore=recipe`, `load` skipping files (`continue` → `break`), `_fix_date_format_in_file` (`count=1`), `Recipe.equal_to` and `Recipe.is_available`.
+- **Mixing:** the abort checks inside the ice and straw loops of `MixingState.update` (`break` → `return` skips `Move 0`), the straw retry answer, and the delays in `update` and `_finish_mixing` (1 s and 4 s).
+- **Recipe list:** `get_filtered` with `only_available` skipping the rest of the list (`continue` → `break`).
+- **Parties:** the boundaries in `PartyCollection.__init__` and `_get_parties` (`PARTY_MAX_DURATION`, `PARTY_MIN_ORDER_COUNT`, `STATISTICS_MAX_DISTANCE`, `<` against `<=`), skipping an empty or unreadable orders file (`continue` → `break`), and `get_order_from_json` (`or` → `and`).
+
+Not worth a test (equivalent, or behaviour nobody uses):
+- log message text and arguments, `encoding="utf-8"` and `"utf-8-sig"` (Python's default on the Pi, and PyYAML drops a BOM by itself), `default_flow_style` for flat mappings, start values that are always overwritten.
+- `Ingredient.density`: every density is `DENSITY_WATER` (1), so `amount * density` and `amount / density` are the same. Real densities would make the drafted weights right for sirups; until then the code does nothing.
+- `Mainboard.get(command, *parameters)`: no caller passes parameters. `_read_firmware_commit`'s `or` → `and` and `read_firmware_version`'s `> 0` → `>= 0`: `get()` never returns success without a value.
+- `IdleState.update`'s check of the `IsIdle` answer only logs a warning.
+- `BarBotConfig._limit_to_firmware_ranges`' check for a value that isn't a number: `load()` already replaced it with the default. `get_ingredient_list`'s `continue` → `break`: stirring and sugar come last in the ingredient list.
+- `get_filtered` without a filter uses `self.filter`, so its `recipe_filter is not None` checks never see `None`.
+
+**Done when:** each survivor above has a test that kills it, or is listed here as equivalent with the reason.

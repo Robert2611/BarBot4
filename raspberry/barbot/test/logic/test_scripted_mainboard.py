@@ -5,14 +5,16 @@ lines a test gives: NAK, ERROR with any code, garbage, heartbeats in between,
 no answer, or a lost connection. Lines split across reads happen below this
 level, in MainboardConnectionBluetooth; test_bluetooth_connection.py covers them.
 """
+import logging
+
 import pytest
 
-from barbot.logic.communication import Mainboard
+from barbot.logic.communication import Command, Mainboard
 from barbot.logic.communication.common import ErrorType, is_mainboard_error
 from barbot.logic.communication.connection.mockup import (
     DISCONNECT, HOLD, NO_ANSWER, InstantClock, MainboardConnectionMockup,
 )
-from barbot.logic.communication.mainboard import MAX_RETRIES
+from barbot.logic.communication.mainboard import MAX_RETRIES, MAX_UNEXPECTED_LINES
 
 MAINBOARD_ERRORS = [error for error in ErrorType if is_mainboard_error(error)]
 
@@ -231,3 +233,69 @@ def test_lost_connection_while_a_command_runs(fake, board):
     fake.script("Draft", "ACK Draft", "STATUS Draft", DISCONNECT)
     assert board.do("Draft", 0, 10).error == ErrorType.COMM_ERROR
     assert len(sent(fake, "Draft")) == 1
+
+
+# --- limits (found by mutation testing, B-023) --------------------------------
+
+def test_unexpected_lines_up_to_the_limit_are_skipped(fake, board):
+    fake.script("Draft", "ACK Draft", *["hello"] * (MAX_UNEXPECTED_LINES - 1), "DONE Draft")
+    assert board.do("Draft", 0, 10).was_successful
+
+
+def test_unexpected_lines_at_the_limit_end_the_command(fake, board):
+    fake.script("Draft", "ACK Draft", *["hello"] * MAX_UNEXPECTED_LINES, "DONE Draft")
+    assert board.do("Draft", 0, 10).error == ErrorType.WRONG_ANSWER
+
+
+def test_a_heartbeat_starts_the_count_again(fake, board):
+    noise = ["hello"] * (MAX_UNEXPECTED_LINES - 1)
+    fake.script("Draft", "ACK Draft", *noise, "STATUS Draft", *noise, "DONE Draft")
+    assert board.do("Draft", 0, 10).was_successful
+
+
+@pytest.mark.parametrize("answer", ["ACK SetSpeed 1 2 3 4 5 6 7 8", "hello"])
+def test_an_unknown_answer_type_is_a_wrong_answer(fake, board, answer):
+    """INVALID lines and answers of a known type that the command can't get both end as WRONG_ANSWER"""
+    for _ in range(MAX_RETRIES):
+        fake.script("SetSpeed", answer.replace("ACK SetSpeed", "DONE SetSpeed"))
+    assert board.set("SetSpeed", 10).error == ErrorType.WRONG_ANSWER
+
+
+def test_connect_passes_the_address(fake, board):
+    addresses = []
+    original = fake.connect
+
+    def connect(identifier):
+        addresses.append(identifier)
+        return original(identifier)
+    fake.connect = connect
+    board.connect("30:AE:A4:9C:9E:7A")
+    assert addresses == ["30:AE:A4:9C:9E:7A"]
+
+
+def test_idle_heartbeats_in_a_row_are_logged_once(fake, board, caplog):
+    fake.script("Delay", "STATUS IDLE", "STATUS IDLE", "STATUS IDLE", "ACK Delay", "DONE Delay")
+    with caplog.at_level(logging.DEBUG):
+        assert board.do("Delay", 1).was_successful
+    received = [r.getMessage() for r in caplog.records if r.getMessage().startswith("<-")]
+    assert received == ["<- 'STATUS IDLE'", "<- 'ACK Delay'", "<- 'DONE Delay'"]
+
+
+def test_is_idle_is_not_logged_as_sent(fake, board, caplog):
+    with caplog.at_level(logging.DEBUG):
+        board.get(Command.IS_IDLE)
+        board.get(Command.HAS_GLAS)
+    sent_logs = [r.getMessage() for r in caplog.records if r.getMessage().startswith("->")]
+    assert sent_logs == [f"-> '{Command.HAS_GLAS}'"]
+
+
+def test_idle_answers_in_a_row_are_logged_once(fake, board, caplog):
+    fake.set_result_for_getter(Command.IS_IDLE, 1)
+    with caplog.at_level(logging.DEBUG):
+        for _ in range(3):
+            board.get(Command.IS_IDLE)
+        board.get(Command.HAS_GLAS)
+    received = [r.getMessage() for r in caplog.records if r.getMessage().startswith("<-")]
+    assert received[0] == f"<- 'ACK {Command.IS_IDLE} 1'"
+    assert received[1].startswith(f"<- 'ACK {Command.HAS_GLAS}")
+    assert len(received) == 2

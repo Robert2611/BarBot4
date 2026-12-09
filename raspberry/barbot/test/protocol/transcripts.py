@@ -14,7 +14,16 @@ import yaml
 
 from barbot.logic.communication.connection.base import MainboardConnection
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
+def find_repo_root(start: Path) -> Path:
+    """The repository's root: the nearest folder above start that has protocol/protocol.yaml.
+    Searched, not counted, because mutmut runs the tests from a copy in raspberry/mutants/ (B-023)."""
+    for folder in start.resolve().parents:
+        if (folder / "protocol" / "protocol.yaml").is_file():
+            return folder
+    raise FileNotFoundError(f"no protocol/protocol.yaml above {start}")
+
+
+REPO_ROOT = find_repo_root(Path(__file__))
 TRANSCRIPTS_DIR = REPO_ROOT / "protocol" / "transcripts"
 MAINBOARD_FIRMWARE_DIR = REPO_ROOT / "firmware" / "mainboard"
 

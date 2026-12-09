@@ -18,6 +18,8 @@ class TestCommunicationCommon(unittest.TestCase):
         self.assertTrue(v1 < v2)
         self.assertTrue(v2 < v3)
         self.assertTrue(v3 < v4)
+        self.assertFalse(v1 < FirmwareVersion(1, 2, 3))
+        self.assertFalse(v2 < v1)
         self.assertEqual(v1, FirmwareVersion(1, 2, 3))
         self.assertNotEqual(v1, "not a version")
 

@@ -191,3 +191,68 @@ def test_broken_ports_file_is_not_overwritten_at_start(tmp_path, monkeypatch):
     ports = PortConfiguration()
     assert path.read_text(encoding="utf-8") == "0: [\n"
     assert ports.connected_ingredients == []
+
+
+@pytest.mark.parametrize("text, pump_power, cleaning_time", [
+    ("pump_power: voll\ncleaning_time: 99999\n", BarBotConfig.pump_power, CLEANING_TIME_MAX),
+    ("pump_power: true\ncleaning_time: 5\n", BarBotConfig.pump_power, CLEANING_TIME_MIN),
+    ("pump_power: 150\ncleaning_time: 500\n", PUMP_POWER_MAX, 500),
+    ("pump_power: 0\n", PUMP_POWER_MIN, BarBotConfig.cleaning_time),
+])
+def test_settings_sent_to_the_mainboard_are_limited_one_by_one(text, pump_power, cleaning_time):
+    # one bad field doesn't stop the check of the next one
+    config = BarBotConfig(load_on_init=False)
+    config.load(io.StringIO(text))
+    assert config.pump_power == pump_power
+    assert config.cleaning_time == cleaning_time
+
+
+def test_save_reports_a_file_it_cannot_write(tmp_path, monkeypatch):
+    missing = str(tmp_path / "missing")
+    monkeypatch.setattr(barbot_config, "data_directory", missing)
+    monkeypatch.setattr(port_config, "data_directory", missing)
+    assert BarBotConfig(load_on_init=False).save() is False
+    assert PortConfiguration(load_on_init=False).save() is False
+
+
+def test_missing_ports_file_is_not_loaded(tmp_path, monkeypatch):
+    monkeypatch.setattr(port_config, "data_directory", str(tmp_path))
+    assert PortConfiguration(load_on_init=False).load() is False
+
+
+def test_ports_file_that_is_not_utf8_leaves_all_ports_empty(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(port_config, "data_directory", str(tmp_path))
+    (tmp_path / "ports.yaml").write_bytes(b"0: gin\n1: \xff\xfe\n")
+    ports = PortConfiguration(load_on_init=False)
+    with caplog.at_level(logging.WARNING):
+        assert ports.load() is True
+    assert ports.connected_ingredients == []
+    assert caplog.records
+
+
+def test_ports_are_loaded_when_created(tmp_path, monkeypatch):
+    monkeypatch.setattr(port_config, "data_directory", str(tmp_path))
+    ports = PortConfiguration(load_on_init=False)
+    ports.load(io.StringIO("0: gin\n"))
+    ports.save()
+    assert PortConfiguration().ingredient_at_port(0).identifier == "gin"
+
+
+def _identifiers(ingredients):
+    return {ingredient.identifier for ingredient in ingredients}
+
+
+def test_ingredient_list_filters():
+    config = BarBotConfig(load_on_init=False)
+    config.stirrer_connected = True
+    config.sugar_dispenser_connected = False
+    ports = PortConfiguration(load_on_init=False)
+    ports.load(io.StringIO("0: gin\n"))
+    every = _identifiers(get_all_ingredients())
+    stirr = {i.identifier for i in get_all_ingredients() if i.type.name == "STIRR"}
+    sugar = {i.identifier for i in get_all_ingredients() if i.type.name == "SUGAR"}
+    assert stirr and sugar
+    assert _identifiers(config.get_ingredient_list(ports)) == every
+    assert _identifiers(config.get_ingredient_list(ports, only_normal=True)) == every - stirr - sugar
+    assert _identifiers(config.get_ingredient_list(ports, only_weighed=True)) == every - stirr
+    assert _identifiers(config.get_ingredient_list(ports, only_available=True)) == {"gin"} | stirr
