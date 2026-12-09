@@ -47,16 +47,6 @@ crusher, and a normal drink still mixes.
 
 **Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-030. On 2026-11-30 `crush_cover_open` passed as well (cover opened by hand, `BARBOT_HARDWARE_SETUP=crusher_cover_open`). `straw_empty` can't happen on the machine: the straw board has no empty detection. `commands_ignored_during_startup` has an opt-in test but hasn't passed yet: Windows took about 15 s to reconnect after a power cycle, and homing from the far end lasts about 10 s; the first ignored `Draft` was seen just before homing ended. On 2026-12-05 it passed against firmware built from `master` at 306f56d (with B-010, B-026 and B-030), once with a glass and once without; `mix_success` passed as well, which closed B-030. Open: the manual check for the first release with B-010/B-026/B-030, and one run on the Pi to try the RFCOMM transport.
 
-## B-037: Check the release action's Node.js runtime at the next release
-**Area:** CI · **Priority:** low
-
-Split off from B-033. `.github/workflows/raspberry_archive.yml` uses
-`ncipollo/release-action@v1`. It only runs on a tag, so it hasn't been seen
-since the Node.js 20 deprecation, and it isn't clear whether its current v1
-release runs on Node.js 24.
-
-**Done when:** the next release run shows no Node.js 20 warning for it, or the action is moved to a version that runs on Node.js 24.
-
 ## B-038: Update the mainboard firmware over Bluetooth (OTA)
 **Area:** firmware, raspberry · **Priority:** medium
 

@@ -3,6 +3,18 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-037: Check the release action's Node.js runtime at the next release
+**Area:** CI · **Priority:** low · **Closed:** 2026-12-09 in PR #<n>
+
+Split off from B-033. `.github/workflows/raspberry_archive.yml` uses
+`ncipollo/release-action@v1`. It only runs on a tag, so it hasn't been seen
+since the Node.js 20 deprecation, and it isn't clear whether its current v1
+release runs on Node.js 24.
+
+**Done when:** the next release run shows no Node.js 20 warning for it, or the action is moved to a version that runs on Node.js 24.
+
+**Resolution:** no change needed. `@v1` is a moving tag: since v1.21.0 (2026-03-14) it points to a release whose `action.yml` says `using: 'node24'` (v1.20.0 and older used `node20`). Both steps that use it (the release and the `dev` prerelease) get Node.js 24 without a new version in the workflow. The first dev build (2026-12-08) already ran on it.
+
 ## B-023: Occasional mutation testing
 **Area:** raspberry tests · **Priority:** low · **Closed:** 2026-12-09 in PR #52
 
