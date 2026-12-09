@@ -60,4 +60,26 @@ inline long firmwareVersionToLong(String versionString)
     return (long)major * FIRMWARE_VERSION_MAJOR_FACTOR + minor * FIRMWARE_VERSION_MINOR_FACTOR + patch;
 }
 
+// The first FIRMWARE_COMMIT_HEX_DIGITS hex digits of a commit hash as a number
+// (GetFirmwareCommit, B-042); 0 if there are fewer or one isn't a hex digit.
+inline long firmwareCommitToLong(const char *commit)
+{
+    long result = 0;
+    for (int i = 0; i < FIRMWARE_COMMIT_HEX_DIGITS; i++)
+    {
+        char c = commit[i];
+        int digit;
+        if (c >= '0' && c <= '9')
+            digit = c - '0';
+        else if (c >= 'a' && c <= 'f')
+            digit = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F')
+            digit = c - 'A' + 10;
+        else
+            return 0; // also the end of a shorter string
+        result = result * 16 + digit;
+    }
+    return result;
+}
+
 #endif

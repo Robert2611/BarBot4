@@ -454,6 +454,13 @@ void addCommands()
 			return true;
 		}
 	);
+	protocol.addGetCommand(PROTOCOL_CMD_GET_FIRMWARE_COMMIT,
+		[](int param_c, char **param_v, long *result)
+		{
+			(*result) = firmwareCommitToLong(FIRMWARE_COMMIT);
+			return true;
+		}
+	);
 	protocol.addGetCommand(PROTOCOL_CMD_GET_WEIGHT,
 		[](int param_c, char **param_v, long *result)
 		{

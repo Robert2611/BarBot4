@@ -27,10 +27,13 @@ def fixture_bundle(monkeypatch, tmp_path):
     """Put a firmware next to the app; bundle(version) with None for a dev build"""
     path = tmp_path / "mainboard_ota.bin"
 
-    def bundle(version="v4.8.0"):
+    def bundle(version="v4.8.0", commit=None):
         path.write_bytes(IMAGE)
         if version is not None:
-            path.with_suffix(".json").write_text(json.dumps({"firmware_version": version}))
+            info = {"firmware_version": version}
+            if commit is not None:
+                info["commit"] = commit
+            path.with_suffix(".json").write_text(json.dumps(info))
         monkeypatch.setenv(FIRMWARE_ENV, str(path))
         return path
     return bundle
@@ -40,9 +43,10 @@ def fixture_bundle(monkeypatch, tmp_path):
 def fixture_machine_factory(qtbot, folders):
     machines = []
 
-    def factory(board_version=40700):
+    def factory(board_version=40700, board_commit=0):
         machine = Machine(qtbot)
         machine.fake.set_result_for_getter(Command.GET_FIRMWARE_VERSION, board_version)
+        machine.fake.set_result_for_getter(Command.GET_FIRMWARE_COMMIT, board_commit)
         machines.append(machine)
         machine.start()
         return machine
@@ -142,6 +146,50 @@ def test_update_offered(machine_factory, bundle, bundled, board_version):
     if bundled is None:
         assert "Mitgeliefert: Entwicklungsstand" in labels(machine)
     assert machine.buttons("Firmware aktualisieren")
+
+
+# --- development builds, told apart by their commit (B-042) --------------------------
+
+COMMIT = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+
+
+def test_the_same_development_build_is_not_offered_again(machine_factory, bundle):
+    bundle("v99.99.99", COMMIT)
+    machine = machine_factory(999999, 0x1a2b3c4)
+    open_system(machine)
+    assert "Mainboard: v99.99.99 (1a2b3c4)" in labels(machine)
+    assert "Mitgeliefert: v99.99.99 (1a2b3c4)" in labels(machine)
+    assert "Die Firmware ist aktuell." in labels(machine)
+    assert not machine.buttons("Firmware aktualisieren")
+
+
+@pytest.mark.parametrize("bundled_commit, board_commit", [
+    (COMMIT, 0x7654321),   # another development build
+    (COMMIT, 0),           # the board's build has no commit (or is v4.6.0)
+    (None, 0x1a2b3c4),     # the bundled build has none
+], ids=["other build", "board unknown", "bundle unknown"])
+def test_another_or_an_unknown_development_build_is_offered(machine_factory, bundle, bundled_commit, board_commit):
+    bundle("v99.99.99", bundled_commit)
+    machine = machine_factory(999999, board_commit)
+    open_system(machine)
+    assert machine.buttons("Firmware aktualisieren")
+
+
+def test_the_confirmation_shows_both_commits(machine_factory, bundle):
+    bundle("v99.99.99", COMMIT)
+    machine = machine_factory(999999, 0x7654321)
+    open_system(machine)
+    machine.tap("Firmware aktualisieren")
+    text = "\n".join(labels(machine))
+    assert "Von v99.99.99 (7654321) auf v99.99.99 (1a2b3c4)." in text
+
+
+def test_a_release_is_not_asked_for_its_commit(machine_factory, bundle):
+    bundle("v4.8.0", COMMIT)
+    machine = machine_factory(40700, 0x1a2b3c4)
+    assert not machine.sent(Command.GET_FIRMWARE_COMMIT)
+    open_system(machine)
+    assert "Mainboard: v4.7.0" in labels(machine)
 
 
 # --- how the update ends -----------------------------------------------------------

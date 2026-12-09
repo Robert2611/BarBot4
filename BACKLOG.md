@@ -119,20 +119,6 @@ Pitfalls:
 
 **Status (2026-12-08):** the release files are done (part 1): `firmware/mainboard/release_images.py` collects them and fails the build when `flash.bat`'s offsets differ from PlatformIO's or would overwrite `nvs`; the release workflow zips them. The firmware for the Pi is in the wheel (B-040). Part 2 is implemented: one Do command `UpdateFirmware <size>` (since v4.7.0) instead of `OtaBegin`/`OtaEnd`, with the image as raw bytes after the `ACK` and an `ACK UpdateFirmware <bytes>` every 4096 bytes; errors 43 (no data for 3 s) and 44 (image rejected). The board restarts after `DONE` and keeps the new image only once it accepted a command after homing, otherwise it goes back after 180 s. The Pi side (`Mainboard.update_firmware`, `FirmwareUpdateState`, the System screen) and the transcripts (`firmware_update.yaml`) are done. Not yet run: `flash.bat` with the new files on Windows, and an update on the real machine (both need the machine). The first try on the machine (2026-12-08) ended with `ERROR UpdateFirmware 43 558`: chunks of 4096 bytes overflowed the 512-byte Bluetooth receive queue, which drops what doesn't fit. Chunks are now 448 bytes (`receive_buffer` in the spec), and the fake mainboard drops bytes the same way. The firmware commit is split off into B-042.
 
-## B-042: The mainboard reports the commit it was built from
-**Area:** firmware, raspberry · **Priority:** low
-
-A dev build of the mainboard firmware always reports `v99.99.99`, so the Pi
-can't tell whether the board already runs the dev firmware that came with it
-and offers the update every time (B-038). A Get command (e.g.
-`GetFirmwareCommit`, with `since`) could report the commit the release
-workflow builds it from (`mainboard_ota.json` already has it on the Pi side).
-The text protocol only carries numbers, so it would send e.g. the first 7 hex
-digits as a number.
-
-**Done when:** the firmware reports its commit, the System screen shows it, and
-`BarBot.firmware_update_offer()` doesn't offer the same dev build again.
-
 ## B-040: Install and update the Pi with the matching firmware
 **Area:** raspberry, CI · **Priority:** medium · **For:** B-038
 

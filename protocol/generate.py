@@ -107,6 +107,9 @@ def check_spec(spec: dict):
         for parameter in command["parameters"]:
             check_parameter(name, parameter)
 
+    digits = spec["firmware_commit"]["hex_digits"]
+    # the board's long has 32 bits, the Pi reads the number as text
+    _require(type(digits) is int and 1 <= digits <= 7, "firmware_commit: hex_digits must be 1..7 (a 32-bit long)")
     update = spec["firmware_update"]
     _require(type(update["chunk_size"]) is int and update["chunk_size"] > 0, "firmware_update: chunk_size must be positive")
     _require(type(update["timeout_ms"]) is int and update["timeout_ms"] > 0, "firmware_update: timeout_ms must be positive")
@@ -190,6 +193,7 @@ def render_cpp(spec: dict) -> str:
            "// --- firmware version: v<major>.<minor>.<patch> as one number",
            f"#define FIRMWARE_VERSION_MAJOR_FACTOR {spec['firmware_version']['major_factor']}L",
            f"#define FIRMWARE_VERSION_MINOR_FACTOR {spec['firmware_version']['minor_factor']}L",
+           f"#define FIRMWARE_COMMIT_HEX_DIGITS {spec['firmware_commit']['hex_digits']}",
            "",
            "// --- Pi <-> mainboard commands (Bluetooth, text)",
            "// PROTOCOL_CMD_<NAME>: the name on the wire",
@@ -255,6 +259,7 @@ def render_python(spec: dict) -> str:
            "",
            f"FIRMWARE_VERSION_MAJOR_FACTOR = {spec['firmware_version']['major_factor']}",
            f"FIRMWARE_VERSION_MINOR_FACTOR = {spec['firmware_version']['minor_factor']}",
+           f"FIRMWARE_COMMIT_HEX_DIGITS = {spec['firmware_commit']['hex_digits']}",
            "",
            "# the line that stops a running Do command",
            f"ABORT = {spec['abort']!r}",

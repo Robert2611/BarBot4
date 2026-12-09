@@ -353,21 +353,33 @@ class BarBot:
         return self._mainboard.firmware_version
 
     @property
+    def mainboard_firmware_commit(self) -> Optional[str]:
+        """The commit of the mainboard's development build, None if unknown (B-042)"""
+        return self._mainboard.firmware_commit
+
+    @property
     def supports_firmware_update(self) -> bool:
         """Whether the mainboard's firmware can be updated over Bluetooth"""
         return self._mainboard.supports_update_firmware_command
 
     def firmware_update_offer(self) -> Optional[BundledFirmware]:
         """The firmware that came with this installation, if the mainboard can
-        and should get it: its version differs from the board's, or one of
-        them is a development build (B-038). None otherwise."""
+        and should get it: its version differs from the board's, or both are
+        development builds from different or unknown commits (B-038, B-042).
+        None otherwise."""
         if not self.supports_firmware_update:
             return None
         firmware = bundled_firmware()
         if firmware is None:
             return None
         board_version = str(self.mainboard_firmware_version)
-        if firmware.firmware_version == board_version and board_version != DEVELOPMENT_FIRMWARE_VERSION:
+        if firmware.firmware_version != board_version:
+            return firmware
+        if board_version != DEVELOPMENT_FIRMWARE_VERSION:
+            return None
+        # two development builds: the same only if both know their commit (B-042)
+        board_commit = self.mainboard_firmware_commit
+        if board_commit and firmware.commit and firmware.commit.lower().startswith(board_commit):
             return None
         return firmware
 

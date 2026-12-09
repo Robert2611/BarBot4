@@ -39,6 +39,14 @@ firmware_version:
   major_factor: 10000
   minor_factor: 100
 
+# GetFirmwareCommit (B-042): a dev build always reports v99.99.99, so the
+# firmware also reports the commit it was built from. The protocol only
+# carries numbers: the first hex_digits hex digits of the commit as one
+# number, 0 for a build without one (a local build). The release workflow
+# defines FIRMWARE_COMMIT with the full commit hash.
+firmware_commit:
+  hex_digits: 7
+
 # UpdateFirmware (B-038): after its ACK the Pi sends the firmware image as raw
 # bytes, no line ending. The board acknowledges every chunk_size bytes and the
 # last byte with `ACK UpdateFirmware <bytes received so far>`; the Pi sends the
@@ -194,6 +202,14 @@ commands:
     type: get
     description: The firmware version.
     result: the version encoded as in firmware_version
+    checks_parameter_count: false
+    parameters: []
+
+  - name: GetFirmwareCommit
+    type: get
+    description: The commit the firmware was built from.
+    result: the commit encoded as in firmware_commit, 0 if unknown
+    since: v4.7.0
     checks_parameter_count: false
     parameters: []
 

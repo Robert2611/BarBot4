@@ -5,6 +5,7 @@ from typing import Callable, Optional
 from PyQt5 import QtWidgets, QtCore
 from barbot.logic import RecipeCollection, BarBot
 from barbot.firmware import BundledFirmware, bundled_firmware
+from barbot.logic.communication.common import FIRMWARE_COMMIT_HEX_DIGITS
 from barbot import update
 from barbot.update import CHANNEL_NAMES, Channel, Release, UpdateError
 from ...common import restart_barbot
@@ -16,9 +17,13 @@ from ..base import View
 RESULT_POLL_MS = 100
 
 
-def firmware_version_text(version) -> str:
-    """A firmware version for the screen; None is a build without a known version"""
-    return str(version) if version is not None else "Entwicklungsstand"
+def firmware_version_text(version, commit: str = None) -> str:
+    """A firmware version for the screen, with the commit of a development
+    build if known (B-042); None is a build without a known version"""
+    text = str(version) if version is not None else "Entwicklungsstand"
+    if commit:
+        text += f" ({commit[:FIRMWARE_COMMIT_HEX_DIGITS]})"
+    return text
 
 
 class System(AdminView):
@@ -51,12 +56,14 @@ class System(AdminView):
         self._system.setLayout(QtWidgets.QVBoxLayout())
         layout = self._system.layout()
         layout.addWidget(QtWidgets.QLabel("Mainboard Firmware"))
-        layout.addWidget(QtWidgets.QLabel(f"Mainboard: {self.barbot_.mainboard_firmware_version}"))
+        board = firmware_version_text(self.barbot_.mainboard_firmware_version, self.barbot_.mainboard_firmware_commit)
+        layout.addWidget(QtWidgets.QLabel(f"Mainboard: {board}"))
         bundled = bundled_firmware()
         if bundled is None:
             layout.addWidget(QtWidgets.QLabel("Mitgeliefert: keine"))
         else:
-            layout.addWidget(QtWidgets.QLabel(f"Mitgeliefert: {firmware_version_text(bundled.firmware_version)}"))
+            bundled_text = firmware_version_text(bundled.firmware_version, bundled.commit)
+            layout.addWidget(QtWidgets.QLabel(f"Mitgeliefert: {bundled_text}"))
 
         self._offer = self.barbot_.firmware_update_offer()
         if self._offer is not None:
@@ -232,8 +239,9 @@ class System(AdminView):
 
     def _show_firmware_confirmation(self):
         text = "Firmware des Mainboards aktualisieren?\n"
-        text += f"Von {self.barbot_.mainboard_firmware_version}"
-        text += f" auf {firmware_version_text(self._offer.firmware_version)}.\n\n"
+        text += "Von " + firmware_version_text(self.barbot_.mainboard_firmware_version,
+                                               self.barbot_.mainboard_firmware_commit)
+        text += f" auf {firmware_version_text(self._offer.firmware_version, self._offer.commit)}.\n\n"
         text += "Danach startet das Mainboard neu und die Plattform fährt zum Start.\n"
         text += "Bitte die Plattform frei halten."
         self._confirmed_release = None

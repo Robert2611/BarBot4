@@ -52,15 +52,40 @@
 - name: connect_release_v4_6_0
   description: >
     After connecting, the Pi asks for the firmware version. v4.6.0 reports
-    999999, which the Pi decodes as v99.99.99 (newer than everything)
-  firmware: {value: 999999}
+    999999, which the Pi decodes as v99.99.99 (newer than everything). For
+    that development version the Pi also asks for the commit (B-042), which
+    v4.6.0 doesn't know: an unknown build
+  firmware: {legacy: true}
   exchange:
     - pi: GetFirmwareVersion
     - board: ACK GetFirmwareVersion 999999
+    - pi: GetFirmwareCommit
+    - board: NAK GetFirmwareCommit
+    - pi: GetFirmwareCommit
+    - board: NAK GetFirmwareCommit
+    - pi: GetFirmwareCommit
+    - board: NAK GetFirmwareCommit
   python:
     call: [connect]
     result: {connected: true}
     firmware_version: v99.99.99
+    firmware_commit: null
+
+- name: connect_development_build
+  description: >
+    A development build reports v99.99.99, so the Pi also asks for the commit
+    (B-042). A local build has none and reports 0
+  firmware: {value: 999999}
+  exchange:
+    - pi: GetFirmwareVersion
+    - board: ACK GetFirmwareVersion 999999
+    - pi: GetFirmwareCommit
+    - board: ACK GetFirmwareCommit 0
+  python:
+    call: [connect]
+    result: {connected: true}
+    firmware_version: v99.99.99
+    firmware_commit: null
 
 - name: connect_stamped_version
   description: A release with a stamped Version.h, e.g. v4.7.0
