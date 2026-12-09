@@ -171,3 +171,31 @@ def test_the_board_drops_what_does_not_fit_in_its_receive_buffer(fake):
 
 def test_a_chunk_fits_in_the_receive_buffer():
     assert FIRMWARE_UPDATE_CHUNK_SIZE < FIRMWARE_UPDATE_RECEIVE_BUFFER
+
+
+# --- limits (found by mutation testing, B-023) --------------------------------
+
+def test_unexpected_lines_up_to_the_limit_are_skipped_while_sending(fake, board):
+    noise = ["hello"] * (MAX_UNEXPECTED_LINES - 1)
+    fake.script(Command.UPDATE_FIRMWARE, "ACK UpdateFirmware", *noise, "STATUS UpdateFirmware", *noise,
+                "ACK UpdateFirmware 5", "DONE UpdateFirmware")
+    assert board.update_firmware(b"image").was_successful
+
+
+def test_unexpected_lines_at_the_limit_end_the_update(fake, board):
+    fake.script(Command.UPDATE_FIRMWARE, "ACK UpdateFirmware", *["hello"] * MAX_UNEXPECTED_LINES,
+                "ACK UpdateFirmware 5", "DONE UpdateFirmware")
+    assert board.update_firmware(b"image").error == ErrorType.WRONG_ANSWER
+
+
+def test_a_count_without_bytes_is_unexpected(fake, board):
+    """'ACK UpdateFirmware' without a count is skipped, not read as the count"""
+    fake.script(Command.UPDATE_FIRMWARE, "ACK UpdateFirmware", "ACK UpdateFirmware",
+                "ACK UpdateFirmware 5", "DONE UpdateFirmware")
+    assert board.update_firmware(b"image").was_successful
+
+
+def test_a_count_for_another_command_is_unexpected(fake, board):
+    fake.script(Command.UPDATE_FIRMWARE, "ACK UpdateFirmware", "ACK GetWeight 5",
+                "ACK UpdateFirmware 5", "DONE UpdateFirmware")
+    assert board.update_firmware(b"image").was_successful

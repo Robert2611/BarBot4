@@ -81,9 +81,9 @@ do_not_mutate = [
     "barbot/logic/communication/protocol_spec.py",
     "barbot/logic/communication/connection/mockup.py",
 ]
-pytest_add_cli_args_test_selection = ["barbot/test/logic/", "barbot/test/protocol/"]
+pytest_add_cli_args_test_selection = ["barbot/test/"]
 also_copy = [
-    "conftest.py", "recipe-collections/", "barbot/__init__.py", "barbot/firmware/", "barbot/gui/",
+    "conftest.py", "recipe-collections/", "ci/", "barbot/__init__.py", "barbot/firmware/", "barbot/gui/",
     "barbot/test/", "barbot/update.py", "barbot/setup.py", "barbot/logging_setup.py",
     "barbot/barbottools.py", "barbot/__main__.py",
 ]
