@@ -1,6 +1,7 @@
 # Generated from protocol/protocol.yaml by protocol/generate.py. Do not edit.
 # Every parameter limit of the spec, just inside (accepted) and just outside
 # (refused, the Pi tries three times). Other parameters use their example value.
+# Also one parameter too many and one too few for every command.
 
 - name: boundary_delay_duration_min
   description: Delay duration 1 is accepted (1..4999)
@@ -52,6 +53,34 @@
     - board: NAK Delay
   python:
     call: [do, Delay, 5000]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_delay_parameter_count_too_many
+  description: Delay with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Delay 100 1
+    - board: NAK Delay
+    - pi: Delay 100 1
+    - board: NAK Delay
+    - pi: Delay 100 1
+    - board: NAK Delay
+  python:
+    call: [do, Delay, 100, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_delay_parameter_count_too_few
+  description: Delay with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Delay
+    - board: NAK Delay
+    - pi: Delay
+    - board: NAK Delay
+    - pi: Delay
+    - board: NAK Delay
+  python:
+    call: [do, Delay]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
 - name: boundary_draft_port_min
@@ -158,6 +187,34 @@
     call: [do, Draft, 0, 400]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
+- name: boundary_draft_parameter_count_too_many
+  description: Draft with 3 parameters is refused (takes 2 parameters)
+  boundary: rejected
+  exchange:
+    - pi: Draft 0 50 1
+    - board: NAK Draft
+    - pi: Draft 0 50 1
+    - board: NAK Draft
+    - pi: Draft 0 50 1
+    - board: NAK Draft
+  python:
+    call: [do, Draft, 0, 50, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_draft_parameter_count_too_few
+  description: Draft with 1 parameter is refused (takes 2 parameters)
+  boundary: rejected
+  exchange:
+    - pi: Draft 0
+    - board: NAK Draft
+    - pi: Draft 0
+    - board: NAK Draft
+    - pi: Draft 0
+    - board: NAK Draft
+  python:
+    call: [do, Draft, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
 - name: boundary_crush_weight_min
   description: Crush weight 1 is accepted (1..399)
   boundary: accepted
@@ -208,6 +265,34 @@
     - board: NAK Crush
   python:
     call: [do, Crush, 400]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_crush_parameter_count_too_many
+  description: Crush with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Crush 30 1
+    - board: NAK Crush
+    - pi: Crush 30 1
+    - board: NAK Crush
+    - pi: Crush 30 1
+    - board: NAK Crush
+  python:
+    call: [do, Crush, 30, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_crush_parameter_count_too_few
+  description: Crush with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Crush
+    - board: NAK Crush
+    - pi: Crush
+    - board: NAK Crush
+    - pi: Crush
+    - board: NAK Crush
+  python:
+    call: [do, Crush]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
 - name: boundary_sugar_weight_min
@@ -262,6 +347,34 @@
     call: [do, Sugar, 400]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
+- name: boundary_sugar_parameter_count_too_many
+  description: Sugar with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Sugar 10 1
+    - board: NAK Sugar
+    - pi: Sugar 10 1
+    - board: NAK Sugar
+    - pi: Sugar 10 1
+    - board: NAK Sugar
+  python:
+    call: [do, Sugar, 10, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_sugar_parameter_count_too_few
+  description: Sugar with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Sugar
+    - board: NAK Sugar
+    - pi: Sugar
+    - board: NAK Sugar
+    - pi: Sugar
+    - board: NAK Sugar
+  python:
+    call: [do, Sugar]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
 - name: boundary_mix_duration_min
   description: 'Mix duration 1 is accepted (≥ 1)'
   boundary: accepted
@@ -286,6 +399,34 @@
     - board: NAK Mix
   python:
     call: [do, Mix, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_mix_parameter_count_too_many
+  description: Mix with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Mix 3 1
+    - board: NAK Mix
+    - pi: Mix 3 1
+    - board: NAK Mix
+    - pi: Mix 3 1
+    - board: NAK Mix
+  python:
+    call: [do, Mix, 3, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_mix_parameter_count_too_few
+  description: Mix with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Mix
+    - board: NAK Mix
+    - pi: Mix
+    - board: NAK Mix
+    - pi: Mix
+    - board: NAK Mix
+  python:
+    call: [do, Mix]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
 - name: boundary_clean_port_min
@@ -392,6 +533,60 @@
     call: [do, Clean, 0, 10001]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
+- name: boundary_clean_parameter_count_too_many
+  description: Clean with 3 parameters is refused (takes 2 parameters)
+  boundary: rejected
+  exchange:
+    - pi: Clean 0 1000 1
+    - board: NAK Clean
+    - pi: Clean 0 1000 1
+    - board: NAK Clean
+    - pi: Clean 0 1000 1
+    - board: NAK Clean
+  python:
+    call: [do, Clean, 0, 1000, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_clean_parameter_count_too_few
+  description: Clean with 1 parameter is refused (takes 2 parameters)
+  boundary: rejected
+  exchange:
+    - pi: Clean 0
+    - board: NAK Clean
+    - pi: Clean 0
+    - board: NAK Clean
+    - pi: Clean 0
+    - board: NAK Clean
+  python:
+    call: [do, Clean, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_straw_parameter_count_too_many
+  description: Straw with 1 parameter is refused (takes 0 parameters)
+  boundary: rejected
+  exchange:
+    - pi: Straw 1
+    - board: NAK Straw
+    - pi: Straw 1
+    - board: NAK Straw
+    - pi: Straw 1
+    - board: NAK Straw
+  python:
+    call: [do, Straw, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_home_parameter_count_too_many
+  description: Home with 1 parameter ignores the extra one (takes 0 parameters)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: Home 1
+    - board: ACK Home
+    - board: DONE Home
+  python:
+    call: [do, Home, 1]
+    result: {error: NONE, return_parameters: []}
+
 - name: boundary_update_firmware_size_min
   description: UpdateFirmware size 1 is accepted (1..1310720)
   boundary: accepted
@@ -432,6 +627,34 @@
     - board: NAK UpdateFirmware
   python:
     call: [do, UpdateFirmware, 1310721]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_update_firmware_parameter_count_too_many
+  description: UpdateFirmware with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: UpdateFirmware 1152384 1
+    - board: NAK UpdateFirmware
+    - pi: UpdateFirmware 1152384 1
+    - board: NAK UpdateFirmware
+    - pi: UpdateFirmware 1152384 1
+    - board: NAK UpdateFirmware
+  python:
+    call: [do, UpdateFirmware, 1152384, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_update_firmware_parameter_count_too_few
+  description: UpdateFirmware with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: UpdateFirmware
+    - board: NAK UpdateFirmware
+    - pi: UpdateFirmware
+    - board: NAK UpdateFirmware
+    - pi: UpdateFirmware
+    - board: NAK UpdateFirmware
+  python:
+    call: [do, UpdateFirmware]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
 - name: boundary_move_position_min
@@ -486,6 +709,34 @@
     call: [do, Move, 5000]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
+- name: boundary_move_parameter_count_too_many
+  description: Move with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Move 100 1
+    - board: NAK Move
+    - pi: Move 100 1
+    - board: NAK Move
+    - pi: Move 100 1
+    - board: NAK Move
+  python:
+    call: [do, Move, 100, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_move_parameter_count_too_few
+  description: Move with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: Move
+    - board: NAK Move
+    - pi: Move
+    - board: NAK Move
+    - pi: Move
+    - board: NAK Move
+  python:
+    call: [do, Move]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
 - name: boundary_platform_led_mode_min
   description: PlatformLED mode 0 is accepted (0..9)
   boundary: accepted
@@ -534,6 +785,34 @@
     - board: NAK PlatformLED
   python:
     call: [set, PlatformLED, 10]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_platform_led_parameter_count_too_many
+  description: PlatformLED with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: PlatformLED 2 1
+    - board: NAK PlatformLED
+    - pi: PlatformLED 2 1
+    - board: NAK PlatformLED
+    - pi: PlatformLED 2 1
+    - board: NAK PlatformLED
+  python:
+    call: [set, PlatformLED, 2, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_platform_led_parameter_count_too_few
+  description: PlatformLED with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: PlatformLED
+    - board: NAK PlatformLED
+    - pi: PlatformLED
+    - board: NAK PlatformLED
+    - pi: PlatformLED
+    - board: NAK PlatformLED
+  python:
+    call: [set, PlatformLED]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
 - name: boundary_set_speed_speed_min
@@ -586,6 +865,34 @@
     call: [set, SetSpeed, 5000]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
+- name: boundary_set_speed_parameter_count_too_many
+  description: SetSpeed with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetSpeed 200 1
+    - board: NAK SetSpeed
+    - pi: SetSpeed 200 1
+    - board: NAK SetSpeed
+    - pi: SetSpeed 200 1
+    - board: NAK SetSpeed
+  python:
+    call: [set, SetSpeed, 200, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_speed_parameter_count_too_few
+  description: SetSpeed with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetSpeed
+    - board: NAK SetSpeed
+    - pi: SetSpeed
+    - board: NAK SetSpeed
+    - pi: SetSpeed
+    - board: NAK SetSpeed
+  python:
+    call: [set, SetSpeed]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
 - name: boundary_set_accel_acceleration_min
   description: SetAccel acceleration 1 is accepted (1..4999)
   boundary: accepted
@@ -636,6 +943,34 @@
     call: [set, SetAccel, 5000]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
+- name: boundary_set_accel_parameter_count_too_many
+  description: SetAccel with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetAccel 300 1
+    - board: NAK SetAccel
+    - pi: SetAccel 300 1
+    - board: NAK SetAccel
+    - pi: SetAccel 300 1
+    - board: NAK SetAccel
+  python:
+    call: [set, SetAccel, 300, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_accel_parameter_count_too_few
+  description: SetAccel with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetAccel
+    - board: NAK SetAccel
+    - pi: SetAccel
+    - board: NAK SetAccel
+    - pi: SetAccel
+    - board: NAK SetAccel
+  python:
+    call: [set, SetAccel]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
 - name: boundary_set_balance_calibration_factor_minus_one
   description: 'SetBalanceCalibration factor -1 is accepted (not 0)'
   boundary: accepted
@@ -671,6 +1006,62 @@
   python:
     call: [set, SetBalanceCalibration, 1]
     result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_balance_calibration_parameter_count_too_many
+  description: SetBalanceCalibration with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: 'SetBalanceCalibration -1040 1'
+    - board: NAK SetBalanceCalibration
+    - pi: 'SetBalanceCalibration -1040 1'
+    - board: NAK SetBalanceCalibration
+    - pi: 'SetBalanceCalibration -1040 1'
+    - board: NAK SetBalanceCalibration
+  python:
+    call: [set, SetBalanceCalibration, -1040, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_balance_calibration_parameter_count_too_few
+  description: SetBalanceCalibration with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetBalanceCalibration
+    - board: NAK SetBalanceCalibration
+    - pi: SetBalanceCalibration
+    - board: NAK SetBalanceCalibration
+    - pi: SetBalanceCalibration
+    - board: NAK SetBalanceCalibration
+  python:
+    call: [set, SetBalanceCalibration]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_balance_offset_parameter_count_too_many
+  description: SetBalanceOffset with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: 'SetBalanceOffset -119 1'
+    - board: NAK SetBalanceOffset
+    - pi: 'SetBalanceOffset -119 1'
+    - board: NAK SetBalanceOffset
+    - pi: 'SetBalanceOffset -119 1'
+    - board: NAK SetBalanceOffset
+  python:
+    call: [set, SetBalanceOffset, -119, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_balance_offset_parameter_count_too_few
+  description: SetBalanceOffset with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetBalanceOffset
+    - board: NAK SetBalanceOffset
+    - pi: SetBalanceOffset
+    - board: NAK SetBalanceOffset
+    - pi: SetBalanceOffset
+    - board: NAK SetBalanceOffset
+  python:
+    call: [set, SetBalanceOffset]
+    result: {error: NACK_RECEIVED, return_parameters: []}
 
 - name: boundary_set_pump_power_power_min
   description: SetPumpPower power 1 is accepted (1..100)
@@ -722,6 +1113,34 @@
     call: [set, SetPumpPower, 101]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
+- name: boundary_set_pump_power_parameter_count_too_many
+  description: SetPumpPower with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetPumpPower 100 1
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower 100 1
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower 100 1
+    - board: NAK SetPumpPower
+  python:
+    call: [set, SetPumpPower, 100, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_pump_power_parameter_count_too_few
+  description: SetPumpPower with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetPumpPower
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower
+    - board: NAK SetPumpPower
+    - pi: SetPumpPower
+    - board: NAK SetPumpPower
+  python:
+    call: [set, SetPumpPower]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
 - name: boundary_set_led_mode_min
   description: SetLED mode 0 is accepted (0..9)
   boundary: accepted
@@ -770,4 +1189,32 @@
     - board: NAK SetLED
   python:
     call: [set, SetLED, 10]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_parameter_count_too_many
+  description: SetLED with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetLED 3 1
+    - board: NAK SetLED
+    - pi: SetLED 3 1
+    - board: NAK SetLED
+    - pi: SetLED 3 1
+    - board: NAK SetLED
+  python:
+    call: [set, SetLED, 3, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_parameter_count_too_few
+  description: SetLED with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetLED
+    - board: NAK SetLED
+    - pi: SetLED
+    - board: NAK SetLED
+    - pi: SetLED
+    - board: NAK SetLED
+  python:
+    call: [set, SetLED]
     result: {error: NACK_RECEIVED, return_parameters: []}

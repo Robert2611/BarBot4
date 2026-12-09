@@ -408,6 +408,49 @@ def boundary_cases(spec: dict) -> List[dict]:
                 case["python"] = {"call": [command["type"], name] + arguments,
                                   "result": {"error": error, "return_parameters": []}}
                 cases.append(case)
+        cases += parameter_count_cases(command)
+    return cases
+
+
+def _parameters_text(count: int) -> str:
+    return "1 parameter" if count == 1 else f"{count} parameters"
+
+
+def parameter_count_cases(command: dict) -> List[dict]:
+    """One parameter too many and one too few (B-032): refused where the firmware
+    checks the count. Where it doesn't (Home, the Get commands), an extra
+    parameter is ignored; only Home gets a generated case for that, a Get's
+    answer depends on the stubbed hardware (see get_weight_ignores_parameters)."""
+    name = command["name"]
+    examples = [parameter["example"] for parameter in command["parameters"]]
+    variants = [("too_many", examples + [1])]
+    if examples:
+        variants.append(("too_few", examples[:-1]))
+    cases = []
+    for label, arguments in variants:
+        line = " ".join([name] + [str(argument) for argument in arguments])
+        count = len(command["parameters"])
+        case = {
+            "name": f"boundary_{snake(name)}_parameter_count_{label}",
+            "description": f"{name} with {_parameters_text(len(arguments))} "
+                           f"{'is refused' if checks_parameter_count(command) else 'ignores the extra one'}"
+                           f" (takes {_parameters_text(count)})",
+        }
+        if checks_parameter_count(command):
+            case["boundary"] = "rejected"
+            case["exchange"] = [step for _ in range(PI_TRIES_ON_NAK)
+                                for step in ({"pi": line}, {"board": f"NAK {name}"})]
+            error = "NACK_RECEIVED"
+        elif command["type"] == "do" and label == "too_many":
+            case["boundary"] = "accepted"
+            case["firmware"] = {"outcome": "done"}
+            case["exchange"] = [{"pi": line}, {"board": f"ACK {name}"}, {"board": f"DONE {name}"}]
+            error = "NONE"
+        else:
+            continue
+        case["python"] = {"call": [command["type"], name] + arguments,
+                          "result": {"error": error, "return_parameters": []}}
+        cases.append(case)
     return cases
 
 
@@ -439,6 +482,7 @@ def render_boundaries(spec: dict) -> str:
     out = [f"# {DO_NOT_EDIT}",
            "# Every parameter limit of the spec, just inside (accepted) and just outside",
            "# (refused, the Pi tries three times). Other parameters use their example value.",
+           "# Also one parameter too many and one too few for every command.",
            ]
     for case in boundary_cases(spec):
         out += ["",

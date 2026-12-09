@@ -18,6 +18,26 @@ HOLD = "<hold>"
 _HOLD_SECONDS = 0.001
 
 
+def _accepted_by_the_firmware(line_items: list[str]) -> bool:
+    """Whether the firmware accepts a command's parameters, from the protocol
+    spec: their count (where it checks it) and each value's range. Like the
+    firmware's atoi, a parameter that isn't a number counts as 0."""
+    spec = COMMANDS.get(line_items[0])
+    if spec is None:
+        return True
+    parameters = line_items[1:]
+    if spec.checks_parameter_count and len(parameters) != len(spec.parameters):
+        return False
+    for parameter, text in zip(spec.parameters, parameters):
+        try:
+            value = int(text)
+        except ValueError:
+            value = 0
+        if not parameter.accepts(value):
+            return False
+    return True
+
+
 class RealClock:
     """Wall-clock time, so the mockup answers as slowly as the real mainboard."""
 
@@ -83,6 +103,9 @@ class MainboardConnectionMockup(MainboardConnection):
         # every command of the protocol spec: [type, parameter count]
         self.commands = {name: [spec.type.upper(), len(spec.parameters)] for name, spec in COMMANDS.items()}
         self.commands[ABORT] = ["DO", 0]
+        # lines refused like the firmware does (wrong parameter count or a value
+        # outside the spec's range, B-032): a test sees here that the Pi sent one
+        self.refused_lines: list[str] = []
         # UpdateFirmware (B-038): every raw byte sent, the image of the last
         # successful update, and the GetFirmwareVersion value the board reports
         # after restarting into it (None: unchanged)
@@ -254,17 +277,20 @@ class MainboardConnectionMockup(MainboardConnection):
         line_items = line.split(" ")
         self._current_command = line_items[0]
         self._last_received_time = self.clock.time()
-        assert self._current_command in self.commands
+        assert self._current_command in self.commands, f"unknown command {self._current_command}"
         self._command_history.append(self._current_command)
-        self._current_command_type, expected_parameter_count = self.commands[self._current_command]
-        assert len(line_items) == expected_parameter_count + 1
+        self._current_command_type = self.commands[self._current_command][0]
         self._was_ack_sent = False
-        if self._current_command == Command.UPDATE_FIRMWARE:
-            self._update_size = int(line_items[1])
-            self._update_received = bytearray()
-            self._update_acks.clear()
-            self._update_acknowledged = 0
         script = self._scripts.get(self._current_command)
         if script:
             self._scripted_lines = deque(script.popleft())
             self._current_command = None
+        elif not _accepted_by_the_firmware(line_items):
+            self.refused_lines.append(line)
+            self._scripted_lines = deque([f"NAK {self._current_command}"])
+            self._current_command = None
+        elif self._current_command == Command.UPDATE_FIRMWARE:
+            self._update_size = int(line_items[1])
+            self._update_received = bytearray()
+            self._update_acks.clear()
+            self._update_acknowledged = 0

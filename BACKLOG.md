@@ -24,7 +24,7 @@ possible. Decisions:
   codes in the spec, and are never renumbered.
 
 Work order (changed 2026-11-30, so the tests don't wait for the spec):
-B-032 → B-023. B-017 (the spec) is done.
+B-032 → B-023. B-017 (the spec) and B-032 are done.
 B-028 needs the real machine and is done whenever it is available (before
 flashing a release with B-010, B-026 or B-030).
 
@@ -54,23 +54,6 @@ crusher, and a normal drink still mixes.
 **Done when:** the hardware run is documented in `raspberry/CLAUDE.md`, has passed once on the user's machine against v4.6.0, and the manual check above has been done for the first release with B-010/B-026.
 
 **Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-030. On 2026-11-30 `crush_cover_open` passed as well (cover opened by hand, `BARBOT_HARDWARE_SETUP=crusher_cover_open`). `straw_empty` can't happen on the machine: the straw board has no empty detection. `commands_ignored_during_startup` has an opt-in test but hasn't passed yet: Windows took about 15 s to reconnect after a power cycle, and homing from the far end lasts about 10 s; the first ignored `Draft` was seen just before homing ended. On 2026-12-05 it passed against firmware built from `master` at 306f56d (with B-010, B-026 and B-030), once with a glass and once without; `mix_success` passed as well, which closed B-030. Open: the manual check for the first release with B-010/B-026/B-030, and one run on the Pi to try the RFCOMM transport.
-
-## B-032: Fake mainboard built from the protocol spec
-**Area:** raspberry tests, protocol · **Priority:** medium · **After:** B-017, B-018
-
-The spec-driven part split off from B-018. Build the fake mainboard's command
-table (commands, parameter counts and ranges, error codes) from the spec, and
-generate per-command cases from it: valid, boundary and invalid values, wrong
-parameter counts.
-
-**Done when:** every command and every error code from the spec has at least one test through the state machine, and `mockup.py`'s hand-written `commands` table is gone.
-
-**Status (2026-12-01):** B-017 already builds `mockup.py`'s `commands` table
-from the generated `COMMANDS`, and generates the boundary cases
-(`protocol/transcripts/boundaries.yaml`) that both replays run. Open: cases
-through the state machine for every command and error code, and wrong
-parameter counts (the spec's `checks_parameter_count` says where the firmware
-ignores them).
 
 ## B-037: Check the release action's Node.js runtime at the next release
 **Area:** CI · **Priority:** low

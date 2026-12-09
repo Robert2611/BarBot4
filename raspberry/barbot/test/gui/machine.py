@@ -120,6 +120,8 @@ class Machine:
         self.bot.abort()
         self.bot.abort_mixing()  # releases a held command
         self.thread.join(5)
+        # the fake refuses what the firmware would (B-032): the app never should
+        assert not self.fake.refused_lines, f"the mainboard refused {self.fake.refused_lines}"
         # nothing to record once stopped: messages the bot sent while stopping arrive later
         self.window._message_trigger.disconnect(self._record_screen)
         self.window._show_message_trigger.disconnect(self.splashes.append)
