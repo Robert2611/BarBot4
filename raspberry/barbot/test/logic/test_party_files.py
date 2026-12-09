@@ -134,3 +134,93 @@ def test_statistics_add_up_orders_by_recipe_hour_and_ingredient():
     assert statistics.ingredients_amount == {gin.name: 11}
     assert statistics.cocktails_by_time == {
         datetime(2026, 5, 1, 20): 2, datetime(2026, 5, 1, 21): 1, datetime(2026, 5, 2, 20): 1}
+
+
+# --- limits and skipped files (found by mutation testing, B-048) ---------------
+
+NOW = datetime(2030, 6, 1, 20, 0, 0)
+
+
+@pytest.fixture(name="fixed_now")
+def fixture_fixed_now(monkeypatch):
+    class FixedNow(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+
+    monkeypatch.setattr(party, "datetime", FixedNow)
+
+
+def recipes_of(parties):
+    return [[order.recipe for order in p.orders] for p in parties]
+
+
+def test_an_orders_file_exactly_a_year_old_counts(orders_dir, fixed_now):
+    write_orders(orders_dir, NOW - party.STATISTICS_MAX_DISTANCE - timedelta(seconds=1), GOOD_ORDER)
+    write_orders(orders_dir, NOW - party.STATISTICS_MAX_DISTANCE, GOOD_ORDER.replace("Mojito", "Gimlet"))
+    assert recipes_of(PartyCollection._get_parties()) == [["Gimlet"]]
+
+
+def test_a_party_lasts_exactly_its_maximum_duration(orders_dir, fixed_now):
+    start = NOW - timedelta(days=10)
+    write_orders(orders_dir, start, GOOD_ORDER.replace("Mojito", "First"))
+    write_orders(orders_dir, start + party.PARTY_MAX_DURATION, GOOD_ORDER.replace("Mojito", "Last"))
+    write_orders(orders_dir, start + party.PARTY_MAX_DURATION + timedelta(seconds=1),
+                 GOOD_ORDER.replace("Mojito", "Next"))
+    assert recipes_of(PartyCollection._get_parties()) == [["First", "Last"], ["Next"]]
+
+
+@pytest.mark.parametrize("first", ["empty", "unreadable", "wrong_extension", "wrong_prefix", "bad_date", "old"])
+def test_a_skipped_orders_file_does_not_end_the_search(orders_dir, fixed_now, first):
+    """The files are read in name order; a skipped one must not stop the rest"""
+    early = NOW - timedelta(days=2)
+    name = early.strftime("orders %Y-%m-%d %H-%M-%S.yaml")
+    if first == "empty":
+        (orders_dir / name).write_text("", encoding="utf-8")
+    elif first == "unreadable":
+        (orders_dir / name).write_text("- recipe: [\n", encoding="utf-8")
+    elif first == "wrong_extension":
+        (orders_dir / name.replace(".yaml", ".txt")).write_text(GOOD_ORDER, encoding="utf-8")
+    elif first == "wrong_prefix":
+        (orders_dir / ("a" + name)).write_text(GOOD_ORDER, encoding="utf-8")
+    elif first == "bad_date":
+        (orders_dir / "orders 0000.yaml").write_text(GOOD_ORDER, encoding="utf-8")
+    else:
+        write_orders(orders_dir, NOW - timedelta(weeks=60), GOOD_ORDER.replace("Mojito", "Old"))
+    write_orders(orders_dir, NOW - timedelta(days=1), GOOD_ORDER)
+    assert recipes_of(PartyCollection._get_parties()) == [["Mojito"]]
+
+
+def write_party(folder, start, count):
+    for minute in range(count):
+        write_orders(folder, start + timedelta(minutes=minute), GOOD_ORDER)
+
+
+@pytest.mark.parametrize("count, kept", [(party.PARTY_MIN_ORDER_COUNT - 1, False), (party.PARTY_MIN_ORDER_COUNT, True)])
+def test_a_party_needs_its_minimum_of_orders(orders_dir, fixed_now, count, kept):
+    write_party(orders_dir, NOW - timedelta(days=5), count)
+    collection = PartyCollection()
+    # an old party never is the current one: a new one starts
+    assert [len(p.orders) for p in collection] == ([count, 0] if kept else [0])
+    assert collection.current_party.orders == []
+
+
+@pytest.mark.parametrize("age, current", [
+    (party.PARTY_MAX_DURATION, True),
+    (party.PARTY_MAX_DURATION + timedelta(seconds=1), False),
+])
+def test_the_last_party_goes_on_up_to_its_maximum_duration(orders_dir, fixed_now, age, current):
+    write_party(orders_dir, NOW - age, party.PARTY_MIN_ORDER_COUNT)
+    collection = PartyCollection()
+    assert len(collection.current_party.orders) == (party.PARTY_MIN_ORDER_COUNT if current else 0)
+    assert len(collection) == (1 if current else 2)
+
+
+@pytest.mark.parametrize("data", [
+    {"recipe": "Mojito", "date": NOW, "items": {}},
+    {"recipe": "Mojito", "date": NOW, "items": "gin"},
+])
+def test_an_order_needs_a_list_of_items(data):
+    from barbot.logic.recipes.order import get_order_from_json
+    with pytest.raises(ValueError):
+        get_order_from_json(data)

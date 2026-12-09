@@ -355,3 +355,190 @@ def test_the_filter_checks_every_recipe(dirs):
         return [r.name for r in collection.get_filtered(ports, config, recipe_filter)]
     assert names(show_alcoholic=False) == ["Saft 1", "Saft 2"]
     assert names(show_non_acloholic=False) == ["Gin 1", "Gin 2"]
+
+
+# --- found by mutation testing (B-048) -------------------------------------------
+
+def test_replace_refuses_the_name_of_a_fixed_recipe(dirs):
+    """Taken by a recipe in the list, though no file in the recipes folder has it"""
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    fixed = make_recipe("Klassiker")
+    fixed.is_fixed = True
+    collection._recipes.append(fixed)
+    original = next(r for r in collection._recipes if r.name == "Alt")
+    edited = original.copy()
+    edited.name = "Klassiker"
+    assert not collection.replace(original, edited)
+    assert files(dirs["recipes"]) == ["Alt.yaml"]
+
+
+def test_replace_refuses_the_name_of_a_file_not_in_the_list(dirs):
+    """A file in the recipes folder that isn't loaded (e.g. invalid) is not overwritten"""
+    (dirs["recipes"] / "Kaputt.yaml").write_text("nicht: gültig\n", encoding="utf-8")
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.name = "Kaputt"
+    assert not collection.replace(original, edited)
+    assert (dirs["recipes"] / "Kaputt.yaml").read_text(encoding="utf-8") == "nicht: gültig\n"
+
+
+def test_replace_saves_next_to_the_recipes_and_cleans_up(dirs, monkeypatch):
+    """The edited recipe is saved into a folder inside the recipes folder (so the
+    swap is a rename on the same drive), and that folder is gone afterwards"""
+    collection = RecipeCollection()
+    collection.add(make_recipe("Mojito"))
+    original = collection._recipes[0]
+    edited = original.copy()
+    folders = []
+    save = Recipe.save
+
+    def recording_save(self, folder=None):
+        folders.append(folder)
+        return save(self, folder)
+    monkeypatch.setattr(Recipe, "save", recording_save)
+    assert collection.replace(original, edited)
+    assert len(folders) == 1
+    assert os.path.dirname(folders[0]) == str(dirs["recipes"])
+    assert not os.path.exists(folders[0])
+    assert files(dirs["recipes"]) == ["Mojito.yaml"]
+
+
+def test_a_failed_swap_leaves_no_copy_and_no_folder_behind(dirs, monkeypatch):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Mojito", 4))
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.name = "Neu"
+
+    def fail(*_args):
+        raise OSError("disk gone")
+    monkeypatch.setattr(recipe_collection.os, "replace", fail)
+    assert not collection.replace(original, edited)
+    assert files(dirs["old"]) == []
+    assert files(dirs["recipes"]) == ["Mojito.yaml"]
+
+
+def test_load_reads_every_file_after_one_it_skips(dirs, monkeypatch):
+    """Files that aren't recipes are skipped, the rest is still read"""
+    for folder in (dirs["recipes"], dirs["fixed"]):
+        (folder / "notes.txt").write_text("keine Rezepte\n", encoding="utf-8")
+    make_recipe("Eigenes").save(str(dirs["recipes"]))
+    make_recipe("Fest").save(str(dirs["fixed"]))
+    listdir = os.listdir
+    # the skipped file comes first, whatever order the drive gives
+    monkeypatch.setattr(recipe_collection.os, "listdir",
+                        lambda folder: sorted(listdir(folder), key=lambda name: name.endswith(".yaml")))
+    collection = RecipeCollection()
+    collection.load()
+    assert sorted((r.name, r.is_fixed) for r in collection._recipes) == [("Eigenes", False), ("Fest", True)]
+
+
+def test_only_available_recipes_are_listed_whatever_their_order(dirs):
+    collection = RecipeCollection()
+    juice = get_ingredient_by_identifier("saft zitrone")
+    for day, name, ingredient in [(1, "Gin 1", None), (2, "Saft", juice), (3, "Gin 2", None)]:
+        recipe = make_recipe(name)
+        if ingredient is not None:
+            recipe.items = [RecipeItem(ingredient, 4)]
+        recipe.created = datetime(2026, 1, day)
+        collection._recipes.append(recipe)
+    ports, config = PortConfiguration(load_on_init=False), BarBotConfig(load_on_init=False)
+    ports.update({0: get_ingredient_by_identifier("gin")})
+    recipe_filter = RecipeFilter(only_available=True)
+    for order in (collection._recipes[:], collection._recipes[::-1]):
+        collection._recipes = order
+        assert [r.name for r in collection.get_filtered(ports, config, recipe_filter)] == ["Gin 1", "Gin 2"]
+
+
+def test_a_recipe_is_available_only_with_every_ingredient():
+    gin = get_ingredient_by_identifier("gin")
+    juice = get_ingredient_by_identifier("saft zitrone")
+    ports, config = PortConfiguration(load_on_init=False), BarBotConfig(load_on_init=False)
+    ports.update({0: gin})
+    recipe = make_recipe("Hey")
+    assert recipe.is_available(ports, config)
+    for items in ([gin, juice], [juice, gin]):
+        recipe.items = [RecipeItem(ingredient, 4) for ingredient in items]
+        assert not recipe.is_available(ports, config)
+    recipe.items = []
+    assert recipe.is_available(ports, config)
+
+
+def test_replace_refuses_a_name_without_usable_characters(dirs):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.name = "?!"
+    assert collection.replace(original, edited) is False
+    assert files(dirs["recipes"]) == ["Alt.yaml"]
+
+
+def test_replace_remembers_the_new_file(dirs):
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    original = collection._recipes[0]
+    edited = original.copy()
+    edited.name = "Neu"
+    assert collection.replace(original, edited)
+    assert edited.filename == "Neu.yaml"
+
+
+def test_replace_finds_the_file_of_a_recipe_by_its_name(dirs):
+    """A recipe that doesn't know its file (filename None) uses its name's file"""
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    original = collection._recipes[0]
+    original.filename = None
+    edited = original.copy()
+    edited.name = "Neu"
+    assert collection.replace(original, edited)
+    assert files(dirs["recipes"]) == ["Neu.yaml"]
+    assert files(dirs["old"]) == ["Alt_001.yaml"]
+
+
+def test_a_failed_swap_without_an_original_file(dirs, monkeypatch):
+    """The original's file was removed by hand: nothing to archive, nothing to clean up"""
+    collection = RecipeCollection()
+    collection.add(make_recipe("Alt"))
+    original = collection._recipes[0]
+    os.remove(dirs["recipes"] / "Alt.yaml")
+    edited = original.copy()
+
+    def fail(*_args):
+        raise OSError("disk gone")
+    monkeypatch.setattr(recipe_collection.os, "replace", fail)
+    assert collection.replace(original, edited) is False
+    assert files(dirs["recipes"]) == []
+    assert files(dirs["old"]) == []
+
+
+def test_add_fails_when_saving_fails(dirs, monkeypatch):
+    collection = RecipeCollection()
+    monkeypatch.setattr(Recipe, "save", lambda self, folder=None: False)
+    assert collection.add(make_recipe("Neu")) is False
+    assert collection._recipes == []
+
+
+def test_equal_recipes():
+    gin = get_ingredient_by_identifier("gin")
+    stir = get_ingredient_by_identifier("ruehren")
+    recipe = make_recipe("Hey")
+    recipe.items = [RecipeItem(stir, 5), RecipeItem(gin, 4)]
+    other = recipe.copy()
+    assert recipe.equal_to(other)
+    # the stirring time doesn't count
+    other.items[0] = RecipeItem(stir, 9)
+    assert recipe.equal_to(other)
+    # but what comes after it does
+    other.items[1] = RecipeItem(gin, 5)
+    assert not recipe.equal_to(other)
+    other.items[1] = RecipeItem(get_ingredient_by_identifier("saft zitrone"), 4)
+    assert not recipe.equal_to(other)
+    other.items[1] = RecipeItem(gin, 4)
+    other.items.append(RecipeItem(gin, 1))
+    assert not recipe.equal_to(other)
+    assert not other.equal_to(recipe)

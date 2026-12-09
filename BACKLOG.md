@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-048 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-049 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -46,16 +46,6 @@ crusher, and a normal drink still mixes.
 **Done when:** the hardware run is documented in `raspberry/CLAUDE.md`, has passed once on the user's machine against v4.6.0, and the manual check above has been done for the first release with B-010/B-026.
 
 **Status (2026-11-29):** the replay exists (`raspberry/barbot/test/hardware/`, documented in `raspberry/CLAUDE.md`) and passed on the user's machine against v4.6.0, over Bluetooth from WSL (COM port relay). With and without a glass, every case that can run on a dry machine matched, except `mix_success`, which found B-030. On 2026-11-30 `crush_cover_open` passed as well (cover opened by hand, `BARBOT_HARDWARE_SETUP=crusher_cover_open`). `straw_empty` can't happen on the machine: the straw board has no empty detection. `commands_ignored_during_startup` has an opt-in test but hasn't passed yet: Windows took about 15 s to reconnect after a power cycle, and homing from the far end lasts about 10 s; the first ignored `Draft` was seen just before homing ended. On 2026-12-05 it passed against firmware built from `master` at 306f56d (with B-010, B-026 and B-030), once with a glass and once without; `mix_success` passed as well, which closed B-030. Open: the manual check for the first release with B-010/B-026/B-030, and one run on the Pi to try the RFCOMM transport.
-
-## B-037: Check the release action's Node.js runtime at the next release
-**Area:** CI · **Priority:** low
-
-Split off from B-033. `.github/workflows/raspberry_archive.yml` uses
-`ncipollo/release-action@v1`. It only runs on a tag, so it hasn't been seen
-since the Node.js 20 deprecation, and it isn't clear whether its current v1
-release runs on Node.js 24.
-
-**Done when:** the next release run shows no Node.js 20 warning for it, or the action is moved to a version that runs on Node.js 24.
 
 ## B-038: Update the mainboard firmware over Bluetooth (OTA)
 **Area:** firmware, raspberry · **Priority:** medium
@@ -228,26 +218,3 @@ the app doesn't restart. The System screen offers "Vorherige Version <x>
 wiederherstellen", the CLI `barbot-update --previous`. Tested with
 `test_update.py`, `test_software_update.py` and `test_start_check.py`. Still
 open for "Done when": an update in both directions on the Pi.
-
-## B-048: Mutation survivors left after the first run (B-023)
-**Area:** raspberry tests · **Priority:** low
-
-The first mutmut run with the whole suite (B-023, 2026-12-09) left these survivors without a test. Each one is a change in `barbot/logic/` that no test notices (`mutmut show <name>` after a run):
-
-- **Firmware update state:** `FirmwareUpdateState._install` (the progress formula, `sent * 100 // total`), `_reconnect` (the deadline compare, connecting with the configured MAC address, `return False` at the timeout), and `update` resetting `firmware_to_install` and `mixing_progress`.
-- **Startup and the run loop:** `StartupState._parse_connected_boards` (no answer means no boards), `_update_connected_boards_list`, `BarBot.run` clearing `_should_reconnect`, `BarBot.get_weight` with an answer without a value, and `_transition_to_state` (`break` → `return`).
-- **Waiting for the user:** `_wait_for_user_input` and `_ask_for_straw_retry` returning `False` on abort, `_wait_for_glass` blinking the platform LED, `_get_remaining_ice_amount` without a value, and `CrushingState.__init__`.
-- **Recipe files:** `RecipeCollection.replace` (the name check `or` → `and`, the staging folder inside the recipes folder, removing the archive and the staging folder after a failure), `add` passing `ignore=recipe`, `load` skipping files (`continue` → `break`), `_fix_date_format_in_file` (`count=1`), `Recipe.equal_to` and `Recipe.is_available`.
-- **Mixing:** the abort checks inside the ice and straw loops of `MixingState.update` (`break` → `return` skips `Move 0`), the straw retry answer, and the delays in `update` and `_finish_mixing` (1 s and 4 s).
-- **Recipe list:** `get_filtered` with `only_available` skipping the rest of the list (`continue` → `break`).
-- **Parties:** the boundaries in `PartyCollection.__init__` and `_get_parties` (`PARTY_MAX_DURATION`, `PARTY_MIN_ORDER_COUNT`, `STATISTICS_MAX_DISTANCE`, `<` against `<=`), skipping an empty or unreadable orders file (`continue` → `break`), and `get_order_from_json` (`or` → `and`).
-
-Not worth a test (equivalent, or behaviour nobody uses):
-- log message text and arguments, `encoding="utf-8"` and `"utf-8-sig"` (Python's default on the Pi, and PyYAML drops a BOM by itself), `default_flow_style` for flat mappings, start values that are always overwritten.
-- `Ingredient.density`: every density is `DENSITY_WATER` (1), so `amount * density` and `amount / density` are the same. Real densities would make the drafted weights right for sirups; until then the code does nothing.
-- `Mainboard.get(command, *parameters)`: no caller passes parameters. `_read_firmware_commit`'s `or` → `and` and `read_firmware_version`'s `> 0` → `>= 0`: `get()` never returns success without a value.
-- `IdleState.update`'s check of the `IsIdle` answer only logs a warning.
-- `BarBotConfig._limit_to_firmware_ranges`' check for a value that isn't a number: `load()` already replaced it with the default. `get_ingredient_list`'s `continue` → `break`: stirring and sugar come last in the ingredient list.
-- `get_filtered` without a filter uses `self.filter`, so its `recipe_filter is not None` checks never see `None`.
-
-**Done when:** each survivor above has a test that kills it, or is listed here as equivalent with the reason.
