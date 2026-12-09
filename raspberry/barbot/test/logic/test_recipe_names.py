@@ -324,3 +324,34 @@ def test_a_recipe_that_cannot_be_written_is_not_saved(tmp_path):
     assert recipe.filename is None
     assert recipe.save(str(tmp_path)) is True
     assert recipe.filename == "Hey.yaml"
+
+
+def test_a_name_without_usable_characters_is_not_saved(tmp_path):
+    recipe = make_recipe("?!")
+    assert recipe.save(str(tmp_path)) is False
+    assert files(tmp_path) == []
+
+
+def test_a_recipe_is_saved_in_the_recipes_folder_by_default(tmp_path, monkeypatch):
+    from barbot.logic.config import directories
+    monkeypatch.setattr(directories, "recipes_directory", str(tmp_path))
+    assert make_recipe("Hey").save() is True
+    assert files(tmp_path) == ["Hey.yaml"]
+
+
+def test_the_filter_checks_every_recipe(dirs):
+    collection = RecipeCollection()
+    juice = get_ingredient_by_identifier("saft zitrone")
+    for day, name, ingredient in [(1, "Gin 1", None), (2, "Saft 1", juice), (3, "Gin 2", None), (4, "Saft 2", juice)]:
+        recipe = make_recipe(name)
+        if ingredient is not None:
+            recipe.items = [RecipeItem(ingredient, 4)]
+        recipe.created = datetime(2026, 1, day)
+        collection._recipes.append(recipe)
+    ports, config = PortConfiguration(load_on_init=False), BarBotConfig(load_on_init=False)
+
+    def names(**options):
+        recipe_filter = RecipeFilter(only_available=False, **options)
+        return [r.name for r in collection.get_filtered(ports, config, recipe_filter)]
+    assert names(show_alcoholic=False) == ["Saft 1", "Saft 2"]
+    assert names(show_non_acloholic=False) == ["Gin 1", "Gin 2"]

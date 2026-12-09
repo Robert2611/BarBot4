@@ -287,3 +287,15 @@ def test_is_idle_is_not_logged_as_sent(fake, board, caplog):
         board.get(Command.HAS_GLAS)
     sent_logs = [r.getMessage() for r in caplog.records if r.getMessage().startswith("->")]
     assert sent_logs == [f"-> '{Command.HAS_GLAS}'"]
+
+
+def test_idle_answers_in_a_row_are_logged_once(fake, board, caplog):
+    fake.set_result_for_getter(Command.IS_IDLE, 1)
+    with caplog.at_level(logging.DEBUG):
+        for _ in range(3):
+            board.get(Command.IS_IDLE)
+        board.get(Command.HAS_GLAS)
+    received = [r.getMessage() for r in caplog.records if r.getMessage().startswith("<-")]
+    assert received[0] == f"<- 'ACK {Command.IS_IDLE} 1'"
+    assert received[1].startswith(f"<- 'ACK {Command.HAS_GLAS}")
+    assert len(received) == 2

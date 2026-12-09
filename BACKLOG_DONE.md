@@ -3,6 +3,23 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-023: Occasional mutation testing
+**Area:** raspberry tests · **Priority:** low · **Closed:** 2026-12-09 in PR #52
+
+Run a mutation testing tool (for example `mutmut`) on `logic/` from time to time
+to find code where tests pass even when it's changed, i.e. weak assertions.
+
+**Done when:** there's a documented command to run it, and one run's surviving mutants have been reviewed and turned into tests or backlog items.
+
+**Resolution:** `mutmut` is set up in `[tool.mutmut]` (`raspberry/pyproject.toml`) and documented in `raspberry/CLAUDE.md` ("Mutation testing"). It mutates `barbot/logic/` and runs the whole suite. `conftest.py` and the tests that look for the repository root were made to work in mutmut's copy and in its forked children, and the busy view's abort button got its own slot (a Qt signal passed `checked` to the wrapped `abort_mixing`). The first full run made 2827 mutants: 1613 killed, 791 survived, 230 not reached by any test, 176 suspicious, 17 timeouts or crashes. About half the survivors were log text. New tests now kill 111 of them:
+- the mainboard's limits for unexpected lines and unknown answers, the logging of idle heartbeats, `FirmwareVersion` with equal versions, and a commit of 1
+- the Bluetooth connection: losing the connection, `disconnect()`, a heartbeat before an incomplete line, bytes that aren't UTF-8, a line of exactly `MAX_LINE_LENGTH`
+- config limits field by field, `save()` that can't write, the ports file, and `get_ingredient_list`'s filters
+- the commands of a whole drink in order (`test_mixing_sequence.py`: LEDs, pump power for sirup, `Move 0`, progress), an abort between ingredients, and the pacing of the idle state and of delays
+- party statistics, the newest recipe first, `Recipe.copy()` and `save()`
+
+The ones left without a test are B-048, with the ones that are equivalent and why. The review also removed a duplicated line in `Recipe.copy()`.
+
 ## B-042: The mainboard reports the commit it was built from
 **Area:** firmware, raspberry · **Priority:** low · **Closed:** 2026-12-09 in PR #50
 

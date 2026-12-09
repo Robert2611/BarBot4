@@ -92,7 +92,7 @@ class SlowBoardTime(RecordingTime):
 
     def __init__(self, answer_time):
         super().__init__()
-        self.now = 1000.0
+        self.now = 1024.0
         self.answer_time = answer_time
 
 
@@ -105,9 +105,14 @@ def slow_is_idle(machine, clock):
     machine.board.get = timed_get
 
 
-@pytest.mark.parametrize("answer_time, pause", [(0.03, 0.07), (0.1, None), (0.2, None)])
+# binary fractions, so "exactly the minimum" is exact
+MIN_IDLE = 0.125
+
+
+@pytest.mark.parametrize("answer_time, pause", [(0.03125, 0.09375), (MIN_IDLE, None), (0.25, None)])
 def test_idle_fills_up_to_the_minimum_idle_time(monkeypatch, answer_time, pause):
     from barbot.logic.core import states
+    monkeypatch.setattr(states, "MIN_IDLE_TIME_SEC", MIN_IDLE)
     clock = SlowBoardTime(answer_time)
     monkeypatch.setattr(states, "time", clock)
     machine = Machine()
@@ -117,16 +122,29 @@ def test_idle_fills_up_to_the_minimum_idle_time(monkeypatch, answer_time, pause)
     slow_is_idle(machine, clock)
     idle = states.IdleState(machine.state._config, machine.state._ports, machine.board, machine.context)
     assert idle.update() is None
-    assert clock.sleeps == ([] if pause is None else [pytest.approx(pause)])
+    assert clock.sleeps == ([] if pause is None else [pause])
 
 
 def test_a_delay_keeps_asking_the_board(monkeypatch):
     from barbot.logic.core import states
-    clock = SlowBoardTime(0.03)
+    monkeypatch.setattr(states, "MIN_IDLE_TIME_SEC", MIN_IDLE)
+    clock = SlowBoardTime(0.03125)
     monkeypatch.setattr(states, "time", clock)
     machine = Machine()
     slow_is_idle(machine, clock)
     machine.state._delay_and_keep_communicating(1)
-    # 0.03 s for the answer, 0.07 s pause: ten rounds in one second
-    assert len(machine.sent("IsIdle")) == 10
-    assert clock.sleeps == [pytest.approx(0.07)] * 10
+    # each round takes exactly the minimum: eight rounds in one second
+    assert len(machine.sent("IsIdle")) == 8
+    assert clock.sleeps == [0.09375] * 8
+
+
+def test_a_delay_does_not_pause_after_a_slow_answer(monkeypatch):
+    from barbot.logic.core import states
+    monkeypatch.setattr(states, "MIN_IDLE_TIME_SEC", MIN_IDLE)
+    clock = SlowBoardTime(MIN_IDLE)
+    monkeypatch.setattr(states, "time", clock)
+    machine = Machine()
+    slow_is_idle(machine, clock)
+    machine.state._delay_and_keep_communicating(0.5)
+    assert len(machine.sent("IsIdle")) == 4
+    assert clock.sleeps == []
