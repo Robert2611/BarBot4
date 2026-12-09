@@ -202,7 +202,7 @@ assets (`barbot/gui/asset/`), which setuptools-scm now includes.
 
 **Done when:** the release workflow publishes the wheel with the firmware, the dev prerelease can be built from `master` by hand, `install.sh` installs a release, a dev build and an editable checkout, the admin screen shows the real version, and a release and a dev build have been installed once on the Pi.
 
-**Status (2026-12-08):** implemented: setuptools-scm, `barbot/firmware/` (`bundled_firmware()`), `ci/build_wheel.py` (also run by CI on every PR), the workflow's dev prerelease, `install.sh --dev` with a fallback to the source install for releases without a wheel. Checked here: the workflow's own steps for a release (simulated tag `v4.8.0`) and a dev build, installing and switching wheels with pip, and `install.sh`'s release parsing against the GitHub API. Open: the first dev build in GitHub Actions, and installing a release and a dev build on the Pi.
+**Status (2026-12-08):** implemented: setuptools-scm, `barbot/firmware/` (`bundled_firmware()`), `ci/build_wheel.py` (also run by CI on every PR), the workflow's dev prerelease, `install.sh --dev` with a fallback to the source install for releases without a wheel. Checked here: the workflow's own steps for a release (simulated tag `v4.8.0`) and a dev build, installing and switching wheels with pip, and `install.sh`'s release parsing against the GitHub API. On 2026-12-08 the first dev build ran in GitHub Actions (`4.6.1.dev111`), and the user installed it on the Pi with `install.sh --dev`. Open: installing a release on the Pi. No release has a wheel yet (v4.6.0 predates B-040), so this waits for the next release tag.
 
 ## B-039: Firmware updates for the extension boards over I2C
 **Area:** firmware · **Priority:** low
