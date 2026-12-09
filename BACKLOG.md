@@ -288,25 +288,10 @@ in both directions has been run once on the Pi.
 (`barbot-update [--dev] [--check]`) and the "Software-Update" part of the
 System screen, which checks both channels and installs the chosen one in the
 background, runs `barbot-setup` and restarts. Tested with `test_update.py` and
-`test_software_update.py`. Open: an update in both directions on the Pi, and
-step 4. While writing the GUI tests, the full suite started to segfault: the
+`test_software_update.py`. Since B-047 an unexpected error in the check or
+the install shows "Unerwarteter Fehler" instead of leaving the screen waiting
+(the review's nit in PR #44). Open: an update in both directions on the Pi,
+and step 4. While writing the GUI tests, the full suite started to segfault: the
 admin Overview's weight timer was connected to a lambda holding the screen, so
 a closed Overview was left to the garbage collector, which crashed Qt when it
-collected it. That is fixed; the other lambdas like it are B-047.
-
-## B-047: Signal lambdas that hold their own widget
-**Area:** raspberry GUI · **Priority:** low
-
-Found in B-046: a signal connected to a lambda that calls `self.…` makes a
-reference cycle between the widget and its connection. After the screen is
-closed, the garbage collector deletes it whenever it runs, possibly on the bot
-thread, and PyQt can segfault there. The admin Overview's timer did this and is
-fixed; about 30 button connections in `gui/view/` and `gui/controls/` still
-follow the pattern (`grep -rn "connect(lambda" raspberry/barbot/gui`). None
-of them has crashed so far, perhaps because buttons don't fire on their own
-the way a running timer does.
-
-**Done when:** the views and controls connect signals to bound methods (or
-otherwise hold no cycle), and a test shows a closed screen is freed without
-the garbage collector (e.g. a weak reference is dead right after closing and
-processing the deferred deletes).
+collected it. The real cause was the tests, see B-047.

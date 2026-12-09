@@ -3,6 +3,42 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-047: Signal lambdas that hold their own widget
+**Area:** raspberry GUI · **Priority:** low · **Closed:** 2026-12-09 in PR #45
+
+Found in B-046: a signal connected to a lambda that calls `self.…` makes a
+reference cycle between the widget and its connection. After the screen is
+closed, the garbage collector deletes it whenever it runs, possibly on the bot
+thread, and PyQt can segfault there. The admin Overview's timer did this and is
+fixed; about 30 button connections in `gui/view/` and `gui/controls/` still
+follow the pattern (`grep -rn "connect(lambda" raspberry/barbot/gui`). None
+of them has crashed so far, perhaps because buttons don't fire on their own
+the way a running timer does.
+
+**Done when:** the views and controls connect signals to bound methods (or
+otherwise hold no cycle), and a test shows a closed screen is freed without
+the garbage collector (e.g. a weak reference is dead right after closing and
+processing the deferred deletes).
+
+**Resolution:** the premise was only partly right. Signal lambdas are not the
+problem: PyQt drops a connection when its sender is deleted, so they never
+kept a closed screen alive. Two things did:
+- **The tests:** a test that ended right after switching screens left the old
+  screen's `deleteLater` unprocessed, and the garbage collector later freed it
+  in pieces, which segfaulted the suite in unrelated tests (seen in B-046).
+  `Machine.stop()` now processes those deletes, as the app's event loop does
+  right away, and stops recording screens first.
+- **Real cycles in the app:** the selectors' item function
+  (`View.combobox_ingredients`) held the screen and was kept by its child
+  selector (Ports, RecipeNewOrEdit, SingleIngredient), and replaced event
+  handlers held it too (`mousePressEvent` in RecipeNewOrEdit, `enterEvent` in
+  Settings). The item function now holds the bot, and the handlers are Qt
+  event filters. `test_widgets_freed.py` builds every screen and control,
+  closes it and checks with the garbage collector off that it is gone.
+The test helpers `type_text()` and `enter_number()` called the replaced
+handlers directly; they now give the press to the screen's event filter and
+send a real Enter event.
+
 ## B-044: Show the current page in the navigation (issue #38)
 **Area:** raspberry GUI · **Priority:** medium · **Closed:** 2026-12-08 in PR (branch `claude/steel-look-navigation`)
 

@@ -58,7 +58,9 @@ class Settings(AdminView):
                 if "max" in entry:
                     edit_widget.setMaximum(entry["max"])
                 edit_widget.setValue(getattr(config, entry["setting"]))
-                edit_widget.enterEvent = lambda e, w=edit_widget: self.open_input_method_trigger.emit(w, InputMethod.NUMPAD)
+                # an event filter, not a replaced enterEvent holding self: that would be a
+                # reference cycle that keeps the screen alive after closing (B-047)
+                edit_widget.installEventFilter(self)
                 #TODO: Numpad only opens if focus is already on the element
             elif entry["type"] == bool:
                 edit_widget = QtWidgets.QCheckBox()
@@ -70,6 +72,12 @@ class Settings(AdminView):
             form_widget.layout().addWidget(label, row, 0)
             form_widget.layout().addWidget(edit_widget, row, 1)
             row += 1
+
+    def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:  # pylint: disable=invalid-name
+        """Open the numpad when the finger enters a number field"""
+        if event.type() == QtCore.QEvent.Enter and isinstance(watched, QtWidgets.QSpinBox):
+            self.open_input_method_trigger.emit(watched, InputMethod.NUMPAD)
+        return super().eventFilter(watched, event)
 
     def _add_save_button(self):
         save_button = QtWidgets.QPushButton("Speichern")

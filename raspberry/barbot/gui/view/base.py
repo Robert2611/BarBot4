@@ -76,9 +76,13 @@ class View(QtWidgets.QWidget):
     ):
         """Create a selector with options for ingredients selected by the filter parameters """
 
+        # the selector keeps get_items: it must not hold the screen, or the two make a
+        # reference cycle that only the garbage collector frees (B-047)
+        barbot = self.barbot_
+
         def get_items():
-            entries = self.barbot_.config.get_ingredient_list(
-                self.barbot_.ports, only_available, only_normal, only_weighed
+            entries = barbot.config.get_ingredient_list(
+                barbot.ports, only_available, only_normal, only_weighed
             )
             items = [("-", None)]
             for item in entries:

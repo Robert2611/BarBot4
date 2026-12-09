@@ -1,3 +1,4 @@
+import logging
 import queue
 import threading
 from typing import Callable, Optional
@@ -117,6 +118,10 @@ class System(AdminView):
                 results.put(work(argument))
             except UpdateError as e:
                 results.put(e)
+            except Exception:  # pylint: disable=broad-except
+                # anything else must not leave the screen waiting with its buttons disabled
+                logging.exception("Software update: unexpected error")
+                results.put(UpdateError("Unerwarteter Fehler"))
         self._results = results
         self._result_handler = handler
         threading.Thread(target=target, daemon=True).start()
@@ -138,8 +143,12 @@ class System(AdminView):
 
         self._run_in_background(_fetch_all_releases, None, "_show_releases")
 
-    def _show_releases(self, found: dict):
+    def _show_releases(self, found):
+        """found: the release or UpdateError of every channel, or one UpdateError for the whole check"""
         self._check_button.setEnabled(True)
+        if isinstance(found, UpdateError):
+            self._show_update_status(str(found))
+            return
         installed = update.installed_version()
         self._releases = {}
         notes = []
