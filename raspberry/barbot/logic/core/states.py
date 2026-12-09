@@ -349,6 +349,15 @@ class StartupState(BarBotState):
             time.sleep(1)
             return None
 
+        # The board sends heartbeats while homing too, but ignores every command
+        # until homing has finished. Connecting then got no firmware version
+        # (B-043), and the settings below would be lost: ask until it answers.
+        if not self._mainboard.firmware_version_answered:
+            self._mainboard.read_firmware_version()
+            if not self._mainboard.firmware_version_answered:
+                time.sleep(1)
+                return None
+
         # check all boards that should be connected and warn if they are not
         self._update_connected_boards_list()
 

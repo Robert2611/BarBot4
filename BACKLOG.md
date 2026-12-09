@@ -150,20 +150,6 @@ digits as a number.
 **Done when:** the firmware reports its commit, the System screen shows it, and
 `BarBot.firmware_update_offer()` doesn't offer the same dev build again.
 
-## B-043: Firmware version is read as v0.0.0 when the Pi connects during homing
-**Area:** raspberry · **Priority:** medium
-
-`Mainboard.connect()` asks for `GetFirmwareVersion` right after the Bluetooth
-connection is up. When the board was just switched on, it is still homing and
-ignores every command (transcript `commands_ignored_during_startup`), so after
-three tries the Pi takes the board for legacy firmware (`v0.0.0`): every
-`supports_*_command` gate is then off (no `IsIdle`, no firmware update offered)
-until the next reconnect. `FirmwareUpdateState` already asks again until the
-board answers (`read_firmware_version()`); the normal startup doesn't.
-
-**Done when:** `StartupState` (or `connect()`) reads the version once the board
-has finished homing, with a test where the first `GetFirmwareVersion` is ignored.
-
 ## B-040: Install and update the Pi with the matching firmware
 **Area:** raspberry, CI · **Priority:** medium · **For:** B-038
 
