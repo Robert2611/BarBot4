@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-048: Mutation survivors left after the first run (B-023)
-**Area:** raspberry tests · **Priority:** low · **Closed:** 2026-12-09 on branch `ccr-648db062-9t2rib`
+**Area:** raspberry tests · **Priority:** low · **Closed:** 2026-12-09 in PR #53
 
 The first mutmut run with the whole suite (B-023, 2026-12-09) left these survivors without a test. Each one is a change in `barbot/logic/` that no test notices (`mutmut show <name>` after a run):
 
@@ -32,7 +32,7 @@ Not worth a test (equivalent, or behaviour nobody uses):
 - **Equivalent, added to the list above:** `_transition_to_state`'s `break` → `return` (the loop is the last statement); `CrushingState.__init__` (the start value is overwritten by `on_enter`, and the state doesn't use `ports`); `_fix_date_format_in_file`'s `count=1` (only differs for a file with two top-level `created:` keys); `MixingState`'s `stopped = None` and `requires_user_confirmation = None` (falsy like `False`); `replace`'s `archive = ""`, the staging folder's prefix and `ignore_errors` (removing a folder that exists); the text of `ValueError` messages. Three `StartupState.update` mutants time out (the test waits for a board message that never comes), which counts as detected.
 
 ## B-037: Check the release action's Node.js runtime at the next release
-**Area:** CI · **Priority:** low · **Closed:** 2026-12-09 on branch `ccr-648db062-9t2rib`
+**Area:** CI · **Priority:** low · **Closed:** 2026-12-09 in PR #53
 
 Split off from B-033. `.github/workflows/raspberry_archive.yml` uses
 `ncipollo/release-action@v1`. It only runs on a tag, so it hasn't been seen
