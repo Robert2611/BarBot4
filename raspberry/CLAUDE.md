@@ -125,6 +125,24 @@ branches) is lower; `ci/compare_coverage.py` does the comparison and writes the
 table to the job summary. Coverage is deterministic here, so even one uncovered
 new line fails: add a test for it rather than lowering the bar.
 
+## Mutation testing (by hand, B-023)
+
+`mutmut` changes `barbot/logic/` one small edit at a time (a `<` becomes `<=`, a
+constant changes, a call is dropped) and runs the logic and protocol tests on
+each mutant. A mutant that survives is code whose change no test notices.
+Run it now and then, not in CI (it takes a while):
+
+```bash
+pip install mutmut
+QT_QPA_PLATFORM=offscreen mutmut run --max-children $(nproc)
+mutmut results                  # the surviving mutants
+mutmut show <mutant name>       # its diff
+```
+
+- **Config:** `[tool.mutmut]` in `pyproject.toml`. `protocol_spec.py` (generated) and the mockup connection (a test tool) are not mutated. mutmut works in a copy in `raspberry/mutants/` (ignored by git), so the rest of the package and the tests are listed in `also_copy`.
+- **Tests under mutmut:** it runs several test sessions in one process and imports `conftest.py` again in its forked children. `conftest.py` copes: a child keeps its parent's test data folder, and each session creates the folders again. Tests find the repository root by searching for `protocol/protocol.yaml` (`REPO_ROOT` in `test/protocol/transcripts.py`), not by counting parent folders.
+- **Reading the result:** a survivor is either a missing assertion (add a test), a change that does nothing (equivalent: ignore it), or behaviour nobody needs (remove the code). The first run's review is in `BACKLOG_DONE.md` (B-023).
+
 ## Conventions
 
 - Add type hints and a short docstring to every public method. This matches the existing code.

@@ -71,3 +71,19 @@ omit = ["*/barbot/test/*"]
 [tool.coverage.report]
 show_missing = false
 skip_covered = true
+
+# Mutation testing (B-023), run by hand from raspberry/: see "Mutation testing" in CLAUDE.md.
+# mutmut copies only the mutated folder into mutants/, so the rest of the package and the
+# tests are copied too.
+[tool.mutmut]
+source_paths = ["barbot/logic/"]
+do_not_mutate = [
+    "barbot/logic/communication/protocol_spec.py",
+    "barbot/logic/communication/connection/mockup.py",
+]
+pytest_add_cli_args_test_selection = ["barbot/test/logic/", "barbot/test/protocol/"]
+also_copy = [
+    "conftest.py", "recipe-collections/", "barbot/__init__.py", "barbot/firmware/", "barbot/gui/",
+    "barbot/test/", "barbot/update.py", "barbot/setup.py", "barbot/logging_setup.py",
+    "barbot/barbottools.py", "barbot/__main__.py",
+]
