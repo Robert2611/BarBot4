@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-036: Settings screen allows values the mainboard refuses
-**Area:** raspberry · **Priority:** medium · **Closed:** 2026-12-09 in PR (this branch)
+**Area:** raspberry · **Priority:** medium · **Closed:** 2026-12-09 in PR #46
 
 Found in B-017 while comparing the settings screen
 (`raspberry/barbot/gui/view/admin/settings.py`) with the ranges in
