@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 
 from barbot.logic.config import BarBotConfig, PortConfiguration
+from barbot.logic.config.ingredients import Stir, get_all_ingredients
+from barbot.logic.config.port_config import PORT_COUNT
 from barbot.logic.recipes import recipe_collection
 from barbot.logic.recipes.recipe import RecipeFilter, load_recipe_from_file
 from barbot.logic.recipes.recipe_collection import RecipeCollection
@@ -178,6 +180,28 @@ def test_shipped_recipes_are_found():
 @pytest.mark.parametrize("path", SHIPPED_RECIPES, ids=lambda p: f"{p.parent.name}/{p.name}")
 def test_shipped_recipes_load(path):
     assert load_recipe_from_file(str(path.parent), path.name) is not None
+
+
+COLLECTIONS_WITH_PUMP_LIST = sorted(p.parent for p in RECIPE_COLLECTIONS.glob("*/README.md"))
+
+
+def readme_pump_ingredients(folder: Path) -> set:
+    """The ingredient identifiers a collection's README lists as `* identifier` lines"""
+    lines = (folder / "README.md").read_text(encoding="utf-8").splitlines()
+    return {line[2:].strip() for line in lines if line.startswith("* ")}
+
+
+@pytest.mark.parametrize("folder", COLLECTIONS_WITH_PUMP_LIST, ids=lambda p: p.name)
+def test_ingredient_set_fits_the_pumps(folder):
+    """A collection with a README is an ingredient set: at most 12 pump ingredients,
+    all known, and every recipe in it uses only those (and stirring)"""
+    pumps = readme_pump_ingredients(folder)
+    assert 0 < len(pumps) <= PORT_COUNT
+    assert pumps <= {i.identifier for i in get_all_ingredients()}
+    for path in sorted(folder.glob("*.yaml")):
+        recipe = load_recipe_from_file(str(folder), path.name)
+        used = {item.ingredient.identifier for item in recipe.items} - {Stir.identifier}
+        assert used <= pumps, f"{path.name} needs {used - pumps}"
 
 
 def test_all_shipped_recipes_can_be_listed_together():

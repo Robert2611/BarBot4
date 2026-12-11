@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-049 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-050 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -218,3 +218,31 @@ the app doesn't restart. The System screen offers "Vorherige Version <x>
 wiederherstellen", the CLI `barbot-update --previous`. Tested with
 `test_update.py`, `test_software_update.py` and `test_start_check.py`. Still
 open for "Done when": an update in both directions on the Pi.
+
+## B-049: Switch between recipe sets on the machine
+**Area:** raspberry · **Priority:** low · **Status:** to be discussed
+
+`recipe-collections/` now holds several ingredient sets (`party-set`,
+`allrounder-set`, `ausgewogen-set`, `klassiker-set`, `familien-set`): each
+README lists its 12 pump ingredients, and every recipe in the folder uses
+only those (`test_ingredient_set_fits_the_pumps`). Today only `standard` is
+installed (`barbot-setup` copies it into the user's recipes), and the other
+sets are just files in the package.
+
+Wanted: choose a set on the machine (admin), which puts its ingredients on
+the ports (`PortConfiguration`) and shows its recipes, and switch to another
+set later.
+
+To discuss first:
+- **User-created recipes:** where do they live once sets exist? Belonging to
+  one set, shared by all sets, or shown whenever their ingredients are on the
+  pumps (the "only available" filter already does that)?
+- What happens to user recipes and the existing `fixed_recipes/` and
+  `recipes/` folders when switching, so nothing is lost or overwritten.
+- Copied into the data folder like `standard`, or read from the package, so
+  an update brings changed set recipes.
+- Whether the port order of a set matters (pump power for syrups is per type,
+  not per port, so probably not).
+
+**Done when:** the questions above are decided and written here, and the set
+can be switched on the machine without losing user recipes.

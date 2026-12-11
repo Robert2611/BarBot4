@@ -1,0 +1,11 @@
+created: 2026-12-11 12:00:00
+post_instruction: 'Mit Sprudelwasser auffüllen'
+items:
+- amount: 10.0
+  ingredient: saft grapefruit
+- amount: 2.0
+  ingredient: saft limette
+- amount: 1.5
+  ingredient: sirup zucker
+- amount: 2.0
+  ingredient: ruehren
