@@ -70,6 +70,11 @@ A PR should be green before it is merged. When you add a new kind of check, add 
 
 Pull requests from `claude/*` branches merge without a human review:
 
+0. **Branch:** agents push their work to a `claude/<topic>` branch and open
+   the pull request from there, even when the session names another branch
+   (cloud sessions get one like `ccr-…`). This rule is the permission to push
+   there. A PR from any other branch misses the automatic merge.
+
 1. **Review:** `.github/workflows/claude-review.yml` runs an independent Claude
    on every push to a PR from a branch of this repository (never forks). It
    follows `.github/REVIEW.md`, posts inline comments (**Blocking:** or **Nit:**)

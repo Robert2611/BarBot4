@@ -73,6 +73,7 @@ _ingredients = [
     Ingredient('sirup curacao', 'Blue Curacao Sirup', IngredientType.SIRUP, 0xFF2D57E0),
     Ingredient('sirup grenadine', 'Grenadine Sirup', IngredientType.SIRUP, 0xDD911111),
     Ingredient('saft cranberry', 'Cranberrysaft', IngredientType.JUICE, 0x55F07373),
+    Ingredient('saft grapefruit', 'Grapefruitsaft', IngredientType.JUICE, 0xAAF4A6A0),
     Ingredient('milch', 'Milch', IngredientType.OTHER, 0xFFF7F7F7),
     Ingredient('kokosmilch', 'Kokosmilch', IngredientType.OTHER, 0xFFF7F7F7),
     Ingredient('sahne', 'Sahne', IngredientType.OTHER, 0xFFF7F7F7),

@@ -6,7 +6,7 @@ This is a set of cocktails that can be made with the following ingredients:
 * tequila
 * rum braun
 * rum weiss
-* triple sec
+* tripple sec
 * sirup grenadine
 * pfirsich likoer
 * sirup mandel
