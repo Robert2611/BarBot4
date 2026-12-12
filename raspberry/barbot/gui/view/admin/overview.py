@@ -2,7 +2,7 @@ from PyQt5 import QtWidgets, QtCore
 from barbot.logic.communication import BoardType
 from barbot.logic import version as barbot_version
 from barbot.logic import RecipeCollection, BarBot
-from .base import AdminView
+from .base import AdminView, ADMIN_TITLE
 from ...common import qt_icon_from_file_name
 
 from .system import System
@@ -28,7 +28,7 @@ class Overview(AdminView):
             ["Waage kalibrieren", BalanceCalibration]
         ]
 
-        self._add_title_to_fixed_content("Übersicht")
+        self._add_title_to_fixed_content(ADMIN_TITLE)
         self._add_admin_navigation_by_items()
         self._add_board_list()
         self._add_version_label()

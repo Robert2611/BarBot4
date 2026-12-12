@@ -41,8 +41,7 @@ class Settings(AdminView):
                 "type": int, "min": 1, "max": 10},
         ]
 
-        self._add_title_to_fixed_content("Einstellungen")
-        self._add_back_button_to_fixed_content()
+        self._add_breadcrumb_to_fixed_content("Einstellungen")
         self._add_form_defined_by_entries()
         self._add_save_button()
 

@@ -26,7 +26,7 @@ QLabel {
 }
 
 .BarBotHeader {
-    min-height: 65px;
+    min-height: 77px;
     background: transparent;
 }
 
@@ -69,6 +69,22 @@ QLabel {
     text-transform: uppercase;
     color: #C4C7CB;
     padding: 14px 6px 6px 6px;
+}
+
+/* admin pages: "‹ Admin / <page>", the first part goes back to the overview */
+.BreadcrumbBack {
+    background: transparent;
+    border: none;
+    color: #FFFFFF;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 12px 6px 4px 6px;
+    text-align: left;
+}
+
+.BreadcrumbBack:pressed {
+    color: #C4C7CB;
 }
 
 /* what the machine is doing right now */

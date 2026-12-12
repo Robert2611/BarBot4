@@ -15,7 +15,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 
 ASSET = Path(__file__).resolve().parent.parent / "barbot" / "gui" / "asset"
 WIDTH, HEIGHT = 480, 800
-HEADER_HEIGHT = 112           # the steel plate behind the logo and the navigation
+HEADER_HEIGHT = 124           # the steel plate behind the logo and the navigation
 SCALE = 4                     # draw small images this much larger, then scale down
 LIGHT = (225, 225, 225)       # icons on the dark buttons
 DANGER = (230, 90, 70)        # the delete icon
