@@ -218,6 +218,11 @@ QScrollArea {
     border-top: 1px solid rgba(0, 0, 0, 50%);
 }
 
+/* the edge below the fixed part of a page; pages without one have none (B-053) */
+.ContentScroller[fixedAbove="false"] {
+    border-top: none;
+}
+
 QScrollBar:vertical {
     border: 0;
     background: transparent;

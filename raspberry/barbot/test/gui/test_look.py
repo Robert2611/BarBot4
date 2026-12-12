@@ -138,6 +138,53 @@ def test_leaving_the_admin_area(machine, page):
     assert marked(machine.view) == ["Liste"]
 
 
+# --- the fixed part above the scrolled content (B-053) ---------------------------
+
+def top_edge(view) -> bool:
+    """Whether the scrolled content has the edge below the fixed part"""
+    return view.findChild(QtWidgets.QScrollArea).property("fixedAbove") == "true"
+
+
+@pytest.mark.parametrize("text, view_class", PAGES)
+def test_only_a_page_with_a_fixed_part_has_the_edge(machine, text, view_class):
+    """The list's filters stay above the recipes, behind an edge; the other pages
+    start right below the navigation, with no empty gap and no line"""
+    machine.tap(text)
+    fixed = text == "Liste"
+    assert machine.view.has_fixed_area() == fixed
+    assert top_edge(machine.view) == fixed
+
+
+@pytest.mark.parametrize("page", [None] + ADMIN_PAGES)
+def test_admin_pages_have_no_edge(machine, page):
+    open_admin_overview(machine)
+    if page:
+        machine.tap(page)
+    assert not machine.view.has_fixed_area()
+    assert not top_edge(machine.view)
+
+
+def test_titles_outside_the_navigation_get_the_edge(machine):
+    machine.tap_next_to("Mojito", "BtnEdit")
+    assert headlines(machine.view) == ["Rezept bearbeiten"]
+    assert machine.view.has_fixed_area()
+    assert top_edge(machine.view)
+
+
+def test_the_edge_follows_what_the_fixed_part_shows(machine):
+    machine.tap("Statistik")
+    view = machine.view
+    view._add_title_to_fixed_content("Später")  # pylint: disable=protected-access
+    assert view.has_fixed_area() and top_edge(view)
+    title = [label for label in view.findChildren(QtWidgets.QLabel) if label.text() == "Später"][0]
+    title.hide()
+    machine.qtbot.waitUntil(lambda: not view.has_fixed_area())
+    assert not top_edge(view)
+    title.show()
+    machine.qtbot.waitUntil(view.has_fixed_area)
+    assert top_edge(view)
+
+
 def test_navigation_is_engraved_into_the_header(machine):
     for button in machine.view.navigation.findChildren(QtWidgets.QPushButton):
         assert button.property("class") == "NavButton"
