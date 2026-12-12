@@ -1,7 +1,7 @@
 from typing import Optional
 from PyQt5 import QtWidgets, QtCore
 from barbot.logic import RecipeCollection, BarBot
-from barbot.logic.recipes import RecipeSet, get_recipe_sets, plan_ports, port_swaps
+from barbot.logic.recipes import RecipeSet, active_recipe_set, get_recipe_sets, plan_ports, port_swaps
 from .base import AdminView
 
 
@@ -28,8 +28,10 @@ class RecipeSets(AdminView):
 
     def _show_list(self):
         page = self._replace_page()
+        # the set really in use: an unknown one in the config falls back to the default
+        in_use = active_recipe_set(self.barbot_.config.recipe_set)
         for recipe_set in self._sets:
-            active = recipe_set.identifier == self.barbot_.config.recipe_set
+            active = in_use is not None and recipe_set.identifier == in_use.identifier
             button = QtWidgets.QPushButton(f"{recipe_set.name} (aktiv)" if active else recipe_set.name)
             button.clicked.connect(lambda _, s=recipe_set: self._show_details(s))
             page.layout().addWidget(button)

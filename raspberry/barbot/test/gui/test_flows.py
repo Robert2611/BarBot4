@@ -419,3 +419,10 @@ def test_a_set_without_hand_ingredients_says_nothing_about_them(machine, monkeyp
     shown = labels(machine)
     assert "Alle Zutaten sind schon angeschlossen." in shown
     assert not any(text.startswith("Zusätzlich von Hand") for text in shown)
+
+
+def test_an_unknown_set_in_the_config_shows_the_default_as_active(machine):
+    machine.config.recipe_set = "weg-set"
+    login(machine)
+    machine.tap("Rezeptsets")
+    assert machine.buttons("Standard (aktiv)")
