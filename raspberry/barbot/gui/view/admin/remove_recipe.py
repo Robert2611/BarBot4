@@ -12,8 +12,7 @@ class RemoveRecipe(AdminView):
         self._list = None
         self._recipe:Recipe = None
 
-        self._add_title_to_fixed_content("Rezepte löschen")
-        self._add_back_button_to_fixed_content()
+        self._add_breadcrumb_to_fixed_content("Rezepte löschen")
         self._add_confirmation_dialog()
         self._add_recipe_list()
 

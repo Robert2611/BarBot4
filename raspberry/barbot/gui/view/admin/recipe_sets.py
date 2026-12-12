@@ -14,8 +14,7 @@ class RecipeSets(AdminView):
         self._sets = get_recipe_sets()
         self._page: Optional[QtWidgets.QWidget] = None
 
-        self._add_title_to_fixed_content("Rezeptsets")
-        self._add_back_button_to_fixed_content()
+        self._add_breadcrumb_to_fixed_content("Rezeptsets")
         self._show_list()
 
     def _replace_page(self) -> QtWidgets.QWidget:

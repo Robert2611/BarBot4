@@ -204,7 +204,7 @@ def test_closing_the_screen_while_checking(machine, github, monkeypatch):
     open_system(machine)
     view = machine.view
     machine.tap("Nach Updates suchen")
-    machine.tap("Übersicht")
+    machine.tap("‹ Admin")
     assert machine.view is not view
     view.deleteLater()
     machine.wait_until(lambda: not shiboken_alive(view))

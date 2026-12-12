@@ -12,8 +12,7 @@ class BalanceCalibration(AdminView):
         self.tare_weight = 0
         self.new_offset = 0
 
-        self._add_title_to_fixed_content("Kalibrierung")
-        self._add_back_button_to_fixed_content()
+        self._add_breadcrumb_to_fixed_content("Kalibrierung")
 
         # add all dialogs
         self._add_dialog_calibration_buttons()
