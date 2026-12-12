@@ -9,7 +9,7 @@ class Cleaning(AdminView):
 
         self.amount = 50
 
-        self._add_breadcrumb_to_fixed_content("Reinigung")
+        self._show_admin_page("Reinigung")
         self._add_button_clean_left()
         self._add_button_clean_right()
         self._add_button_grid_for_single_ports()

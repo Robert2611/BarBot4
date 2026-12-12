@@ -44,7 +44,7 @@ class System(AdminView):
         self._result_timer = QtCore.QTimer(self)
         self._result_timer.timeout.connect(self._collect_result)
 
-        self._add_breadcrumb_to_fixed_content("System")
+        self._show_admin_page("System")
         self._add_confirmation()
         self._system = QtWidgets.QWidget()
         self._content.layout().addWidget(self._system, 1)

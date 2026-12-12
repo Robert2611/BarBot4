@@ -4,20 +4,22 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-051: Admin pages show where they are
-**Area:** raspberry · **Priority:** low · **Closed:** 2026-12-12 in PR #60
+**Area:** raspberry · **Priority:** low · **Closed:** 2026-12-12 in PR #60 and #61
 
 The admin pages had a small grey title and a wide "Übersicht" button below
 it. The button didn't look like a way back, and nothing showed that the page
 belonged to the admin area: the navigation marks no page there. Also the
 navigation sat close below the engraved logo.
 
-**Resolution:** every admin page below the overview shows the breadcrumb
-"‹ Admin / <Seite>" (`AdminView._add_breadcrumb_to_fixed_content()`) instead
-of its title and the "Übersicht" button; "‹ Admin" goes back to the overview,
-which is titled "Admin". The header plate is 12 px taller
-(`HEADER_HEIGHT` 124 in `tools/make_gui_assets.py`, `.BarBotHeader`
-min-height 77 px), which moves the navigation further from the logo.
-`test_admin_pages_show_where_they_are` covers every admin page.
+**Resolution:** in the admin area the header shows the admin bar instead of
+the user navigation (`AdminView`): "Admin" on the overview and the login,
+"‹ Admin / <Seite>" on the pages below it (`_show_admin_page()`), where
+"‹ Admin" goes back to the overview, and "Beenden ✕", which goes to the
+recipe list. Their own titles and the "Übersicht" button are gone. The
+header plate is 12 px taller (`HEADER_HEIGHT` 124 in
+`tools/make_gui_assets.py`, `.BarBotHeader` min-height 77 px), which moves the
+navigation further from the logo. `test_look.py` covers the bar on every admin
+page.
 
 ## B-049: Switch between recipe sets on the machine
 **Area:** raspberry · **Priority:** low · **Closed:** 2026-12-12 in PR #58
