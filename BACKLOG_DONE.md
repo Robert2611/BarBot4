@@ -21,8 +21,10 @@ part (widgets added, removed, shown or hidden), hides it while no widget in it
 is shown and sets the scroller's `fixedAbove` property, which `main.qss` uses to
 drop the line. `UserView.has_fixed_area()` tells which it is; `test_look.py`
 checks every user and admin page and a fixed part that changes.
+The admin login no longer repeats "Admin Login" below the admin bar, which
+says "Admin" already (PR #64).
 
-**Closed:** 2026-12-12 in PR #63
+**Closed:** 2026-12-12 in PR #63 and #64
 
 ## B-052: The admin System page is split, and fits the screen
 

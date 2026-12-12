@@ -100,6 +100,8 @@ def test_the_admin_bar_replaces_the_navigation(machine):
     machine.open_admin()
     assert navigation_texts(machine.view) == ["Beenden ✕"]
     assert machine.view.admin_location() == ["Admin"]
+    assert headlines(machine.view) == []  # the bar says it already
+    assert not machine.view.has_fixed_area()
     log_in(machine)
     assert marked(machine.view) == []
     assert navigation_texts(machine.view) == ["Beenden ✕"]
