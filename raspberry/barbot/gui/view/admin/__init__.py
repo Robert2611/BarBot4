@@ -6,5 +6,6 @@ from .balance_calibration import BalanceCalibration
 from .cleaning import Cleaning
 from .settings import Settings
 from .system import System
+from .updates import Updates
 from .remove_recipe import RemoveRecipe
 from .recipe_sets import RecipeSets

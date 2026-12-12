@@ -80,7 +80,7 @@ def test_editing_a_recipe_marks_no_page(machine):
     assert headlines(machine.view) == ["Rezept bearbeiten"]
 
 
-ADMIN_PAGES = ["System", "Rezeptsets", "Positionen", "Einstellungen", "Reinigung",
+ADMIN_PAGES = ["System", "Updates", "Rezeptsets", "Positionen", "Einstellungen", "Reinigung",
                "Cocktails Löschen", "Waage kalibrieren"]
 ADMIN_TITLES = {"Cocktails Löschen": "Rezepte löschen", "Waage kalibrieren": "Kalibrierung"}
 
@@ -184,3 +184,23 @@ def test_a_broken_font_file_is_skipped(qtbot, monkeypatch, tmp_path, caplog):
     with caplog.at_level(logging.WARNING):
         assert common.load_fonts() == []
     assert "Could not load the font Broken.otf" in caplog.text
+
+
+# the Pi drew the old "Vorherige Version … wiederherstellen" a little wider than the tests,
+# and the page scrolled sideways: keep some room
+WIDTH_RESERVE_PX = 24
+
+
+def fits_the_width(view) -> bool:
+    """The page's content needs no sideways scrolling, with room to spare"""
+    scroller = view.findChild(QtWidgets.QScrollArea)
+    return scroller.widget().minimumSizeHint().width() + WIDTH_RESERVE_PX <= scroller.viewport().width()
+
+
+@pytest.mark.parametrize("page", ADMIN_PAGES)
+def test_admin_pages_fit_the_width(machine, page):
+    open_admin_overview(machine)
+    assert fits_the_width(machine.view)
+    machine.tap(page)
+    machine.qtbot.wait(10)
+    assert fits_the_width(machine.view)

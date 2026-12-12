@@ -1,4 +1,4 @@
-"""Software update from the admin System screen (B-046): the installed version, the choice
+"""Software update from the admin Updates screen (B-046): the installed version, the choice
 between the release and the dev build, the confirmation, and how the update ends.
 GitHub and pip are replaced: barbot.update's functions are patched."""
 # pylint: disable=missing-function-docstring
@@ -7,11 +7,12 @@ import threading
 import pytest
 
 from barbot import update
-from barbot.gui.view.admin import system
+from barbot.gui.view.admin import updates
 from barbot.update import Channel, KeptWheel, Release, UpdateError
 
 from .machine import Machine, use_temporary_data
-from .test_firmware_update import labels, open_system
+from .test_firmware_update import labels, open_updates
+from .test_look import fits_the_width
 
 RELEASE = Release(Channel.RELEASE, "v4.8.0", "4.8.0", "https://example.invalid/barbot-4.8.0-py3-none-any.whl")
 DEV = Release(Channel.DEV, "dev", "4.8.1.dev3", "https://example.invalid/barbot-4.8.1.dev3-py3-none-any.whl")
@@ -60,7 +61,7 @@ def fixture_github(monkeypatch):
     monkeypatch.setattr(update, "install", fake.install)
     monkeypatch.setattr(update, "install_wheel", fake.install)
     monkeypatch.setattr(update, "previous_wheel", fake.previous_wheel)
-    monkeypatch.setattr(system, "restart_barbot", fake.restart)
+    monkeypatch.setattr(updates, "restart_barbot", fake.restart)
     return fake
 
 
@@ -79,13 +80,13 @@ def check(machine):
 
 
 def test_install_the_release(machine, github):
-    open_system(machine)
+    open_updates(machine)
     assert "Installiert: 4.7.0" in labels(machine)
     check(machine)
-    assert machine.buttons("Release 4.8.0 installieren")
-    assert machine.buttons("Entwicklungsversion 4.8.1.dev3 installieren")
+    assert machine.buttons("4.8.0 installieren")
+    assert machine.buttons("4.8.1.dev3 installieren")
 
-    machine.tap("Release 4.8.0 installieren")
+    machine.tap("4.8.0 installieren")
     question = "\n".join(labels(machine))
     assert "Release 4.8.0 installieren?" in question
     assert "Installiert ist 4.7.0." in question
@@ -97,11 +98,11 @@ def test_install_the_release(machine, github):
 
 def test_from_the_dev_build_back_to_the_release(machine, github):
     github.installed = "4.8.1.dev3"
-    open_system(machine)
+    open_updates(machine)
     check(machine)
     assert "Entwicklungsversion 4.8.1.dev3 ist installiert." in "\n".join(labels(machine))
-    assert not machine.buttons("Entwicklungsversion 4.8.1.dev3 installieren")
-    machine.tap("Release 4.8.0 installieren")
+    assert not machine.buttons("4.8.1.dev3 installieren")
+    machine.tap("4.8.0 installieren")
     machine.tap("Installieren")
     machine.wait_until(lambda: github.restarts == 1)
     assert github.installs == [RELEASE]
@@ -109,33 +110,44 @@ def test_from_the_dev_build_back_to_the_release(machine, github):
 
 def test_the_buttons_wait_while_installing(machine, github):
     github.release_install.clear()
-    open_system(machine)
+    open_updates(machine)
     check(machine)
-    machine.tap("Entwicklungsversion 4.8.1.dev3 installieren")
+    machine.tap("4.8.1.dev3 installieren")
     machine.tap("Installieren")
     assert "4.8.1.dev3 wird installiert. Bitte warten..." in labels(machine)
     assert not machine.buttons("Nach Updates suchen")[0].isEnabled()
-    assert not machine.buttons("Release 4.8.0 installieren")
-    machine.qtbot.wait(3 * system.RESULT_POLL_MS)  # the screen looks for a result that isn't there yet
+    assert not machine.buttons("4.8.0 installieren")
+    machine.qtbot.wait(3 * updates.RESULT_POLL_MS)  # the screen looks for a result that isn't there yet
     assert github.restarts == 0
     github.release_install.set()
     machine.wait_until(lambda: github.restarts == 1)
     assert github.installs == [DEV]
 
 
-def test_cancel(machine, github):
-    open_system(machine)
+def test_every_offer_fits_the_width(machine, github):
+    """A long version is offered without scrolling sideways"""
+    github.previous = KeptWheel("4.10.11.dev123", "/kept/x.whl")
+    github.releases[Channel.DEV] = Release(Channel.DEV, "dev", "4.10.12.dev123", "https://example.invalid/x.whl")
+    open_updates(machine)
     check(machine)
-    machine.tap("Release 4.8.0 installieren")
+    assert machine.buttons("4.10.12.dev123 installieren")
+    assert machine.buttons("4.10.11.dev123 wiederherstellen")
+    assert fits_the_width(machine.view)
+
+
+def test_cancel(machine, github):
+    open_updates(machine)
+    check(machine)
+    machine.tap("4.8.0 installieren")
     machine.tap("Abbrechen")
-    assert machine.buttons("Release 4.8.0 installieren")
+    assert machine.buttons("4.8.0 installieren")
     assert github.installs == []
 
 
 def test_go_back_to_the_version_before(machine, github):
     github.previous = PREVIOUS
-    open_system(machine)
-    machine.tap("Vorherige Version 4.6.0 wiederherstellen")
+    open_updates(machine)
+    machine.tap("4.6.0 wiederherstellen")
     question = "\n".join(labels(machine))
     assert "Vorherige Version 4.6.0 wiederherstellen?" in question
     assert "Installiert ist 4.7.0." in question
@@ -145,8 +157,8 @@ def test_go_back_to_the_version_before(machine, github):
 
 
 def test_no_version_before(machine, github):
-    open_system(machine)
-    assert not [b for b in machine.buttons() if b.text().startswith("Vorherige Version") and b.isVisible()]
+    open_updates(machine)
+    assert not [b for b in machine.buttons() if b.text().endswith("wiederherstellen")]
 
 
 def test_a_version_that_does_not_start_is_reported(machine, github):
@@ -154,22 +166,22 @@ def test_a_version_that_does_not_start_is_reported(machine, github):
     github.previous = PREVIOUS
     github.release_install.clear()
     github.install_error = UpdateError("4.8.0 startet nicht. 4.7.0 wurde wiederhergestellt.")
-    open_system(machine)
+    open_updates(machine)
     check(machine)
-    machine.tap("Release 4.8.0 installieren")
+    machine.tap("4.8.0 installieren")
     machine.tap("Installieren")
-    assert not machine.buttons("Vorherige Version 4.6.0 wiederherstellen")[0].isEnabled()
+    assert not machine.buttons("4.6.0 wiederherstellen")[0].isEnabled()
     github.release_install.set()
     machine.wait_until(lambda: "4.8.0 startet nicht. 4.7.0 wurde wiederhergestellt." in labels(machine))
     assert github.restarts == 0
-    assert machine.buttons("Vorherige Version 4.6.0 wiederherstellen")[0].isEnabled()
+    assert machine.buttons("4.6.0 wiederherstellen")[0].isEnabled()
 
 
 def test_a_failed_install_is_shown_and_nothing_restarts(machine, github):
     github.install_error = UpdateError("Installation fehlgeschlagen: ERROR: no space left")
-    open_system(machine)
+    open_updates(machine)
     check(machine)
-    machine.tap("Release 4.8.0 installieren")
+    machine.tap("4.8.0 installieren")
     machine.tap("Installieren")
     machine.wait_until(lambda: "Installation fehlgeschlagen: ERROR: no space left" in labels(machine))
     assert github.restarts == 0
@@ -178,16 +190,17 @@ def test_a_failed_install_is_shown_and_nothing_restarts(machine, github):
 
 def test_a_channel_that_cannot_be_read(machine, github):
     github.releases[Channel.DEV] = UpdateError("Entwicklungsversion: nicht vorhanden")
-    open_system(machine)
+    open_updates(machine)
     check(machine)
     assert "Entwicklungsversion: nicht vorhanden" in labels(machine)
-    assert machine.buttons("Release 4.8.0 installieren")
-    assert not [b for b in machine.buttons() if b.text().startswith("Entwicklungsversion")]
+    assert machine.buttons("4.8.0 installieren")
+    assert not machine.buttons("4.8.1.dev3 installieren")
+    assert "Entwicklungsversion" not in labels(machine)
 
 
 def test_an_editable_install_is_not_updated_here(machine, github):
     github.editable = True
-    open_system(machine)
+    open_updates(machine)
     assert "Entwicklungsinstallation: Update mit git und install.sh." in labels(machine)
     assert not machine.buttons("Nach Updates suchen")
 
@@ -201,7 +214,7 @@ def test_closing_the_screen_while_checking(machine, github, monkeypatch):
         finished.wait(5)
         return original(channel)
     monkeypatch.setattr(update, "fetch_release", slow_fetch)
-    open_system(machine)
+    open_updates(machine)
     view = machine.view
     machine.tap("Nach Updates suchen")
     machine.tap("‹ Admin")
@@ -225,11 +238,11 @@ def test_an_unexpected_error_does_not_leave_the_screen_waiting(machine, github, 
     def broken(*_):
         raise TypeError("a bug")
     monkeypatch.setattr(update, "fetch_release" if step == "check" else "install", broken)
-    open_system(machine)
+    open_updates(machine)
     machine.tap("Nach Updates suchen")
     if step == "install":
-        machine.wait_until(lambda: machine.buttons("Release 4.8.0 installieren"))
-        machine.tap("Release 4.8.0 installieren")
+        machine.wait_until(lambda: machine.buttons("4.8.0 installieren"))
+        machine.tap("4.8.0 installieren")
         machine.tap("Installieren")
     machine.wait_until(lambda: "Unerwarteter Fehler" in "\n".join(labels(machine)))
     assert machine.buttons("Nach Updates suchen")[0].isEnabled()

@@ -6,6 +6,7 @@ from .base import AdminView
 from ...common import qt_icon_from_file_name
 
 from .system import System
+from .updates import Updates
 from .ports import Ports
 from .recipe_sets import RecipeSets
 from .settings import Settings
@@ -20,6 +21,7 @@ class Overview(AdminView):
 
         self.admin_navigation_items = [
             ["System", System],
+            ["Updates", Updates],
             ["Rezeptsets", RecipeSets],
             ["Positionen", Ports],
             ["Einstellungen", Settings],

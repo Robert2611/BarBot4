@@ -3,7 +3,7 @@ from PyQt5 import QtWidgets, QtCore
 from barbot.logic import BarBot, run_command
 from barbot.logic.recipes import RecipeCollection
 from barbot.logic.config import Ingredient
-from ..common import InputMethod, restart_barbot
+from ..common import InputMethod, button_row, restart_barbot, section_title
 from ..controls.list_selector import SelectorButton
 
 INGREDIENT_MAX_AMOUNT_OPTION = 17
@@ -96,21 +96,17 @@ class View(QtWidgets.QWidget):
 
     @staticmethod
     def set_system_view(container: QtWidgets.QWidget, barbot: BarBot = None):
-        """Get the systems view widget."""
+        """Fill container with the buttons that restart or close the app and the Pi"""
         if container.layout() is None:
             container.setLayout(QtWidgets.QVBoxLayout())
+        layout = container.layout()
 
-        label = QtWidgets.QLabel("Software")
-        container.layout().addWidget(label)
-        # reopen software
-        button = QtWidgets.QPushButton("Neu Starten")
-        button.clicked.connect(restart_barbot)
-        container.layout().addWidget(button)
-
-        # close software
-        button = QtWidgets.QPushButton("Schließen")
-        button.clicked.connect(QtWidgets.QApplication.instance().quit)
-        container.layout().addWidget(button)
+        layout.addWidget(section_title("BarBot-Software"))
+        restart = QtWidgets.QPushButton("Neu starten")
+        restart.clicked.connect(restart_barbot)
+        close = QtWidgets.QPushButton("Schließen")
+        close.clicked.connect(QtWidgets.QApplication.instance().quit)
+        layout.addWidget(button_row(restart, close))
 
         if barbot is not None:
             def reset_mac():
@@ -118,22 +114,16 @@ class View(QtWidgets.QWidget):
                 barbot.config.save()
                 barbot.reconnect()
 
-            button = QtWidgets.QPushButton("MAC Adresse zurücksetzen")
+            layout.addWidget(section_title("Mainboard-Verbindung"))
+            button = QtWidgets.QPushButton("MAC-Adresse zurücksetzen")
             button.clicked.connect(reset_mac)
-            container.layout().addWidget(button)
+            layout.addWidget(button)
 
-        label = QtWidgets.QLabel("PI")
-        container.layout().addWidget(label)
+        layout.addWidget(section_title("Raspberry Pi"))
+        shutdown = QtWidgets.QPushButton("Herunterfahren")
+        shutdown.clicked.connect(lambda: run_command("sudo shutdown now"))
+        reboot = QtWidgets.QPushButton("Neu starten")
+        reboot.clicked.connect(lambda: run_command("sudo reboot"))
+        layout.addWidget(button_row(shutdown, reboot))
 
-        # shutdown
-        button = QtWidgets.QPushButton("Herunterfahren")
-        button.clicked.connect(lambda: run_command("sudo shutdown now"))
-        container.layout().addWidget(button)
-
-        # reboot
-        button = QtWidgets.QPushButton("Neu Starten")
-        button.clicked.connect(lambda: run_command("sudo reboot"))
-        container.layout().addWidget(button)
-
-        # dummy
-        container.layout().addWidget(QtWidgets.QWidget(), 1)
+        layout.addStretch(1)

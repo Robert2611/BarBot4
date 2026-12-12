@@ -1,4 +1,4 @@
-"""Firmware update from the admin System screen (B-038): which versions it shows,
+"""Firmware update from the admin Updates screen (B-038): which versions it shows,
 when it offers the update, the confirmation, and how the update ends."""
 import json
 
@@ -6,7 +6,7 @@ import pytest
 from PyQt5 import QtWidgets
 
 from barbot.firmware import FIRMWARE_ENV, BundledFirmware
-from barbot.gui.view.admin import AdminLogin, System
+from barbot.gui.view.admin import AdminLogin, Updates
 from barbot.gui.view.general import BusyView
 from barbot.logic.communication import Command
 from barbot.logic.communication.protocol_spec import FIRMWARE_UPDATE_CHUNK_SIZE
@@ -55,14 +55,14 @@ def fixture_machine_factory(qtbot, folders):
         machine.stop()
 
 
-def open_system(machine):
+def open_updates(machine):
     machine.open_admin()
     assert isinstance(machine.view, AdminLogin)
     for digit in "0000":
         machine.tap(digit)
     machine.tap("Enter")
-    machine.tap("System")
-    assert isinstance(machine.view, System)
+    machine.tap("Updates")
+    assert isinstance(machine.view, Updates)
 
 
 def labels(machine):
@@ -70,13 +70,13 @@ def labels(machine):
             if label.isVisibleTo(machine.view)]
 
 
-# --- the System screen -----------------------------------------------------------
+# --- the Updates screen -----------------------------------------------------------
 
 def test_the_update_from_the_system_screen(machine_factory, bundle):
     bundle("v4.8.0")
     machine = machine_factory(40700)
     machine.fake.firmware_version_after_update = 40800
-    open_system(machine)
+    open_updates(machine)
     assert "Mainboard: v4.7.0" in labels(machine)
     assert "Mitgeliefert: v4.8.0" in labels(machine)
 
@@ -98,7 +98,7 @@ def test_the_update_from_the_system_screen(machine_factory, bundle):
 def test_the_confirmation_can_be_cancelled(machine_factory, bundle):
     bundle("v4.8.0")
     machine = machine_factory(40700)
-    open_system(machine)
+    open_updates(machine)
     machine.tap("Firmware aktualisieren")
     machine.tap("Abbrechen")
     assert machine.buttons("Firmware aktualisieren")
@@ -129,7 +129,7 @@ def test_no_update_offered(machine_factory, bundle, bundled, board_version, expe
     if bundled:
         bundle(bundled)
     machine = machine_factory(board_version)
-    open_system(machine)
+    open_updates(machine)
     assert expected in labels(machine)
     assert not machine.buttons("Firmware aktualisieren")
 
@@ -142,7 +142,7 @@ def test_no_update_offered(machine_factory, bundle, bundled, board_version, expe
 def test_update_offered(machine_factory, bundle, bundled, board_version):
     bundle(bundled)
     machine = machine_factory(board_version)
-    open_system(machine)
+    open_updates(machine)
     if bundled is None:
         assert "Mitgeliefert: Entwicklungsstand" in labels(machine)
     assert machine.buttons("Firmware aktualisieren")
@@ -156,7 +156,7 @@ COMMIT = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
 def test_the_same_development_build_is_not_offered_again(machine_factory, bundle):
     bundle("v99.99.99", COMMIT)
     machine = machine_factory(999999, 0x1a2b3c4)
-    open_system(machine)
+    open_updates(machine)
     assert "Mainboard: v99.99.99 (1a2b3c4)" in labels(machine)
     assert "Mitgeliefert: v99.99.99 (1a2b3c4)" in labels(machine)
     assert "Die Firmware ist aktuell." in labels(machine)
@@ -171,14 +171,14 @@ def test_the_same_development_build_is_not_offered_again(machine_factory, bundle
 def test_another_or_an_unknown_development_build_is_offered(machine_factory, bundle, bundled_commit, board_commit):
     bundle("v99.99.99", bundled_commit)
     machine = machine_factory(999999, board_commit)
-    open_system(machine)
+    open_updates(machine)
     assert machine.buttons("Firmware aktualisieren")
 
 
 def test_the_confirmation_shows_both_commits(machine_factory, bundle):
     bundle("v99.99.99", COMMIT)
     machine = machine_factory(999999, 0x7654321)
-    open_system(machine)
+    open_updates(machine)
     machine.tap("Firmware aktualisieren")
     text = "\n".join(labels(machine))
     assert "Von v99.99.99 (7654321) auf v99.99.99 (1a2b3c4)." in text
@@ -188,7 +188,7 @@ def test_a_release_is_not_asked_for_its_commit(machine_factory, bundle):
     bundle("v4.8.0", COMMIT)
     machine = machine_factory(40700, 0x1a2b3c4)
     assert not machine.sent(Command.GET_FIRMWARE_COMMIT)
-    open_system(machine)
+    open_updates(machine)
     assert "Mainboard: v4.7.0" in labels(machine)
 
 
