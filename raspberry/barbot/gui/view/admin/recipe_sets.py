@@ -48,16 +48,24 @@ class RecipeSets(AdminView):
         texts = [recipe_set.description]
         if recipe_set.by_hand:
             texts.append(f"Zusätzlich von Hand: {recipe_set.by_hand}")
+        # every port as it will be, not only the changed ones: setting up the
+        # machine from the shelf needs the whole list
         plan = plan_ports(self.barbot_.ports, recipe_set)
         swaps = port_swaps(self.barbot_.ports, plan)
         if swaps:
-            texts.append("Flaschen tauschen:")
-            for swap in swaps:
-                old = swap.old.name if swap.old is not None else "leer"
-                new = swap.new.name if swap.new is not None else "leer"
-                texts.append(f"Position {swap.port + 1}: {old} → {new}")
+            texts.append(f"Belegung ({len(swaps)} Positionen ändern sich):")
         else:
-            texts.append("Alle Zutaten sind schon angeschlossen.")
+            texts.append("Belegung (alles ist schon angeschlossen):")
+        for port, ingredient in sorted(plan.items()):
+            name = ingredient.name if ingredient is not None else "leer"
+            old = self.barbot_.ports.ingredient_at_port(port)
+            if old == ingredient:
+                change = ""
+            elif old is None:
+                change = " (neu)"
+            else:
+                change = f" (statt {old.name})"
+            texts.append(f"Position {port + 1}: {name}{change}")
         for text in texts:
             label = QtWidgets.QLabel(text)
             label.setWordWrap(True)
