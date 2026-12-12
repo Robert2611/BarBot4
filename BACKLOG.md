@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-050 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-051 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -220,36 +220,67 @@ wiederherstellen", the CLI `barbot-update --previous`. Tested with
 open for "Done when": an update in both directions on the Pi.
 
 ## B-049: Switch between recipe sets on the machine
-**Area:** raspberry · **Priority:** low · **Status:** to be discussed
+**Area:** raspberry · **Priority:** low · **Status:** decided (2026-12-12), ready to build
 
-`recipe-collections/` now holds several ingredient sets (`party-set`,
-`allrounder-set`, `ausgewogen-set`, `klassiker-set`, `familien-set`,
-`standard-set`): each
-README lists its 12 pump ingredients, and every recipe in the folder uses
-only those (`test_ingredient_set_fits_the_pumps`). Today only `standard` is
-installed (`barbot-setup` copies it into the user's recipes), and the other
-sets are just files in the package.
+`recipe-collections/` holds several ingredient sets (`standard-set`,
+`party-set`, `allrounder-set`, `ausgewogen-set`, `klassiker-set`,
+`familien-set`), each with at most 12 pump ingredients. Today only `standard`
+is installed (`barbot-setup` copies it into the user's recipes), and the sets
+are just files in the package. Wanted: the admin chooses a set on the
+machine, which puts its ingredients on the ports and shows its recipes, and
+can switch to another set later.
 
-`standard-set` is meant to replace `standard` as the default: it holds 15 of
-the 19 `standard` recipes unchanged. Of the other four, Anti is in
-`ausgewogen-set` and Guantanamo in `allrounder-set`. The original Planters
-Punch (brown rum and sugar syrup) and Virgin Colada (passion fruit juice) are
-in no set yet.
+Decisions:
+- **`set.yaml` per set:** each set folder has a `set.yaml` with `name`,
+  `description`, `pumps` (at most 12 ingredient identifiers) and `by_hand`:
+  a German text saying what else is needed besides the pumps (e.g. "Cola,
+  Sprite, Sprudelwasser"). It replaces the set READMEs, which are removed.
+  Structured top-ups are B-050.
+- **Static check:** a test requires a `set.yaml` in every folder of
+  `recipe-collections/`, at most 12 known pump ingredients without
+  duplicates, and that every recipe in the folder uses only those (plus
+  stirring and sugar). It replaces the README-based
+  `test_ingredient_set_fits_the_pumps`.
+- **`standard-set` replaces `standard`** as the default set; `standard` is
+  removed. Its Planters Punch and Virgin Colada, which fit no set as
+  written, are replaced by the versions in the other sets.
+- **Set recipes are read from the package, read-only.** Nothing is copied,
+  so an update brings fixed set recipes. "Save as my own recipe" copies one
+  into `recipes/` to change it. The UI marks whether a recipe is a set
+  recipe (default) or the user's own (custom).
+- **User recipes belong to no set:** they stay in `recipes/`, are always
+  loaded and are never touched by switching.
+- **Recipe list:** the active set's recipes plus the user's own. A user
+  recipe with the same name as a set recipe hides the set recipe.
+- **`fixed_recipes/` is removed:** set recipes take over its read-only role.
+  Files already in a machine's `fixed_recipes/` move into `recipes/` once.
+- **Switching keeps bottles in place:** ingredients in both sets stay on
+  their ports, the new ones go on the freed ports. A screen lists the swaps
+  ("Port 3: Gin → Tequila") and the admin confirms once the bottles are
+  changed. The set's `by_hand` text is shown there too.
+- **Only the admin can switch sets.**
+- **Migration:** `barbot-setup` copied the `standard` recipes into
+  `recipes/`. Copies identical to the shipped file move to `old_recipes/`;
+  edited ones stay as user recipes.
 
-Wanted: choose a set on the machine (admin), which puts its ingredients on
-the ports (`PortConfiguration`) and shows its recipes, and switch to another
-set later.
+**Done when:** every set has a `set.yaml` and the test above checks it, the
+admin can switch sets on the machine with the swap list, set recipes are
+read-only and marked in the UI, and no user recipe is lost by switching or
+by the migration.
 
-To discuss first:
-- **User-created recipes:** where do they live once sets exist? Belonging to
-  one set, shared by all sets, or shown whenever their ingredients are on the
-  pumps (the "only available" filter already does that)?
-- What happens to user recipes and the existing `fixed_recipes/` and
-  `recipes/` folders when switching, so nothing is lost or overwritten.
-- Copied into the data folder like `standard`, or read from the package, so
-  an update brings changed set recipes.
-- Whether the port order of a set matters (pump power for syrups is per type,
-  not per port, so probably not).
+## B-050: Top-ups as a structured recipe field
+**Area:** raspberry · **Priority:** low · **Status:** open
 
-**Done when:** the questions above are decided and written here, and the set
-can be switched on the machine without losing user recipes.
+Ingredients added by hand (Cola, Sprite, Sprudelwasser, Bitter Lemon …) are
+free text today ("Mit Cola auffüllen" in `post_instruction`), so the app
+can't tell what a recipe needs besides the pumps. Wanted: in the recipe
+editor the top-up is chosen from a dropdown of hand ingredients, stored as
+its own field in the recipe YAML, and shown to the user after mixing as
+today. Then a set's `by_hand` list (B-049) can be checked or derived from its
+recipes, and the "only available" filter can respect which hand ingredients
+are on hand. Existing `post_instruction` texts like "Mit Cola auffüllen"
+need a migration.
+
+**Done when:** top-ups are a structured field chosen from a list in the
+editor, shipped and user recipes use it (old texts migrated), and the
+mixing flow shows it as before.
