@@ -223,11 +223,18 @@ open for "Done when": an update in both directions on the Pi.
 **Area:** raspberry · **Priority:** low · **Status:** to be discussed
 
 `recipe-collections/` now holds several ingredient sets (`party-set`,
-`allrounder-set`, `ausgewogen-set`, `klassiker-set`, `familien-set`): each
+`allrounder-set`, `ausgewogen-set`, `klassiker-set`, `familien-set`,
+`standard-set`): each
 README lists its 12 pump ingredients, and every recipe in the folder uses
 only those (`test_ingredient_set_fits_the_pumps`). Today only `standard` is
 installed (`barbot-setup` copies it into the user's recipes), and the other
 sets are just files in the package.
+
+`standard-set` is meant to replace `standard` as the default: it holds 15 of
+the 19 `standard` recipes unchanged. Of the other four, Anti is in
+`ausgewogen-set` and Guantanamo in `allrounder-set`. The original Planters
+Punch (brown rum and sugar syrup) and Virgin Colada (passion fruit juice) are
+in no set yet.
 
 Wanted: choose a set on the machine (admin), which puts its ingredients on
 the ports (`PortConfiguration`) and shows its recipes, and switch to another
