@@ -4,7 +4,7 @@ Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
 ## B-051: Admin pages show where they are
-**Area:** raspberry · **Priority:** low · **Closed:** 2026-12-12 in PR #60
+**Area:** raspberry · **Priority:** low · **Closed:** 2026-12-12 in PR #60 and #61
 
 The admin pages had a small grey title and a wide "Übersicht" button below
 it. The button didn't look like a way back, and nothing showed that the page
