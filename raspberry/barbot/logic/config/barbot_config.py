@@ -79,6 +79,8 @@ class BarBotConfig:
     straw_dispenser_connected: bool = False
     sugar_dispenser_connected: bool = False
     sugar_per_unit: int = 4
+    # the recipe set in use, the name of its folder in recipe-collections (B-049)
+    recipe_set: str = "standard-set"
 
     def __init__(self, load_on_init: bool = True):
         self._filename = os.path.join(data_directory, "config.yaml")

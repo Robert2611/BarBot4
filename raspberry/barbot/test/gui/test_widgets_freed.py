@@ -22,11 +22,11 @@ from barbot.logic.recipes.recipe import load_recipe_from_file
 
 from .machine import Machine, use_temporary_data
 
-STANDARD_RECIPES = Path(__file__).resolve().parents[3] / "recipe-collections" / "standard"
+STANDARD_RECIPES = Path(__file__).resolve().parents[3] / "recipe-collections" / "standard-set"
 
 VIEWS = [
     admin.AdminLogin, admin.Overview, admin.Ports, admin.BalanceCalibration, admin.Cleaning,
-    admin.Settings, admin.System, admin.RemoveRecipe,
+    admin.Settings, admin.System, admin.RemoveRecipe, admin.RecipeSets,
     general.SystemBusyView, general.BusyView,
     user.ListRecipes, user.RecipeNewOrEdit, user.SingleIngredient, user.Statistics,
 ]

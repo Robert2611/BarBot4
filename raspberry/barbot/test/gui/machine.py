@@ -44,13 +44,12 @@ class FastTime:
 
 def use_temporary_data(monkeypatch, folder: Path) -> dict:
     """Point every data folder of the app at subfolders of `folder`"""
-    folders = {name: folder / name for name in ("recipes", "fixed", "old", "orders", "data")}
+    folders = {name: folder / name for name in ("recipes", "set", "old", "orders", "data")}
     for path in folders.values():
         path.mkdir(exist_ok=True)
     monkeypatch.setattr(states, "time", FastTime())
     monkeypatch.setattr(party, "orders_directory", str(folders["orders"]))
     monkeypatch.setattr(recipe_collection, "recipes_directory", str(folders["recipes"]))
-    monkeypatch.setattr(recipe_collection, "fixed_recipes_directory", str(folders["fixed"]))
     monkeypatch.setattr(recipe_collection, "old_recipes_directory", str(folders["old"]))
     monkeypatch.setattr(barbot_config, "data_directory", str(folders["data"]))
     monkeypatch.setattr(port_config, "data_directory", str(folders["data"]))

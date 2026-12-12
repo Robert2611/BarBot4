@@ -6,14 +6,16 @@ from pathlib import Path
 import pytest
 
 from barbot.logic.config import BarBotConfig, PortConfiguration
-from barbot.logic.config.ingredients import Stir, get_all_ingredients
+from barbot.logic.config.ingredients import Stir, Sugar
 from barbot.logic.config.port_config import PORT_COUNT
 from barbot.logic.recipes import recipe_collection
 from barbot.logic.recipes.recipe import RecipeFilter, load_recipe_from_file
 from barbot.logic.recipes.recipe_collection import RecipeCollection
+from barbot.logic.recipes.recipe_set import DEFAULT_RECIPE_SET, SET_FILE_NAME, load_recipe_set
 
 RECIPE_COLLECTIONS = Path(__file__).parents[3] / "recipe-collections"
-SHIPPED_RECIPES = sorted(RECIPE_COLLECTIONS.glob("*/*.yaml"))
+SHIPPED_RECIPES = sorted(p for p in RECIPE_COLLECTIONS.glob("*/*.yaml") if p.name != SET_FILE_NAME)
+RECIPE_SET_FOLDERS = sorted(p for p in RECIPE_COLLECTIONS.iterdir() if p.is_dir())
 
 VALID_RECIPE = """created: 2020-01-01 00:29:41
 post_instruction: "Mit Soda auffüllen"
@@ -111,17 +113,16 @@ def test_proper_dates_are_left_alone(tmp_path):
     assert (tmp_path / "Good.yaml").read_text(encoding="utf-8") == VALID_RECIPE
 
 
-def test_collection_fixes_user_recipes_but_not_fixed_recipes(tmp_path, monkeypatch):
+def test_collection_fixes_user_recipes_but_not_set_recipes(tmp_path, monkeypatch):
     user_folder = tmp_path / "recipes"
-    fixed_folder = tmp_path / "fixed_recipes"
+    fixed_folder = tmp_path / "set"
     user_folder.mkdir()
     fixed_folder.mkdir()
     write(user_folder, "Mine.yaml", TWO_DIGIT_RECIPE)
     write(fixed_folder, "Fixed.yaml", TWO_DIGIT_RECIPE)
     monkeypatch.setattr(recipe_collection, "recipes_directory", str(user_folder))
-    monkeypatch.setattr(recipe_collection, "fixed_recipes_directory", str(fixed_folder))
 
-    collection = RecipeCollection()
+    collection = RecipeCollection(str(fixed_folder))
     collection.load()
 
     assert len(collection._recipes) == 2
@@ -155,7 +156,7 @@ def test_missing_file_is_skipped(tmp_path):
 
 def test_collection_loads_good_recipes_next_to_broken_ones(tmp_path, monkeypatch):
     user_folder = tmp_path / "recipes"
-    fixed_folder = tmp_path / "fixed_recipes"
+    fixed_folder = tmp_path / "set"
     user_folder.mkdir()
     fixed_folder.mkdir()
     write(user_folder, "Good.yaml", VALID_RECIPE)
@@ -164,9 +165,8 @@ def test_collection_loads_good_recipes_next_to_broken_ones(tmp_path, monkeypatch
     write(fixed_folder, "Fixed Good.yaml", VALID_RECIPE)
     write(fixed_folder, "Fixed Broken.yaml", MALFORMED_RECIPES["broken_yaml"])
     monkeypatch.setattr(recipe_collection, "recipes_directory", str(user_folder))
-    monkeypatch.setattr(recipe_collection, "fixed_recipes_directory", str(fixed_folder))
 
-    collection = RecipeCollection()
+    collection = RecipeCollection(str(fixed_folder))
     collection.load()
 
     loaded = sorted((r.name, r.is_fixed) for r in collection._recipes)
@@ -182,25 +182,26 @@ def test_shipped_recipes_load(path):
     assert load_recipe_from_file(str(path.parent), path.name) is not None
 
 
-COLLECTIONS_WITH_PUMP_LIST = sorted(p.parent for p in RECIPE_COLLECTIONS.glob("*/README.md"))
+def test_the_default_set_is_shipped():
+    assert DEFAULT_RECIPE_SET in [p.name for p in RECIPE_SET_FOLDERS]
 
 
-def readme_pump_ingredients(folder: Path) -> set:
-    """The ingredient identifiers a collection's README lists as `* identifier` lines"""
-    lines = (folder / "README.md").read_text(encoding="utf-8").splitlines()
-    return {line[2:].strip() for line in lines if line.startswith("* ")}
-
-
-@pytest.mark.parametrize("folder", COLLECTIONS_WITH_PUMP_LIST, ids=lambda p: p.name)
-def test_ingredient_set_fits_the_pumps(folder):
-    """A collection with a README is an ingredient set: at most 12 pump ingredients,
-    all known, and every recipe in it uses only those (and stirring)"""
-    pumps = readme_pump_ingredients(folder)
-    assert 0 < len(pumps) <= PORT_COUNT
-    assert pumps <= {i.identifier for i in get_all_ingredients()}
-    for path in sorted(folder.glob("*.yaml")):
+@pytest.mark.parametrize("folder", RECIPE_SET_FOLDERS, ids=lambda p: p.name)
+def test_every_recipe_set_fits_the_pumps(folder):
+    """Every folder is a recipe set (B-049): a valid set file with at most 12 known
+    pump ingredients, no duplicates, and every recipe in it uses only those
+    (and stirring and sugar)"""
+    assert (folder / SET_FILE_NAME).is_file(), f"{folder.name} has no {SET_FILE_NAME}"
+    recipe_set = load_recipe_set(str(folder))
+    assert recipe_set is not None, f"{folder.name}/{SET_FILE_NAME} is not valid"
+    assert recipe_set.name and recipe_set.description
+    assert 0 < len(recipe_set.pumps) <= PORT_COUNT
+    pumps = {i.identifier for i in recipe_set.pumps}
+    recipes = sorted(p for p in folder.glob("*.yaml") if p.name != SET_FILE_NAME)
+    assert recipes
+    for path in recipes:
         recipe = load_recipe_from_file(str(folder), path.name)
-        used = {item.ingredient.identifier for item in recipe.items} - {Stir.identifier}
+        used = {item.ingredient.identifier for item in recipe.items} - {Stir.identifier, Sugar.identifier}
         assert used <= pumps, f"{path.name} needs {used - pumps}"
 
 

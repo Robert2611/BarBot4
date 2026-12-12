@@ -3,7 +3,6 @@
 __all__ = [
     "DATA_DIRECTORY_ENV",
     "data_directory",
-    "fixed_recipes_directory",
     "recipes_directory",
     "old_recipes_directory",
     "orders_directory",
@@ -30,7 +29,6 @@ def _create_if_not_exists(*path):
 
 
 # Create necessary directories
-fixed_recipes_directory = _create_if_not_exists(data_directory, "fixed_recipes")
 recipes_directory = _create_if_not_exists(data_directory, "recipes")
 old_recipes_directory = _create_if_not_exists(data_directory, "old_recipes")
 orders_directory = _create_if_not_exists(data_directory, "orders")

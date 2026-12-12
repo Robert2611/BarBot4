@@ -11,7 +11,7 @@ This file provides an overview of the folder organization for the BarBot4 projec
     - `/shared`: Common code and headers shared across multiple firmware projects.
     - `/mixer`, `/crusher`, `/straw`, `/sugar`: Firmware for specialized peripheral modules.
 - `/raspberry`: Main application and control software running on a Raspberry Pi.
-    - `/recipe-collections`: Organized recipe sets (e.g., `standard`, `party-set`).
+    - `/recipe-collections`: Recipe sets, one folder each with a `set.yaml` listing its pump ingredients (e.g., `standard-set`, `party-set`).
     - `/barbot`: The core Python source code.
         - `/gui`: PyQt5-based user interface components.
         - `/logic`: Core business logic, hardware interaction, and cocktail preparation flows.

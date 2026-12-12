@@ -18,7 +18,7 @@ from .gui import MainWindow
 from .logging_setup import setup_logging
 
 from .logic import BarBot, Mainboard
-from .logic.recipes import RecipeCollection
+from .logic.recipes import RecipeCollection, active_recipe_set
 from .logic.config import log_directory, BarBotConfig, PortConfiguration
 from .logic.communication import MainboardConnectionBluetooth
 from .logic.communication import MainboardConnectionMockup
@@ -88,7 +88,8 @@ def run(is_demo: bool, force_console_log: bool = False, check_start: bool = Fals
     bot = create_barbot(is_demo)
     bar_bot_thread = start_statemachine(bot)
 
-    recipe_collection = RecipeCollection()
+    recipe_set = active_recipe_set(bot.config.recipe_set)
+    recipe_collection = RecipeCollection(recipe_set.directory if recipe_set is not None else None)
     recipe_collection.load()
 
     app = QtWidgets.QApplication(sys.argv)

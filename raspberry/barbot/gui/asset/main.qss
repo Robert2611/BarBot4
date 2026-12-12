@@ -86,6 +86,12 @@ BusyView .Headline {
     color: #FFFFFF;
 }
 
+/* "Standard" (from the recipe set) or "Eigenes" next to a recipe's name */
+.RecipeOrigin {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 60%);
+}
+
 /* ---- buttons: black plastic parts ----------------------------------------- */
 
 QPushButton {

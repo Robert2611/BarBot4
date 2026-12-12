@@ -81,20 +81,23 @@ class ListRecipes(UserView):
         recipe_title_container.setLayout(QtWidgets.QHBoxLayout())
         left_column.layout().addWidget(recipe_title_container)
 
-        # edit button
-        if not recipe.is_fixed:
-            from .recipe_new_or_edit import RecipeNewOrEdit
-            icon = qt_icon_from_file_name("edit.png")
-            edit_button = QtWidgets.QPushButton(icon, "")
-            edit_button.setProperty("class", "BtnEdit")
-            edit_button.clicked.connect(
-                lambda checked, r=recipe: self._open_edit(r))
-            recipe_title_container.layout().addWidget(edit_button, 0)
+        # edit button: a set recipe is saved as the user's own when changed
+        icon = qt_icon_from_file_name("edit.png")
+        edit_button = QtWidgets.QPushButton(icon, "")
+        edit_button.setProperty("class", "BtnEdit")
+        edit_button.clicked.connect(
+            lambda checked, r=recipe: self._open_edit(r))
+        recipe_title_container.layout().addWidget(edit_button, 0)
 
         # title
         recipe_title = QtWidgets.QLabel(recipe.name)
         recipe_title.setProperty("class", "RecipeTitle")
         recipe_title_container.layout().addWidget(recipe_title, 1)
+
+        # whether it comes with the recipe set or is the user's own (B-049)
+        origin = QtWidgets.QLabel("Standard" if recipe.is_fixed else "Eigenes")
+        origin.setProperty("class", "RecipeOrigin")
+        recipe_title_container.layout().addWidget(origin, 0)
 
         # items container for holding the recipe items
         recipe_items_container = QtWidgets.QWidget()

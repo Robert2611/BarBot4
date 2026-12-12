@@ -20,7 +20,7 @@ from barbot.gui.common import set_no_spacing
 
 # shipped recipes, used so the tests don't depend on the user's ~/.config/barbot
 standard_recipes_path = os.path.join(
-    os.path.dirname(__file__), "..", "..", "..", "recipe-collections", "standard"
+    os.path.dirname(__file__), "..", "..", "..", "recipe-collections", "standard-set"
 )
 
 
@@ -39,7 +39,7 @@ def create_test_recipes() -> RecipeCollection:
     """Recipe collection filled with the shipped standard recipes"""
     collection = RecipeCollection()
     for file in sorted(os.listdir(standard_recipes_path)):
-        if file.endswith(".yaml"):
+        if file.endswith(".yaml") and file != "set.yaml":
             recipe = load_recipe_from_file(standard_recipes_path, file)
             if recipe is not None:
                 collection._recipes.append(recipe)

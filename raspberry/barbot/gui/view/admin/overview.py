@@ -7,6 +7,7 @@ from ...common import qt_icon_from_file_name
 
 from .system import System
 from .ports import Ports
+from .recipe_sets import RecipeSets
 from .settings import Settings
 from .cleaning import Cleaning
 from .remove_recipe import RemoveRecipe
@@ -19,6 +20,7 @@ class Overview(AdminView):
 
         self.admin_navigation_items = [
             ["System", System],
+            ["Rezeptsets", RecipeSets],
             ["Positionen", Ports],
             ["Einstellungen", Settings],
             ["Reinigung", Cleaning],

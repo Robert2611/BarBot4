@@ -17,11 +17,10 @@ from barbot.logic.recipes.recipe_collection import RecipeCollection
 @pytest.fixture(name="dirs")
 def fixture_dirs(tmp_path, monkeypatch):
     """Empty recipe folders for one test"""
-    folders = {name: tmp_path / name for name in ("recipes", "fixed", "old")}
+    folders = {name: tmp_path / name for name in ("recipes", "set", "old")}
     for folder in folders.values():
         folder.mkdir()
     monkeypatch.setattr(recipe_collection, "recipes_directory", str(folders["recipes"]))
-    monkeypatch.setattr(recipe_collection, "fixed_recipes_directory", str(folders["fixed"]))
     monkeypatch.setattr(recipe_collection, "old_recipes_directory", str(folders["old"]))
     return folders
 
@@ -69,7 +68,7 @@ def test_saved_recipe_reloads_with_the_name_it_shows(dirs, name):
     assert reload_names(collection) == [recipe.name]
     assert files(dirs["recipes"]) == [recipe.name + ".yaml"]
     # nothing written outside the recipes folder
-    assert files(dirs["fixed"]) == [] and files(dirs["old"]) == []
+    assert files(dirs["set"]) == [] and files(dirs["old"]) == []
 
 
 @pytest.mark.parametrize("name", ["", "   ", "!!!", "/"])
@@ -97,9 +96,9 @@ def test_adding_a_name_that_shares_a_file_does_not_overwrite(dirs):
     assert len(collection._recipes) == 1
 
 
-def test_fixed_recipe_names_are_taken(dirs):
-    (dirs["fixed"] / "Mojito.yaml").write_text(make_recipe("Mojito").to_yaml(), encoding="utf-8")
-    collection = RecipeCollection()
+def test_set_recipe_names_are_taken(dirs):
+    (dirs["set"] / "Mojito.yaml").write_text(make_recipe("Mojito").to_yaml(), encoding="utf-8")
+    collection = RecipeCollection(str(dirs["set"]))
     collection.load()
     assert collection.name_is_taken("Mojito")
     assert not collection.add(make_recipe("Mojito"))
@@ -164,16 +163,16 @@ def test_delete_keeps_every_old_version(dirs):
     assert reload_names(collection) == []
 
 
-def test_fixed_recipe_cannot_be_saved_or_deleted(dirs):
-    path = dirs["fixed"] / "Mojito.yaml"
+def test_set_recipe_cannot_be_saved_or_deleted(dirs):
+    path = dirs["set"] / "Mojito.yaml"
     content = make_recipe("Mojito").to_yaml()
     path.write_text(content, encoding="utf-8")
-    collection = RecipeCollection()
+    collection = RecipeCollection(str(dirs["set"]))
     collection.load()
     fixed = collection._recipes[0]
     assert fixed.is_fixed
     fixed.items[0] = RecipeItem(fixed.items[0].ingredient, 9)
-    assert not fixed.save(str(dirs["fixed"]))
+    assert not fixed.save(str(dirs["set"]))
     collection.remove(fixed)
     assert path.read_text(encoding="utf-8") == content
     assert files(dirs["old"]) == []
@@ -359,7 +358,7 @@ def test_the_filter_checks_every_recipe(dirs):
 
 # --- found by mutation testing (B-048) -------------------------------------------
 
-def test_replace_refuses_the_name_of_a_fixed_recipe(dirs):
+def test_replace_refuses_the_name_of_a_set_recipe(dirs):
     """Taken by a recipe in the list, though no file in the recipes folder has it"""
     collection = RecipeCollection()
     collection.add(make_recipe("Alt"))
@@ -423,15 +422,15 @@ def test_a_failed_swap_leaves_no_copy_and_no_folder_behind(dirs, monkeypatch):
 
 def test_load_reads_every_file_after_one_it_skips(dirs, monkeypatch):
     """Files that aren't recipes are skipped, the rest is still read"""
-    for folder in (dirs["recipes"], dirs["fixed"]):
+    for folder in (dirs["recipes"], dirs["set"]):
         (folder / "notes.txt").write_text("keine Rezepte\n", encoding="utf-8")
     make_recipe("Eigenes").save(str(dirs["recipes"]))
-    make_recipe("Fest").save(str(dirs["fixed"]))
+    make_recipe("Fest").save(str(dirs["set"]))
     listdir = os.listdir
     # the skipped file comes first, whatever order the drive gives
     monkeypatch.setattr(recipe_collection.os, "listdir",
                         lambda folder: sorted(listdir(folder), key=lambda name: name.endswith(".yaml")))
-    collection = RecipeCollection()
+    collection = RecipeCollection(str(dirs["set"]))
     collection.load()
     assert sorted((r.name, r.is_fixed) for r in collection._recipes) == [("Eigenes", False), ("Fest", True)]
 
