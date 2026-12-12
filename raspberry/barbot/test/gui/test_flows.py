@@ -310,10 +310,13 @@ def test_switch_the_recipe_set(machine, folders):
     shown = labels(machine)
     assert "Zusätzlich von Hand: Rum-Aroma" in shown
     # gin is not in the set: its port gets the set's first ingredient, the empty ones the others
-    assert f"Position 1: {GIN.name} → {party.pumps[0].name}" in shown
-    assert f"Position 2: leer → {party.pumps[1].name}" in shown
+    # every port is listed, the changed ones say what they replace
+    assert "Belegung (11 Positionen ändern sich):" in shown
+    assert f"Position 1: {party.pumps[0].name} (statt {GIN.name})" in shown
+    assert f"Position 2: {party.pumps[1].name} (neu)" in shown
+    assert "Position 12: leer" in shown
     machine.tap("Abbrechen")
-    assert machine.buttons("Party") and "Flaschen tauschen:" not in labels(machine)
+    assert machine.buttons("Party") and not any(t.startswith("Belegung") for t in labels(machine))
     assert machine.bot.ports.ingredient_at_port(0) == GIN
 
     machine.tap("Party")
@@ -331,7 +334,9 @@ def test_switch_the_recipe_set(machine, folders):
 
     # the same set again: nothing to swap
     machine.tap("Party (aktiv)")
-    assert "Alle Zutaten sind schon angeschlossen." in labels(machine)
+    shown = labels(machine)
+    assert "Belegung (alles ist schon angeschlossen):" in shown
+    assert f"Position 1: {party.pumps[0].name}" in shown
     machine.tap("Abbrechen")
 
 
@@ -341,7 +346,7 @@ def test_a_smaller_set_empties_a_port(machine, folders):
     machine.tap("Standard (aktiv)")
     machine.tap("Wechseln")
     machine.tap("Party")
-    assert any(text.endswith("→ leer") for text in labels(machine))
+    assert any(text.startswith("Position 12: leer (statt ") for text in labels(machine))
     machine.tap("Wechseln")
     saved = yaml.safe_load((folders["data"] / "ports.yaml").read_text(encoding="utf-8"))
     assert sum(1 for value in saved.values() if value) == len(get_recipe_set("party-set").pumps)
@@ -417,7 +422,7 @@ def test_a_set_without_hand_ingredients_says_nothing_about_them(machine, monkeyp
     machine.tap("Rezeptsets")
     machine.tap("Nur Gin")
     shown = labels(machine)
-    assert "Alle Zutaten sind schon angeschlossen." in shown
+    assert "Belegung (alles ist schon angeschlossen):" in shown
     assert not any(text.startswith("Zusätzlich von Hand") for text in shown)
 
 
