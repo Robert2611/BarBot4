@@ -8,7 +8,6 @@ class AdminLogin(AdminView):
         super().__init__(barbot, recipes)
         self._entered_password = ""
 
-        self._add_title_to_fixed_content("Admin Login")
         self._add_password_widget()
         self._add_numpad()
 
