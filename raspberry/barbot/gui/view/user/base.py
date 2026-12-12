@@ -1,4 +1,4 @@
-from PyQt5 import QtWidgets, QtCore
+from PyQt5 import QtWidgets, QtCore, sip
 from barbot.logic import RecipeCollection, BarBot
 from ...common import engrave, set_no_spacing
 from ..base import View
@@ -48,10 +48,15 @@ class UserView(View):
         self._content = QtWidgets.QWidget()
         self._content.setProperty("class", "IdleContent")
         scroller.setWidget(self._content)
+        _FixedAreaWatcher(self._fixed_content, scroller)
 
     def __add_fixed_content_to(self, content_wrapper):
         self._fixed_content = QtWidgets.QWidget()
         content_wrapper.layout().addWidget(self._fixed_content)
+
+    def has_fixed_area(self) -> bool:
+        """Whether the part above the scrolled content is shown, with the edge below it"""
+        return not self._fixed_content.isHidden()
 
     def __add_header(self):
         self.header = QtWidgets.QWidget()
@@ -99,3 +104,36 @@ class UserView(View):
 
     def _add_dummy_widget_to_content(self):
         self._content.layout().addWidget(QtWidgets.QWidget(), 1)
+
+
+class _FixedAreaWatcher(QtCore.QObject):
+    """Shows the fixed area above the scrolled content, and the edge between them, only while
+    the area holds something: an empty one left a gap and a line under the navigation.
+
+    A child of the area that holds the area and the scroller, never the view: a view held by
+    a child's Python object is freed by the garbage collector, which can crash Qt (B-047)."""
+
+    def __init__(self, fixed_area: QtWidgets.QWidget, scroller: QtWidgets.QScrollArea):
+        super().__init__(fixed_area)
+        self._fixed_area = fixed_area
+        self._scroller = scroller
+        fixed_area.installEventFilter(self)
+        self.update()
+
+    def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:  # pylint: disable=invalid-name
+        """Look again whenever a widget is added, removed, shown or hidden in the area"""
+        if event.type() in (QtCore.QEvent.ChildAdded, QtCore.QEvent.ChildRemoved, QtCore.QEvent.LayoutRequest) \
+                and not sip.isdeleted(self._fixed_area):  # its children go while it is deleted
+            self.update()
+        return False
+
+    def update(self):
+        """Show the area and the edge if a widget in it is shown"""
+        used = any(isinstance(child, QtWidgets.QWidget) and not child.isHidden()
+                   for child in self._fixed_area.children())
+        self._fixed_area.setVisible(used)
+        edge = "true" if used else "false"
+        if self._scroller.property("fixedAbove") != edge:
+            self._scroller.setProperty("fixedAbove", edge)
+            self._scroller.style().unpolish(self._scroller)
+            self._scroller.style().polish(self._scroller)

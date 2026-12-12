@@ -3,6 +3,27 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-053: No empty gap and line below the navigation
+
+**Area:** GUI · **Priority:** low
+
+Every page has a fixed part above its scrolled content, and the scrolled content
+had a line at its top. Only a few pages put something in the fixed part (the
+list's filters, the titles of ordering, editing and the admin login); on all
+others it was empty but still took about 25 px, so an empty gap and a line
+separating nothing sat below the navigation.
+
+**Done when:** the fixed part and the line show only when the fixed part holds
+something.
+
+**Resolution:** `_FixedAreaWatcher` in `gui/view/user/base.py` watches the fixed
+part (widgets added, removed, shown or hidden), hides it while no widget in it
+is shown and sets the scroller's `fixedAbove` property, which `main.qss` uses to
+drop the line. `UserView.has_fixed_area()` tells which it is; `test_look.py`
+checks every user and admin page and a fixed part that changes.
+
+**Closed:** 2026-12-12 in PR #63
+
 ## B-052: The admin System page is split, and fits the screen
 
 **Area:** GUI · **Priority:** medium
