@@ -59,6 +59,22 @@ QLabel {
     color: #000000;
 }
 
+/* the admin bar in place of the navigation: "ADMIN" or "‹ Admin / <page>" */
+.AdminBarTitle {
+    color: #0B0C0D;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 8px 2px 6px 2px;
+}
+
+.AdminBarSeparator {
+    color: #55585C;
+    font-size: 17px;
+    font-weight: 600;
+    padding: 8px 2px 6px 2px;
+}
+
 /* ---- text ----------------------------------------------------------------- */
 
 /* page titles: small capitals, like a label plate */
@@ -69,22 +85,6 @@ QLabel {
     text-transform: uppercase;
     color: #C4C7CB;
     padding: 14px 6px 6px 6px;
-}
-
-/* admin pages: "‹ Admin / <page>", the first part goes back to the overview */
-.BreadcrumbBack {
-    background: transparent;
-    border: none;
-    color: #FFFFFF;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    padding: 12px 6px 4px 6px;
-    text-align: left;
-}
-
-.BreadcrumbBack:pressed {
-    color: #C4C7CB;
 }
 
 /* what the machine is doing right now */

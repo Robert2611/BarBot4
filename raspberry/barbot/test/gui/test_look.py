@@ -80,16 +80,6 @@ def test_editing_a_recipe_marks_no_page(machine):
     assert headlines(machine.view) == ["Rezept bearbeiten"]
 
 
-def test_admin_pages_mark_no_page(machine):
-    machine.open_admin()
-    for digit in "0000":
-        machine.tap(digit)
-    machine.tap("Enter")
-    assert isinstance(machine.view, Overview)
-    assert marked(machine.view) == []
-    assert headlines(machine.view) == ["Admin"]
-
-
 ADMIN_PAGES = ["System", "Rezeptsets", "Positionen", "Einstellungen", "Reinigung",
                "Cocktails Löschen", "Waage kalibrieren"]
 ADMIN_TITLES = {"Cocktails Löschen": "Rezepte löschen", "Waage kalibrieren": "Kalibrierung"}
@@ -97,31 +87,55 @@ ADMIN_TITLES = {"Cocktails Löschen": "Rezepte löschen", "Waage kalibrieren": "
 
 def open_admin_overview(machine):
     machine.open_admin()
+    log_in(machine)
+
+
+def navigation_texts(view) -> list:
+    return [b.text() for b in view.navigation.findChildren(QtWidgets.QPushButton)
+            if b.isVisibleTo(view)]
+
+
+def test_the_admin_bar_replaces_the_navigation(machine):
+    """The admin area shows its own bar, not the user pages it has nothing to do with"""
+    machine.open_admin()
+    assert navigation_texts(machine.view) == ["Beenden ✕"]
+    assert machine.view.admin_location() == ["Admin"]
+    log_in(machine)
+    assert marked(machine.view) == []
+    assert navigation_texts(machine.view) == ["Beenden ✕"]
+    assert machine.view.admin_location() == ["Admin"]
+    assert headlines(machine.view) == []
+
+
+def log_in(machine):
     for digit in "0000":
         machine.tap(digit)
     machine.tap("Enter")
     assert isinstance(machine.view, Overview)
 
 
-def breadcrumb(view) -> list:
-    """The texts of the admin page's breadcrumb, in order"""
-    rows = [w for w in view.findChildren(QtWidgets.QWidget) if w.property("class") == "Breadcrumb"]
-    assert len(rows) == 1
-    layout = rows[0].layout()
-    return [layout.itemAt(i).widget().text() for i in range(layout.count())]
-
-
 @pytest.mark.parametrize("page", ADMIN_PAGES)
 def test_admin_pages_show_where_they_are(machine, page):
-    """'‹ Admin / <page>' instead of a title and an "Übersicht" button, and
-    '‹ Admin' goes back to the overview"""
+    """'‹ Admin / <page>' in the admin bar instead of a title and an "Übersicht"
+    button, and '‹ Admin' goes back to the overview"""
     open_admin_overview(machine)
     machine.tap(page)
     assert not isinstance(machine.view, Overview)
-    assert breadcrumb(machine.view) == ["‹ Admin", "/", ADMIN_TITLES.get(page, page)]
+    assert machine.view.admin_location() == ["‹ Admin", "/", ADMIN_TITLES.get(page, page)]
+    assert headlines(machine.view) == []
     assert machine.buttons("Übersicht") == []
     machine.tap("‹ Admin")
     assert isinstance(machine.view, Overview)
+
+
+@pytest.mark.parametrize("page", [None] + ADMIN_PAGES)
+def test_leaving_the_admin_area(machine, page):
+    open_admin_overview(machine)
+    if page is not None:
+        machine.tap(page)
+    machine.tap("Beenden ✕")
+    assert isinstance(machine.view, ListRecipes)
+    assert marked(machine.view) == ["Liste"]
 
 
 def test_navigation_is_engraved_into_the_header(machine):

@@ -9,7 +9,7 @@ class Ports(AdminView):
     def __init__(self, barbot: BarBot, recipes: RecipeCollection):
         super().__init__(barbot, recipes)
 
-        self._add_breadcrumb_to_fixed_content("Positionen")
+        self._show_admin_page("Positionen")
         self._add_list_of_ports()
         self._add_save_button()
 
