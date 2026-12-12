@@ -22,7 +22,9 @@ class TestRecipeCollection(unittest.TestCase):
         
         mock_load.side_effect = lambda folder, filename, **kwargs: recipe1 if filename == 'recipe1.yaml' else fixed1
         
-        self.collection.load()
+        self.collection.set_directory = 'fixed'
+        with patch('barbot.logic.recipes.recipe_collection.os.path.isdir', return_value=True):
+            self.collection.load()
         
         self.assertEqual(len(self.collection._recipes), 2)
         self.assertFalse(self.collection._recipes[0].is_fixed)

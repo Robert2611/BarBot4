@@ -25,7 +25,7 @@ def make_wheel(path: Path, leave_out=(), firmware=FIRMWARE, info=None, extra=())
         "barbot/firmware/__init__.py": b"",
         "barbot/firmware/mainboard_ota.bin": firmware,
         "barbot/firmware/mainboard_ota.json": json.dumps(info or INFO).encode(),
-        "recipe-collections/standard/Anti.yaml": b"items: []",
+        "recipe-collections/standard-set/set.yaml": b"name: Standard",
         **{name: b"" for name in extra},
     }
     wheel = path / "barbot-4.8.0-py3-none-any.whl"

@@ -68,8 +68,8 @@ def check_wheel(wheel: Path, firmware: Path, firmware_version: str, commit: str)
         missing = [name for name in ("barbot/firmware/__init__.py", "barbot/firmware/mainboard_ota.bin",
                                      "barbot/firmware/mainboard_ota.json")
                    if name not in names]
-        if not any(name.startswith("recipe-collections/standard/") for name in names):
-            missing.append("recipe-collections/standard/")
+        if "recipe-collections/standard-set/set.yaml" not in names:
+            missing.append("recipe-collections/standard-set/set.yaml")
         if missing:
             raise SystemExit(f"{wheel.name} lacks {', '.join(missing)}")
         if z.read("barbot/firmware/mainboard_ota.bin") != firmware.read_bytes():

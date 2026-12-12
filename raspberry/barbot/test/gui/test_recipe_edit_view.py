@@ -14,10 +14,9 @@ from barbot.logic.recipes.recipe_collection import RecipeCollection
 
 @pytest.fixture(name="recipes_dir")
 def fixture_recipes_dir(tmp_path, monkeypatch):
-    for name in ("recipes", "fixed", "old"):
+    for name in ("recipes", "set", "old"):
         (tmp_path / name).mkdir()
     monkeypatch.setattr(recipe_collection, "recipes_directory", str(tmp_path / "recipes"))
-    monkeypatch.setattr(recipe_collection, "fixed_recipes_directory", str(tmp_path / "fixed"))
     monkeypatch.setattr(recipe_collection, "old_recipes_directory", str(tmp_path / "old"))
     return tmp_path
 

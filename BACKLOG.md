@@ -219,55 +219,6 @@ wiederherstellen", the CLI `barbot-update --previous`. Tested with
 `test_update.py`, `test_software_update.py` and `test_start_check.py`. Still
 open for "Done when": an update in both directions on the Pi.
 
-## B-049: Switch between recipe sets on the machine
-**Area:** raspberry · **Priority:** low · **Status:** decided (2026-12-12), ready to build
-
-`recipe-collections/` holds several ingredient sets (`standard-set`,
-`party-set`, `allrounder-set`, `ausgewogen-set`, `klassiker-set`,
-`familien-set`), each with at most 12 pump ingredients. Today only `standard`
-is installed (`barbot-setup` copies it into the user's recipes), and the sets
-are just files in the package. Wanted: the admin chooses a set on the
-machine, which puts its ingredients on the ports and shows its recipes, and
-can switch to another set later.
-
-Decisions:
-- **`set.yaml` per set:** each set folder has a `set.yaml` with `name`,
-  `description`, `pumps` (at most 12 ingredient identifiers) and `by_hand`:
-  a German text saying what else is needed besides the pumps (e.g. "Cola,
-  Sprite, Sprudelwasser"). It replaces the set READMEs, which are removed.
-  Structured top-ups are B-050.
-- **Static check:** a test requires a `set.yaml` in every folder of
-  `recipe-collections/`, at most 12 known pump ingredients without
-  duplicates, and that every recipe in the folder uses only those (plus
-  stirring and sugar). It replaces the README-based
-  `test_ingredient_set_fits_the_pumps`.
-- **`standard-set` replaces `standard`** as the default set; `standard` is
-  removed. Its Planters Punch and Virgin Colada, which fit no set as
-  written, are replaced by the versions in the other sets.
-- **Set recipes are read from the package, read-only.** Nothing is copied,
-  so an update brings fixed set recipes. "Save as my own recipe" copies one
-  into `recipes/` to change it. The UI marks whether a recipe is a set
-  recipe (default) or the user's own (custom).
-- **User recipes belong to no set:** they stay in `recipes/`, are always
-  loaded and are never touched by switching.
-- **Recipe list:** the active set's recipes plus the user's own. A user
-  recipe with the same name as a set recipe hides the set recipe.
-- **`fixed_recipes/` is removed:** set recipes take over its read-only role.
-  Files already in a machine's `fixed_recipes/` move into `recipes/` once.
-- **Switching keeps bottles in place:** ingredients in both sets stay on
-  their ports, the new ones go on the freed ports. A screen lists the swaps
-  ("Port 3: Gin → Tequila") and the admin confirms once the bottles are
-  changed. The set's `by_hand` text is shown there too.
-- **Only the admin can switch sets.**
-- **Migration:** `barbot-setup` copied the `standard` recipes into
-  `recipes/`. Copies identical to the shipped file move to `old_recipes/`;
-  edited ones stay as user recipes.
-
-**Done when:** every set has a `set.yaml` and the test above checks it, the
-admin can switch sets on the machine with the swap list, set recipes are
-read-only and marked in the UI, and no user recipe is lost by switching or
-by the migration.
-
 ## B-050: Top-ups as a structured recipe field
 **Area:** raspberry · **Priority:** low · **Status:** open
 

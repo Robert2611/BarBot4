@@ -22,6 +22,10 @@ class RecipeNewOrEdit(UserView):
         if not self._is_new_cocktail:
             self._add_title_to_fixed_content("Rezept bearbeiten")
             self._set_current_navigation_item(None)
+        if self._original_recipe is not None and self._original_recipe.is_fixed:
+            hint = QtWidgets.QLabel("Standardrezept: Änderungen werden als eigenes Rezept gespeichert.")
+            hint.setWordWrap(True)
+            self._fixed_content.layout().addWidget(hint)
 
         self._add_name_and_instruction()
         self._add_ingredients(10)

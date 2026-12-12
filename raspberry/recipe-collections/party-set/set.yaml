@@ -1,0 +1,15 @@
+name: Party
+description: Fruchtige Partydrinks mit Pfirsichlikör und Mandelsirup.
+by_hand: Rum-Aroma
+pumps:
+- saft orange
+- saft ananas
+- saft zitrone
+- saft limette
+- tequila
+- rum braun
+- rum weiss
+- tripple sec
+- sirup grenadine
+- pfirsich likoer
+- sirup mandel

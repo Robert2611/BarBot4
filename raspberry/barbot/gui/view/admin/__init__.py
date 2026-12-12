@@ -7,3 +7,4 @@ from .cleaning import Cleaning
 from .settings import Settings
 from .system import System
 from .remove_recipe import RemoveRecipe
+from .recipe_sets import RecipeSets

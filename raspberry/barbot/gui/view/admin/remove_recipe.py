@@ -51,7 +51,8 @@ class RemoveRecipe(AdminView):
         self._list.setLayout(QtWidgets.QVBoxLayout())
         self._content.layout().addWidget(self._list, 1)
         recipes = self.recipes.get_filtered(self.barbot_.ports, self.barbot_.config, RecipeFilter(only_available=False))
-        for recipe in recipes:
+        # set recipes can't be removed, only the user's own
+        for recipe in (r for r in recipes if not r.is_fixed):
             # box to hold the recipe
             recipe_box = QtWidgets.QWidget()
             recipe_box.setLayout(QtWidgets.QHBoxLayout())

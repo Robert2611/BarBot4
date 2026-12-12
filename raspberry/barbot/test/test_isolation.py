@@ -14,7 +14,6 @@ def test_data_directory_is_the_test_override():
 def test_all_data_folders_are_inside_the_test_directory():
     root = os.path.realpath(directories.data_directory)
     for folder in (
-        directories.fixed_recipes_directory,
         directories.recipes_directory,
         directories.old_recipes_directory,
         directories.orders_directory,

@@ -6,12 +6,17 @@ from datetime import datetime
 import pytest
 import yaml
 
-from barbot.gui.view.admin import AdminLogin, BalanceCalibration, Overview, Ports, RemoveRecipe, Settings
+from barbot.gui.view.admin import (
+    AdminLogin, BalanceCalibration, Overview, Ports, RecipeSets, RemoveRecipe, Settings,
+)
 from barbot.gui.view.user import ListRecipes, OrderRecipe, RecipeNewOrEdit, SingleIngredient
 from barbot.logic.config import get_ingredient_by_identifier
 from barbot.logic.core.common import UserMessageType
 from barbot.logic.recipes.recipe import Recipe, RecipeItem, load_recipe_from_file
 from barbot.logic.recipes.recipe_collection import RecipeCollection
+from barbot.logic.recipes.recipe_set import get_recipe_set
+
+from PyQt5 import QtWidgets
 
 from .machine import GIN, Machine, use_temporary_data
 
@@ -286,3 +291,131 @@ def test_weight_updates_the_screen_in_the_gui_thread(machine, monkeypatch, view_
         machine.tap("OK")
     machine.wait_until(lambda: threads)
     assert all(thread is threading.main_thread() for thread in threads), threads
+
+
+# --- recipe sets (B-049) ---------------------------------------------------------
+
+def labels(machine) -> list:
+    return [label.text() for label in machine.view.findChildren(QtWidgets.QLabel)
+            if label.isVisibleTo(machine.view)]
+
+
+def test_switch_the_recipe_set(machine, folders):
+    login(machine)
+    machine.tap("Rezeptsets")
+    assert isinstance(machine.view, RecipeSets)
+    assert machine.buttons("Standard (aktiv)")
+    party = get_recipe_set("party-set")
+    machine.tap("Party")
+    shown = labels(machine)
+    assert "Zusätzlich von Hand: Rum-Aroma" in shown
+    # gin is not in the set: its port gets the set's first ingredient, the empty ones the others
+    assert f"Position 1: {GIN.name} → {party.pumps[0].name}" in shown
+    assert f"Position 2: leer → {party.pumps[1].name}" in shown
+    machine.tap("Abbrechen")
+    assert machine.buttons("Party") and "Flaschen tauschen:" not in labels(machine)
+    assert machine.bot.ports.ingredient_at_port(0) == GIN
+
+    machine.tap("Party")
+    machine.tap("Wechseln")
+    assert machine.splashes[-1] == "Rezeptset 'Party' ist aktiv."
+    assert machine.buttons("Party (aktiv)") and machine.buttons("Standard")
+    saved = yaml.safe_load((folders["data"] / "ports.yaml").read_text(encoding="utf-8"))
+    assert [saved[port] for port in range(len(party.pumps))] == [i.identifier for i in party.pumps]
+    config = yaml.safe_load((folders["data"] / "config.yaml").read_text(encoding="utf-8"))
+    assert config["recipe_set"] == "party-set"
+    # the set's recipes are shown read-only, the user's own recipe stays
+    names = {(r.name, r.is_fixed) for r in machine.recipes._recipes}
+    assert ("Mai Tai", True) in names and ("Mojito", False) in names
+    assert recipe_file(folders, "Mojito") is not None
+
+    # the same set again: nothing to swap
+    machine.tap("Party (aktiv)")
+    assert "Alle Zutaten sind schon angeschlossen." in labels(machine)
+    machine.tap("Abbrechen")
+
+
+def test_a_smaller_set_empties_a_port(machine, folders):
+    login(machine)
+    machine.tap("Rezeptsets")
+    machine.tap("Standard (aktiv)")
+    machine.tap("Wechseln")
+    machine.tap("Party")
+    assert any(text.endswith("→ leer") for text in labels(machine))
+    machine.tap("Wechseln")
+    saved = yaml.safe_load((folders["data"] / "ports.yaml").read_text(encoding="utf-8"))
+    assert sum(1 for value in saved.values() if value) == len(get_recipe_set("party-set").pumps)
+
+
+@pytest.fixture(name="set_machine")
+def fixture_set_machine(qtbot, folders):
+    """The machine with the recipes of the party set and the user's Mojito"""
+    recipes = RecipeCollection(get_recipe_set("party-set").directory)
+    mojito = Recipe()
+    mojito.name = "Mojito"
+    mojito.created = datetime(2024, 1, 1)
+    mojito.items = [RecipeItem(GIN, 4)]
+    assert recipes.add(mojito)
+    recipes.load()
+    machine = Machine(qtbot, recipes=recipes)
+    machine.start()
+    yield machine
+    machine.stop()
+
+
+def show_all_recipes(machine):
+    """Untick "Nur verfügbare"; the rebuilt list shows once Qt processed its events"""
+    for checkbox in machine.view.findChildren(QtWidgets.QCheckBox):
+        if checkbox.text() == "Nur verfügbare":
+            checkbox.setChecked(False)
+    QtWidgets.QApplication.processEvents()
+
+
+def origin_next_to(machine, title):
+    for label in machine.view.findChildren(QtWidgets.QLabel):
+        if label.text() == title and label.property("class") == "RecipeTitle":
+            row = label.parentWidget()
+            return next(l.text() for l in row.findChildren(QtWidgets.QLabel)
+                        if l.property("class") == "RecipeOrigin")
+    raise AssertionError(f"no recipe {title!r} on the screen")
+
+
+def test_set_recipes_are_marked_and_saved_as_own_when_changed(set_machine, folders):
+    machine = set_machine
+    show_all_recipes(machine)
+    assert origin_next_to(machine, "Mai Tai") == "Standard"
+    assert origin_next_to(machine, "Mojito") == "Eigenes"
+    machine.tap_next_to("Mai Tai", "BtnEdit")
+    assert isinstance(machine.view, RecipeNewOrEdit)
+    assert "Standardrezept: Änderungen werden als eigenes Rezept gespeichert." in labels(machine)
+    _, amount = machine.view._ingredient_widgets[0]
+    machine.choose(amount, "1")
+    machine.tap("Speichern")
+    assert "Rezept gespeichert" in machine.splashes
+    assert recipe_file(folders, "Mai Tai").items[0].amount == 1
+    assert list(folders["old"].iterdir()) == []
+    machine.tap("Liste")
+    show_all_recipes(machine)
+    assert origin_next_to(machine, "Mai Tai") == "Eigenes"
+
+
+def test_set_recipes_cannot_be_deleted(set_machine):
+    machine = set_machine
+    login(machine)
+    machine.tap("Cocktails Löschen")
+    titles = [label.text() for label in machine.view.findChildren(QtWidgets.QLabel)
+              if label.property("class") == "RecipeTitle"]
+    assert titles == ["Mojito"]
+
+
+def test_a_set_without_hand_ingredients_says_nothing_about_them(machine, monkeypatch):
+    from barbot.gui.view.admin import recipe_sets
+    from barbot.logic.recipes.recipe_set import RecipeSet
+    only_gin = RecipeSet("gin-set", "Nur Gin", "Gin pur", "", [GIN], "")
+    monkeypatch.setattr(recipe_sets, "get_recipe_sets", lambda: [only_gin])
+    login(machine)
+    machine.tap("Rezeptsets")
+    machine.tap("Nur Gin")
+    shown = labels(machine)
+    assert "Alle Zutaten sind schon angeschlossen." in shown
+    assert not any(text.startswith("Zusätzlich von Hand") for text in shown)
