@@ -3,6 +3,30 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-052: The admin System page is split, and fits the screen
+
+**Area:** GUI · **Priority:** medium
+
+The System page held the firmware, the software update, restarting the app and
+the Pi, all as one column of plain labels and buttons. "Vorherige Version …
+wiederherstellen" was wider than the screen on the Pi, so the page scrolled
+sideways.
+
+**Done when:** software and firmware updates have their own page, the pages
+have section titles, and no admin page is wider than the screen.
+
+**Resolution:** a new admin page "Updates" (`admin/updates.py`, formerly
+`system.py`) has a "Software" part (installed version, "Nach Updates suchen",
+then each offer as a name with a button "<version> installieren" or "<version>
+wiederherstellen" below it) and a "Firmware" part. "System" keeps
+"BarBot-Software" (Neu starten, Schließen side by side), "Mainboard-Verbindung"
+(MAC-Adresse zurücksetzen) and "Raspberry Pi" (Herunterfahren, Neu starten);
+the busy screen's system view uses the same layout. `test_look.py` checks that
+every admin page leaves `WIDTH_RESERVE_PX` of the screen width free, and
+`test_software_update.py` the same with long development versions offered.
+
+**Closed:** 2026-12-12 in PR #62
+
 ## B-051: Admin pages show where they are
 **Area:** raspberry · **Priority:** low · **Closed:** 2026-12-12 in PR #60 and #61
 

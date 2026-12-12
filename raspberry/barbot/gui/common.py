@@ -65,6 +65,23 @@ def engrave(widget: QtWidgets.QWidget):
     effect.setColor(QtGui.QColor(190, 192, 196, 200))
     widget.setGraphicsEffect(effect)
 
+def section_title(text: str) -> QtWidgets.QLabel:
+    """The title of a part of a page, like a small label plate (class SectionTitle)"""
+    label = QtWidgets.QLabel(text)
+    label.setProperty("class", "SectionTitle")
+    return label
+
+
+def button_row(*buttons: QtWidgets.QPushButton) -> QtWidgets.QWidget:
+    """Buttons side by side, each as wide as the others"""
+    row = QtWidgets.QWidget()
+    row.setLayout(QtWidgets.QHBoxLayout())
+    row.layout().setContentsMargins(0, 0, 0, 0)
+    for button in buttons:
+        row.layout().addWidget(button, 1)
+    return row
+
+
 def qt_icon_from_file_name(file_name) -> Qt.QIcon:
     """Get a QtIcon from containing an image located at a given path.
     :param file_name: Path to the image file"""

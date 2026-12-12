@@ -87,6 +87,16 @@ QLabel {
     padding: 14px 6px 6px 6px;
 }
 
+/* the title of a part of a page: the same plate, smaller */
+.SectionTitle {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #C4C7CB;
+    padding: 12px 0px 2px 0px;
+}
+
 /* what the machine is doing right now */
 BusyView .Headline {
     font-size: 24px;
