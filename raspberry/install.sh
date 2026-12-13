@@ -155,6 +155,21 @@ EOL
     fi
 }
 
+configure_backlight() {
+    # The app sets the display's brightness (B-054). The backlight's files belong to root:
+    # this rule lets the video group write the brightness, now and after every boot.
+    local rule="/etc/udev/rules.d/99-barbot-backlight.rules"
+    sudo tee "$rule" > /dev/null << 'EOL'
+SUBSYSTEM=="backlight", ACTION=="add", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"
+EOL
+    sudo udevadm control --reload-rules > "$REDIRECT" 2>&1
+    sudo udevadm trigger --subsystem-match=backlight --action=add > "$REDIRECT" 2>&1
+    if ! id -nG "$USER" | grep -qw video; then
+        sudo usermod -aG video "$USER"
+        log "  - Added $USER to the video group: log in again (or reboot) before the brightness can be set."
+    fi
+}
+
 run_setup() {
     "$VENV_PATH/bin/python3" -m barbot.setup
 }
@@ -175,6 +190,9 @@ main() {
     
     log "🖥️  Configuring system (rotation & autostart)..."
     configure_system
+
+    log "💡 Allowing the app to set the display's brightness..."
+    configure_backlight
     
     log "⚙️  Running initial setup..."
     run_setup

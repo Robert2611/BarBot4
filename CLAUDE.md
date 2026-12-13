@@ -124,7 +124,7 @@ Pushing a tag `v<x.y.z>` runs `.github/workflows/raspberry_archive.yml`. The wor
 - `install.sh --dev`: installs the wheel of the `dev` prerelease
 - run inside a git checkout: an editable install (`pip install -e .`). Its firmware is whatever you copy to `barbot/firmware/mainboard_ota.bin` (or point `BARBOT_FIRMWARE` at)
 
-Running it again updates in the same mode.
+Running it again updates in the same mode. It also adds the udev rule that lets the app set the display's brightness (B-054).
 
 **From the touchscreen** (B-046): Admin → Updates → "Nach Updates suchen" lists the latest release and the `dev` build and installs the chosen wheel with the running venv's pip, runs `barbot-setup`, starts the new version once with `barbot --check-start` and only then restarts the app; if that fails it installs the wheel of the version before again, which it keeps in `~/.config/barbot/wheels/` ("Vorherige Version", "<x> wiederherstellen" goes back to it). `barbot-update [--dev] [--check] [--previous]` is the same on the command line. Not for an editable install, and nothing that needs apt or sudo: that stays with `install.sh`.
 

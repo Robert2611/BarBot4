@@ -3,6 +3,28 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-054: The display's brightness can be set
+
+**Area:** GUI, install · **Priority:** medium
+
+With the steel look (B-044) the touchscreen was too bright, and on the portrait
+display the brightness changes with the viewing angle. Dimming only the GUI was
+tried with screenshots on the machine; dimming the backlight looked better (100
+of 255).
+
+**Done when:** a slider sets the backlight, the setting is kept and set again at
+start, and `install.sh` lets the app write the brightness.
+
+**Resolution:** `barbot/backlight.py` finds the first backlight in
+`/sys/class/backlight` and sets it in percent (10..100, never off).
+`BarBotConfig.screen_brightness` (default 40) is set at start and by a slider
+under "Bildschirm" on the admin System screen and in the busy screen's system
+view, which saves it half a second after it stops. `install.sh` adds
+`/etc/udev/rules.d/99-barbot-backlight.rules`, which lets the `video` group write
+`brightness`; without it the slider says to run `install.sh`.
+
+**Closed:** 2026-12-13 in PR #65
+
 ## B-053: No empty gap and line below the navigation
 
 **Area:** GUI · **Priority:** low

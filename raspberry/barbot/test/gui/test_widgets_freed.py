@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from PyQt5 import QtCore, QtWidgets
 
+from barbot.gui.controls.brightness import BrightnessControl
 from barbot.gui.controls.keyboard import Keyboard
 from barbot.gui.controls.list_selector import ListSelector, SelectorButton
 from barbot.gui.controls.numpad import Numpad
@@ -99,3 +100,4 @@ def test_controls_are_freed(machine):
     assert_freed(lambda: Numpad(QtWidgets.QSpinBox()), machine)
     assert_freed(lambda: ListSelector([("a", 1), ("b", 2)]), machine)
     assert_freed(lambda: SelectorButton("a", lambda: [("a", 1)]), machine)
+    assert_freed(lambda: BrightnessControl(machine.bot.config), machine)

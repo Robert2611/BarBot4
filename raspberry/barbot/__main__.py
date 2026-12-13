@@ -14,6 +14,7 @@ import psutil
 from PyQt5 import QtWidgets
 from PyQt5.QtCore import QTimer
 
+from . import backlight
 from .gui import MainWindow
 from .logging_setup import setup_logging
 
@@ -91,6 +92,9 @@ def run(is_demo: bool, force_console_log: bool = False, check_start: bool = Fals
     recipe_set = active_recipe_set(bot.config.recipe_set)
     recipe_collection = RecipeCollection(recipe_set.directory if recipe_set is not None else None)
     recipe_collection.load()
+
+    if not is_demo:
+        backlight.apply_brightness(bot.config.screen_brightness)
 
     app = QtWidgets.QApplication(sys.argv)
     setup_sigint(app)

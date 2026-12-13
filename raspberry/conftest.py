@@ -30,6 +30,9 @@ if _owns_test_data_directory:
     _test_data_directory = tempfile.mkdtemp(prefix=_PREFIX)
     os.environ["BARBOT_DATA_DIR"] = _test_data_directory
 
+# ... and away from the display's real backlight (B-054): tests that need one make their own
+os.environ["BARBOT_BACKLIGHT_DIR"] = os.path.join(_test_data_directory, "no-backlight")
+
 
 def pytest_sessionstart(session):  # pylint: disable=unused-argument
     """Create the data folders again: barbot creates them once, when it is imported, and

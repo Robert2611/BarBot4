@@ -12,6 +12,7 @@ from typing import List
 
 import yaml
 
+from ...backlight import limit_brightness
 from ..communication.protocol_spec import COMMANDS, Command
 from .directories import data_directory
 from .ingredients import Ingredient, IngredientType, get_all_ingredients
@@ -81,6 +82,8 @@ class BarBotConfig:
     sugar_per_unit: int = 4
     # the recipe set in use, the name of its folder in recipe-collections (B-049)
     recipe_set: str = "standard-set"
+    # the display's backlight in percent (B-054); 40 % is about 100 of the touchscreen's 255
+    screen_brightness: int = 40
 
     def __init__(self, load_on_init: bool = True):
         self._filename = os.path.join(data_directory, "config.yaml")
@@ -188,7 +191,15 @@ class BarBotConfig:
             else:
                 logging.warning("Config '%s' is %r, using %r", field, value, default)
         self._limit_to_firmware_ranges()
+        self._limit_brightness()
         return True
+
+    def _limit_brightness(self):
+        """Keep the backlight bright enough to see the slider (B-054)"""
+        limited = limit_brightness(self.screen_brightness)
+        if limited != self.screen_brightness:
+            logging.warning("Config 'screen_brightness' is %r, using %i", self.screen_brightness, limited)
+            self.screen_brightness = limited
 
     def _limit_to_firmware_ranges(self):
         """Keep settings that are sent to the mainboard within what it accepts.
