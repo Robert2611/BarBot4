@@ -1,12 +1,14 @@
 import logging
 import math
 import re
-from typing import Callable, Optional
+from typing import Callable, Optional, Tuple
 from .common import (
     ErrorType, CommunicationResult, RawResponse, ResponseTypes, WIRE_RESPONSE_TYPES,
     FirmwareVersion, decode_firmware_commit, decode_firmware_version, is_mainboard_error, ABORT, Command
 )
-from .protocol_spec import VersionGates, FIRMWARE_UPDATE_CHUNK_SIZE
+from .protocol_spec import (
+    VersionGates, FIRMWARE_UPDATE_CHUNK_SIZE, LEDMode, PlatformLEDMode, LED_MODE_SINCE, PLATFORM_LED_MODE_SINCE,
+)
 from .connection import MainboardConnection
 
 # what a development build of the firmware reports (the placeholder of
@@ -52,6 +54,8 @@ class Mainboard(VersionGates):
         self._firmware_version: FirmwareVersion = FirmwareVersion(0, 0, 0)
         self._firmware_version_answered = False
         self._firmware_commit: Optional[str] = None
+        # a development build that knows GetFirmwareCommit is newer than v4.6.0
+        self._firmware_commit_answered = False
 
     @property
     def is_connected(self):
@@ -69,6 +73,28 @@ class Mainboard(VersionGates):
         built from (B-042), None if unknown: a release, a build without a commit,
         or firmware that can't tell (v4.6.0 reports v99.99.99 too)"""
         return self._firmware_commit
+
+    def _has_firmware(self, since: Optional[Tuple[int, int, int]]) -> bool:
+        """Whether the board's firmware is `since` or newer. A development
+        build (v99.99.99) counts only if it answered GetFirmwareCommit: v4.6.0
+        reports v99.99.99 too."""
+        if since is None:
+            return True
+        version = self._firmware_version
+        if (version.major, version.minor, version.patch) < since:
+            return False
+        return version != DEVELOPMENT_FIRMWARE_VERSION or self._firmware_commit_answered
+
+    def supports_led_mode(self, mode: LEDMode) -> bool:
+        """Whether the board shows this strip mode (SetLED). Older firmware
+        ACKs a mode it doesn't know and shows nothing sensible."""
+        return self._has_firmware(LED_MODE_SINCE.get(mode))
+
+    def supports_platform_led_mode(self, mode: PlatformLEDMode) -> bool:
+        """Whether the board takes this platform mode (PlatformLED). The
+        balance board's own firmware version is unknown, so only modes without
+        `since` are safe."""
+        return self._has_firmware(PLATFORM_LED_MODE_SINCE.get(mode))
 
     @property
     def firmware_version_answered(self) -> bool:
@@ -121,14 +147,17 @@ class Mainboard(VersionGates):
                 return True
         self._firmware_version = FirmwareVersion(0, 0, 0)
         self._firmware_commit = None
+        self._firmware_commit_answered = False
         return False
 
     def _read_firmware_commit(self) -> Optional[str]:
         """Ask a development build which commit it was built from. A release
         is told apart by its version, so it isn't asked."""
+        self._firmware_commit_answered = False
         if self._firmware_version != DEVELOPMENT_FIRMWARE_VERSION or not self.supports_get_firmware_commit_command:
             return None
         response = self.get(Command.GET_FIRMWARE_COMMIT)
+        self._firmware_commit_answered = response.was_successful
         if not response.was_successful or not response.return_parameters:
             # v4.6.0 reports v99.99.99 too, but doesn't know the command
             logging.info("Firmware commit is unknown")

@@ -70,7 +70,8 @@ pio test -e native               # Unity tests in test/ (line handling, the stat
 - **Non-blocking:** `StateMachine` (`BarBotState_t`) is a non-blocking state machine. The `start_*()` methods set the state, and `update()` advances it. Don't add blocking waits to `update()`.
 - **Board classes:** each extension board has a wrapper class (`BalanceBoard`, `MixerBoard`, …) built on `WireProtocol`.
 - **Config:** pins, positions (mm from home), weight limits and timeouts are in `include/Configuration.h`.
-- **LED tool:** `LEDSimulator.py` is a desktop tool for previewing LED animations. It is not part of the build.
+- **LED tool:** `LEDSimulator.py` is a desktop tool for previewing LED animations (all strip modes except the random TWINKLE). It is not part of the build; keep it in step with `LEDController.cpp`.
+- **LED modes:** the strip (`mainboard/src/LEDController.cpp`) and the platform ring (`balance/src/LEDController.cpp`) draw the modes of `led_modes` and `platform_led_modes` in the spec. A mode at or above the generated `LED_TYPE_COUNT`/`BALANCE_LED_TYPE_COUNT` turns the LEDs off. A new mode gets a `since` in the spec, so the Pi only offers it on new enough firmware; `SetLED`/`PlatformLED` accept 0..9, so a tenth mode also changes the range (and the boundary transcripts). On the balance board `setType()` runs in the I2C interrupt and only notes the mode; `update()` in `loop()` draws it.
 
 ## Pi ↔ mainboard protocol (`mainboard/src/Protocol.cpp`)
 

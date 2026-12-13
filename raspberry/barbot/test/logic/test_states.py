@@ -31,6 +31,7 @@ class TestStates(unittest.TestCase):
         self.mock_context.parties.current_party = MagicMock()
         self.mock_context.connected_boards = []
         self.mock_context.current_recipe_item = MagicMock()
+        self.mock_context.light_preview_sec = None
         
         # Global patches to speed up and avoid hangs
         self.sleep_patcher = patch('time.sleep', return_value=None)
