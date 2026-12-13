@@ -11,7 +11,9 @@ NO_BACKLIGHT = "Die Helligkeit dieses Displays lässt sich nicht einstellen."
 class BrightnessControl(QtWidgets.QWidget):
     """Sets the backlight while the slider moves and saves it in the config.
 
-    Holds the config, never a screen: it is a child of one (B-047)."""
+    Holds the config, never a screen: it is a child of one (B-047). A save that
+    is still waiting when the screen closes runs then, so leaving the screen
+    right after moving the slider keeps the value."""
 
     def __init__(self, config: BarBotConfig):
         super().__init__()
@@ -37,6 +39,8 @@ class BrightnessControl(QtWidgets.QWidget):
         self._save_timer = QtCore.QTimer(self)
         self._save_timer.setSingleShot(True)
         self._save_timer.timeout.connect(self._save)
+        # not a method: when 'destroyed' is sent, the control is already half gone
+        self.destroyed.connect(_save_if_pending(config, self._save_timer))
 
         if self._backlight is None:
             self.label.setText(NO_BACKLIGHT)
@@ -61,3 +65,13 @@ class BrightnessControl(QtWidgets.QWidget):
 
     def _save(self):
         self._config.save()
+
+
+def _save_if_pending(config: BarBotConfig, timer: QtCore.QTimer):
+    """A slot that saves the config if the timer has not done it yet; it holds
+    the config and the timer, never the control (B-047)"""
+    def save():
+        if timer.isActive():
+            timer.stop()
+            config.save()
+    return save

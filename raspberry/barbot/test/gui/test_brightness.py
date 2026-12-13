@@ -62,6 +62,19 @@ def test_the_slider_sets_the_backlight_and_is_saved(machine, screen):
     machine.wait_until(lambda: saved_brightness(machine) == 60)
 
 
+def test_leaving_the_screen_right_away_still_saves(machine, screen, monkeypatch):
+    monkeypatch.setattr(brightness, "SAVE_DELAY_MS", 60_000)  # the timer can't be what saves
+    control = open_system(machine)
+    control.slider.setValue(70)
+    assert saved_brightness(machine) is None
+    gone = []
+    control.destroyed.connect(lambda: gone.append(True))
+    machine.tap("‹ Admin")
+    machine.wait_until(lambda: gone)
+    assert saved_brightness(machine) == 70
+    assert (screen / "brightness").read_text() == "178"
+
+
 def test_the_slider_keeps_the_screen_visible(machine, screen):
     control = open_system(machine)
     assert control.slider.minimum() == backlight.BRIGHTNESS_MIN
