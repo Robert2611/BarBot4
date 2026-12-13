@@ -27,12 +27,12 @@ from barbot.logic.config.port_config import PortConfiguration
 from barbot.logic.recipes.recipe import RecipeItem
 from barbot.logic.core.barbot_context import BarBotContext
 from barbot.logic.core.common import UserInputType, UserMessageType
+from barbot.logic.core.lighting import LightSituation, platform_mode, show_lights, strip_mode
 
 from ..communication import (
     BoardType,
     Command,
     ResponseTypes,
-    LEDMode,
     PlatformLEDMode,
     ErrorType as CommError,
     Mainboard,
@@ -113,7 +113,7 @@ class BarBotState(ABC):
 
         self._context.message = UserMessageType.PLACE_GLAS
         self._context.reset_user_input()
-        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.BLINK.value)
+        show_lights(self._config, self._mainboard, LightSituation.PLACE_GLASS)
 
         # Wait until glas is present or user input is given
         success = False
@@ -404,7 +404,7 @@ class StartupState(BarBotState):
         self._context.remove_message()
 
         # Configure mainboard with config values
-        self._mainboard.set(Command.SET_LED, LEDMode.RAINBOW.value)
+        self._mainboard.set(Command.SET_LED, strip_mode(self._config, self._mainboard, LightSituation.IDLE).value)
         self._mainboard.set(Command.SET_SPEED, self._config.max_speed)
         self._mainboard.set(Command.SET_ACCEL, self._config.max_accel)
         self._mainboard.set(Command.SET_PUMP_POWER, self._config.pump_power)
@@ -419,6 +419,9 @@ class StartupState(BarBotState):
 class IdleState(BarBotState):
     """Handle idle state"""
 
+    # when a light preview ends, by the state machine's clock
+    _light_preview_end: Optional[float] = None
+
     def on_enter(self):
         """Actions to perform when entering idle state"""
         self._context.abort_mixing = False
@@ -426,8 +429,9 @@ class IdleState(BarBotState):
         # reset current values
         self._context.current_mixing_options = None
         self._context.current_recipe_item = None
-        self._mainboard.set(Command.SET_LED, LEDMode.RAINBOW.value)
-        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.OFF.value)
+        show_lights(self._config, self._mainboard, LightSituation.IDLE)
+        self._light_preview_end = None
+        self._context.light_preview_sec = None
         # move to where zero should be, if no motor steps were skipped
         self._mainboard.do(Command.MOVE, 0)
         self._mainboard.do(Command.HOME)
@@ -457,6 +461,8 @@ class IdleState(BarBotState):
         if idle_task is not None:
             idle_task.execute(self._mainboard)
 
+        self._end_light_preview()
+
         # ensure minimum idle time
         time_diff = time.time() - start_time
         if time_diff < MIN_IDLE_TIME_SEC:
@@ -466,17 +472,29 @@ class IdleState(BarBotState):
         return None
 
 
+    def _end_light_preview(self):
+        """Show the idle lights again once a preview (B-055) has run its time"""
+        preview_sec = self._context.light_preview_sec
+        if preview_sec is not None:
+            self._context.light_preview_sec = None
+            self._light_preview_end = time.time() + preview_sec
+        if self._light_preview_end is not None and time.time() >= self._light_preview_end:
+            self._light_preview_end = None
+            show_lights(self._config, self._mainboard, LightSituation.IDLE)
+
+
 class MixingState(BarBotState):
     """Handle mixing state"""
 
     def _finish_mixing(self):
         """Handle mixing completion"""
         self._context.message = UserMessageType.MIXING_DONE_REMOVE_GLAS
-        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.BLINK.value)
-        self._mainboard.set(Command.SET_LED, LEDMode.POSITION_WATERFALL.value)
+        show_lights(self._config, self._mainboard, LightSituation.DONE)
 
         self._delay_and_keep_communicating(4)
-        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.OFF.value)
+        self._mainboard.set(
+            Command.PLATFORM_LED,
+            platform_mode(self._config, self._mainboard, LightSituation.IDLE).value)
 
         self._context.parties.current_party.add_order(
             self._context.current_mixing_options.recipe
@@ -500,8 +518,7 @@ class MixingState(BarBotState):
 
         self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.ROTATE.value)
         self._delay_and_keep_communicating(1)
-        self._mainboard.set(Command.PLATFORM_LED, PlatformLEDMode.CHASE.value)
-        self._mainboard.set(Command.SET_LED, LEDMode.DRAFT_POSITION.value)
+        show_lights(self._config, self._mainboard, LightSituation.MIXING)
         self._context.reset_user_input()
 
         # Process each recipe item

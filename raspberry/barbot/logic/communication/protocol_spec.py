@@ -202,6 +202,10 @@ class LEDMode(Enum):
     RAINBOW = 3
     POSITION_WATERFALL = 4
     DRAFT_POSITION = 5
+    BREATHING = 6
+    RAINBOW_SLOW = 7
+    DRINK_READY = 8
+    TWINKLE = 9
 
 
 class PlatformLEDMode(Enum):
@@ -212,6 +216,32 @@ class PlatformLEDMode(Enum):
     ROTATE = 3
     PULSING = 4
     CHASE = 5
+
+
+# the first firmware that knows a mode, None for modes every firmware knows
+LED_MODE_SINCE: Dict[LEDMode, Optional[Tuple[int, int, int]]] = {
+    LEDMode.OFF: None,
+    LEDMode.CONTINOUS: None,
+    LEDMode.BLINK: None,
+    LEDMode.RAINBOW: None,
+    LEDMode.POSITION_WATERFALL: None,
+    LEDMode.DRAFT_POSITION: None,
+    LEDMode.BREATHING: (4, 7, 0),
+    LEDMode.RAINBOW_SLOW: (4, 7, 0),
+    LEDMode.DRINK_READY: (4, 7, 0),
+    LEDMode.TWINKLE: (4, 7, 0),
+}
+
+
+# the first firmware that knows a mode, None for modes every firmware knows
+PLATFORM_LED_MODE_SINCE: Dict[PlatformLEDMode, Optional[Tuple[int, int, int]]] = {
+    PlatformLEDMode.OFF: None,
+    PlatformLEDMode.CONTINOUS: None,
+    PlatformLEDMode.BLINK: None,
+    PlatformLEDMode.ROTATE: None,
+    PlatformLEDMode.PULSING: None,
+    PlatformLEDMode.CHASE: None,
+}
 
 
 class VersionGates:

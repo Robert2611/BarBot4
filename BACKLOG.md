@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-056 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-057 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -236,46 +236,23 @@ need a migration.
 editor, shipped and user recipes use it (old texts migrated), and the
 mixing flow shows it as before.
 
-## B-055: Choose the LED animations per situation on the admin screen
-**Area:** raspberry, firmware, protocol · **Priority:** low · **Status:** open
+## B-056: More LED effects: data, positions and the platform ring
+**Area:** firmware, raspberry, protocol · **Priority:** low · **Status:** open
 
-Today `states.py` hard-codes which strip and platform animation runs when
-(idle: RAINBOW / OFF, waiting for a glass: BLINK, pouring: DRAFT_POSITION /
-CHASE, done: POSITION_WATERFALL / BLINK). Wanted: the admin can pick the
-animation for each situation from a dropdown, and add new, nicer animations.
+What B-055 left out:
+- **Effects that need data from the Pi:** pouring in the ingredient's colour,
+  a progress bar of the whole drink, a colour per bottle at rest. Needs new
+  commands (e.g. `SetLEDColor <rgb>`, `SetLEDProgress <percent>`) with `since`,
+  transcript success and failure cases, and a colour per ingredient.
+- **More situations:** crushing, stirring and sugar (effects at their
+  positions), errors (red pulse where it happened, e.g. the empty pump).
+- **New platform ring modes:** the Pi doesn't know the balance board's
+  firmware version, so it can't tell whether a new `platform_led_modes` entry
+  is shown. Needs a version query over I2C first (see B-039).
+- **Check on the machine:** the new strip modes (BREATHING, RAINBOW_SLOW,
+  DRINK_READY, TWINKLE) and the preview, and whether brightness and speed
+  need tuning.
 
-**Situations (one setting each, strip and platform ring separately):**
-idle, waiting for a glass, pouring, crushing/stirring/sugar, drink ready,
-error. Possibly a "dim after N minutes idle" option.
-
-**Pi side:**
-- `BarBotConfig` gets one field per situation (e.g. `led_idle`,
-  `led_pouring`, `platform_led_idle`, ...) holding the mode *name*, not the
-  number, so the YAML stays readable and survives renumbering. Default = what
-  `states.py` does today, so nothing changes until someone picks something.
-- The admin Einstellungen page gets a section "Beleuchtung" with a
-  `QComboBox` per setting (the page has only spin boxes and checkboxes so
-  far; add a `"type": "choice"` entry). German display names per mode
-  ("Regenbogen", "Wasserfall", ...). Modes the connected firmware doesn't
-  support (`since`) are hidden or greyed out. Ideally a "Vorschau" button
-  sends the chosen mode right away.
-- `states.py` reads the configured mode instead of the hard-coded one; an
-  unknown or unsupported value falls back to the default.
-
-**Firmware side (new modes, each with a `since` in `protocol.yaml`):**
-ideas from the 2026-12-13 discussion: breathing, slow rainbow, platform
-spot that follows the platform, outward "drink ready" waves, error marked at
-its position, crusher/stirrer/sugar effects at their positions, fire,
-twinkle, scanner (connection lost/startup). Animations that need data
-(pouring progress in the ingredient's colour, overall progress bar, a
-colour per bottle) need new commands such as `SetLEDColor`/`SetLEDProgress`;
-do those as a second step. Each new command needs transcript success and
-failure cases. Smoother frames (20–30 ms) while at it.
-
-Do B-054 first (the fixes and the spec range of `SetLED`/`PlatformLED`).
-
-**Done when:** the admin page has a dropdown per situation for strip and
-platform, the choice is saved in the config and used by the state machine,
-older firmware only offers the modes it knows, at least a few new modes
-exist, tests cover the config, the page and the states, and the result was
-checked once on the machine.
+**Done when:** at least the colour/progress effects exist with a gated
+command, the extra situations have settings, and the effects were checked on
+the machine.

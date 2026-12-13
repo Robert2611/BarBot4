@@ -138,6 +138,10 @@ def check_spec(spec: dict):
             _require(isinstance(mode["name"], str) and re.fullmatch(r"[A-Z][A-Z0-9_]*", mode["name"]) is not None,
                      f"{key}: bad name {mode['name']!r} (quote words YAML reads as booleans, like OFF)")
             _require(type(mode["value"]) is int, f"{key}: {mode['name']} needs a whole-number value")
+            unknown = set(mode) - {"value", "name", "since"}
+            _require(not unknown, f"{key}: {mode['name']}: unknown keys {sorted(unknown)}")
+            if "since" in mode:
+                parse_version(mode["since"])
         _check_unique([mode["value"] for mode in spec[key]], f"value in {key}")
         _check_unique([mode["name"] for mode in spec[key]], f"name in {key}")
         # the firmware takes every value below the generated *_COUNT as a known mode
@@ -331,6 +335,14 @@ def render_python(spec: dict) -> str:
                     [(mode["name"], mode["value"], None) for mode in spec["led_modes"]])
     out += _py_enum("PlatformLEDMode", "Modes of the platform LEDs (PlatformLED)",
                     [(mode["name"], mode["value"], None) for mode in spec["platform_led_modes"]])
+    for key, name, enum in (("led_modes", "LED_MODE_SINCE", "LEDMode"),
+                            ("platform_led_modes", "PLATFORM_LED_MODE_SINCE", "PlatformLEDMode")):
+        out += ["", "", f"# the first firmware that knows a mode, None for modes every firmware knows",
+                f"{name}: Dict[{enum}, Optional[Tuple[int, int, int]]] = {{"]
+        for mode in spec[key]:
+            since = parse_version(mode["since"]) if "since" in mode else None
+            out.append(f"    {enum}.{mode['name']}: {since!r},")
+        out.append("}")
 
     out += ["", "",
             "class VersionGates:",

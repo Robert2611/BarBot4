@@ -4,11 +4,20 @@ import numpy as np
 from matplotlib.widgets import Button, Slider
 from enum import Enum, auto
 import colorsys
+import math
 
 class LED_Type(Enum):
     Waterfall = auto(),
     Rainbow = auto(),
-    Draft = auto()
+    Draft = auto(),
+    Breathing = auto(),
+    RainbowSlow = auto(),
+    DrinkReady = auto()
+    # TWINKLE is random, it isn't simulated
+
+
+# the time-based modes take one frame as this many ms
+MS_PER_FRAME = 100
     
     
 selected_LED_Type = LED_Type.Draft
@@ -49,6 +58,32 @@ def get_colors(frame, position):
                 brightness = 0.999
             colors.append((0, brightness * brightness, 0))
             
+    elif selected_LED_Type == LED_Type.Breathing:
+        millis = frame * MS_PER_FRAME
+        phase = (millis % 4000) / 4000
+        wave = 0.5 - 0.5 * math.cos(2 * math.pi * phase)
+        brightness = 0.05 + 0.6 * wave * wave
+        hue = (millis % 60000) / 60000
+        colors = [colorsys.hsv_to_rgb(hue, 0.8, brightness) for _ in X]
+
+    elif selected_LED_Type == LED_Type.RainbowSlow:
+        offset = (frame * MS_PER_FRAME % 15000) / 15000
+        for i in X:
+            colors.append(colorsys.hsv_to_rgb((i / PIXEL_COUNT + offset) % 1, 1.0, 0.4))
+
+    elif selected_LED_Type == LED_Type.DrinkReady:
+        period = 12
+        frame %= period
+        for i in X:
+            distance = abs(i - position)
+            dist = (distance - frame + period) % period
+            if dist > period // 2:
+                dist = period - dist
+            brightness = max(1 - dist / 2.5, 0.0)
+            if distance < 2:
+                brightness = 0.999
+            colors.append((0, brightness * brightness, 60 / 255 * brightness * brightness))
+
     #print([g for r,g,b in colors])
     return colors
 

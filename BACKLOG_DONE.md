@@ -3,6 +3,69 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-055: Choose the LED animations per situation on the admin screen
+**Area:** raspberry, firmware, protocol · **Priority:** low
+
+Today `states.py` hard-codes which strip and platform animation runs when
+(idle: RAINBOW / OFF, waiting for a glass: BLINK, pouring: DRAFT_POSITION /
+CHASE, done: POSITION_WATERFALL / BLINK). Wanted: the admin can pick the
+animation for each situation from a dropdown, and add new, nicer animations.
+
+**Situations (one setting each, strip and platform ring separately):**
+idle, waiting for a glass, pouring, crushing/stirring/sugar, drink ready,
+error. Possibly a "dim after N minutes idle" option.
+
+**Pi side:**
+- `BarBotConfig` gets one field per situation (e.g. `led_idle`,
+  `led_pouring`, `platform_led_idle`, ...) holding the mode *name*, not the
+  number, so the YAML stays readable and survives renumbering. Default = what
+  `states.py` does today, so nothing changes until someone picks something.
+- The admin Einstellungen page gets a section "Beleuchtung" with a
+  `QComboBox` per setting (the page has only spin boxes and checkboxes so
+  far; add a `"type": "choice"` entry). German display names per mode
+  ("Regenbogen", "Wasserfall", ...). Modes the connected firmware doesn't
+  support (`since`) are hidden or greyed out. Ideally a "Vorschau" button
+  sends the chosen mode right away.
+- `states.py` reads the configured mode instead of the hard-coded one; an
+  unknown or unsupported value falls back to the default.
+
+**Firmware side (new modes, each with a `since` in `protocol.yaml`):**
+ideas from the 2026-12-13 discussion: breathing, slow rainbow, platform
+spot that follows the platform, outward "drink ready" waves, error marked at
+its position, crusher/stirrer/sugar effects at their positions, fire,
+twinkle, scanner (connection lost/startup). Animations that need data
+(pouring progress in the ingredient's colour, overall progress bar, a
+colour per bottle) need new commands such as `SetLEDColor`/`SetLEDProgress`;
+do those as a second step. Each new command needs transcript success and
+failure cases. Smoother frames (20–30 ms) while at it.
+
+Do B-054 first (the fixes and the spec range of `SetLED`/`PlatformLED`).
+
+**Done when:** the admin page has a dropdown per situation for strip and
+platform, the choice is saved in the config and used by the state machine,
+older firmware only offers the modes it knows, at least a few new modes
+exist, tests cover the config, the page and the states, and the result was
+checked once on the machine.
+
+**Resolution:** Admin → Beleuchtung (`gui/view/admin/lighting.py`) has a
+selector per situation: strip for Bereit, Mischen and Fertig; platform ring
+for Bereit, Glas abstellen, Mischen and Fertig (the strip keeps its mode while
+waiting for a glass). Choosing a mode previews it for `LIGHT_PREVIEW_SEC`;
+"Speichern" keeps the choice in `config.yaml` by name. Defaults are the old
+behaviour (the 1 s ROTATE at the start of mixing stays). `logic/core/lighting.py`
+picks the mode for a situation and falls back to the default for an unknown
+name or a mode the board doesn't show. Four new strip modes since v4.7.0:
+BREATHING, RAINBOW_SLOW, DRINK_READY (green waves outward from the platform)
+and TWINKLE; they fit the existing 0..9 range, so the wire protocol and the
+transcripts are unchanged. The spec has a `since` per LED mode, generated as
+`LED_MODE_SINCE`/`PLATFORM_LED_MODE_SINCE`; `Mainboard.supports_led_mode()`
+uses it and treats a dev build as new only if it answered
+`GetFirmwareCommit` (v4.6.0 reports v99.99.99 too). Left for B-056: effects
+that need data (colours, progress), crush/stir/sugar/error situations, new
+platform modes (balance board version unknown), and checking on the machine.
+
+**Closed:** 2026-12-13 in PR #66
+
 ## B-054: LED animation fixes (strip and platform ring)
 **Area:** firmware · **Priority:** low
 

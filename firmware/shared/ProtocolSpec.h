@@ -157,9 +157,13 @@ enum LEDType
     LED_TYPE_RAINBOW = 3,
     LED_TYPE_POSITION_WATERFALL = 4,
     LED_TYPE_DRAFT_POSITION = 5,
+    LED_TYPE_BREATHING = 6,
+    LED_TYPE_RAINBOW_SLOW = 7,
+    LED_TYPE_DRINK_READY = 8,
+    LED_TYPE_TWINKLE = 9,
 };
 // modes 0 to LED_TYPE_COUNT - 1 exist; SetLED accepts more (its range in the spec)
-#define LED_TYPE_COUNT 6
+#define LED_TYPE_COUNT 10
 
 // --- platform LED modes (PlatformLED, balance board)
 #define BALANCE_LED_TYPE_OFF 0
