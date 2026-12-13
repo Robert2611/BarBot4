@@ -23,7 +23,7 @@ view, which saves it half a second after it stops. `install.sh` adds
 `/etc/udev/rules.d/99-barbot-backlight.rules`, which lets the `video` group write
 `brightness`; without it the slider says to run `install.sh`.
 
-**Closed:** 2026-12-13 in PR #65
+**Closed:** 2026-12-13 in PR #67
 
 ## B-053: No empty gap and line below the navigation
 
