@@ -158,6 +158,8 @@ enum LEDType
     LED_TYPE_POSITION_WATERFALL = 4,
     LED_TYPE_DRAFT_POSITION = 5,
 };
+// modes 0 to LED_TYPE_COUNT - 1 exist; SetLED accepts more (its range in the spec)
+#define LED_TYPE_COUNT 6
 
 // --- platform LED modes (PlatformLED, balance board)
 #define BALANCE_LED_TYPE_OFF 0
@@ -166,6 +168,7 @@ enum LEDType
 #define BALANCE_LED_TYPE_ROTATE 3
 #define BALANCE_LED_TYPE_PULSING 4
 #define BALANCE_LED_TYPE_CHASE 5
+#define BALANCE_LED_TYPE_COUNT 6
 
 // --- I2C: mainboard <-> extension boards
 #define WIREPROTOCOL_CMD_PING 254

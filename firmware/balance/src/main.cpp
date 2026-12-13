@@ -110,10 +110,10 @@ void setup()
   balance.begin(BALANCE_PIN_DATA, BALANCE_PIN_CLOCK, BALANCE_GAIN);
   //initialize filter
   butterworth.calculateCoefficients((float)FILTER_CUTOFF_FREQUENCY / BALANCE_SAMPLING_RATE);
+  //start the LED Controller before I2C, which can set its mode at once
+  LEDC.begin();
   //initialize I2C
   initWire();
-  //start the LED Controller
-  LEDC.begin();
 }
 void loop()
 {

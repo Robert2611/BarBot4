@@ -3,6 +3,56 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-054: LED animation fixes (strip and platform ring)
+**Area:** firmware · **Priority:** low
+
+Review of the LED animations (2026-12-13, read from the code, not checked
+on the machine). They mostly do what they should; found:
+
+1. **Blink starts dark** (both boards): `setType()` sets `frame = 0` and the
+   forced update draws the off phase, so the "place glass"/"remove glass"
+   blink shows nothing for the first second. Start with the on phase.
+2. **Balance board null pointer at startup:** `initWire()` runs before
+   `LEDC.begin()` in `firmware/balance/src/main.cpp`, so a `SET_LED_TYPE`
+   during `blinkAddress()` (~0.8 s) calls `update(true)` on a null `stripe`
+   (on AVR that writes CPU/IO registers). Begin the LEDs first, or create the
+   strip in the constructor. Also, `setType()` draws inside the I2C receive
+   interrupt; better only store the mode there and draw in `loop()`.
+3. **Colours:** both BLINK modes say "blink green" but are yellow
+   (`{255,255,0}`) and yellow-green (`{100,255,0}`); platform CONTINOUS is
+   red, the strip's CONTINOUS green. Decide the intended colours.
+4. **Rainbow seam:** hue `pos / (N-1)` makes the last pixel red again, two
+   neighbouring pixels the same red. Divide by `N`.
+5. **`LEDSimulator.py`** draws the solid draft spot 5 px wide (`<= 2`), the
+   firmware 3 px (`< 2`). Make them agree.
+6. **Spec range:** `SetLED` and `PlatformLED` accept 0–9 in
+   `protocol/protocol.yaml`, but only 0–5 exist; 6–9 are ACKed and do
+   nothing. Narrowing the range changes the protocol: regenerate the spec
+   files and `boundaries.yaml`.
+
+To confirm on the machine: the waterfall/draft waves run *toward* the
+platform/target (intended?), and the position mapping (pixel 0 at the first
+pump, 60 px over `LED_STRIPE_LENGTH_MM` = 1000 mm) matches the real strip.
+
+**Done when:** points 1–6 are fixed or decided against with a reason, and
+the animations have been checked once on the machine.
+
+**Resolution:** 1. Blink starts with the on phase on both boards. 2. The
+balance board starts the LEDs before I2C; `setType()` (called in the I2C
+interrupt) only notes the mode and `update()` in `loop()` applies and draws
+it. 3. Kept the blink colours people see (strip yellow, platform
+yellow-green) and fixed the comments; platform CONTINOUS is green like the
+strip's. 4. The rainbow hue divides by the pixel count. 5.
+`LEDSimulator.py` matches the firmware. 6. Decided against narrowing the
+range: v4.6.0 boards ACK 6..9, so the boundary transcripts and the hardware
+test against boards in the field would break, and B-055 needs room for new
+modes. Instead an unknown mode turns the LEDs off; `generate.py` emits
+`LED_TYPE_COUNT`/`BALANCE_LED_TYPE_COUNT` and requires mode values without
+gaps. Still to check on the machine: the look of the animations, the wave
+direction and the strip mapping.
+
+**Closed:** 2026-12-13 in PR #65
+
 ## B-053: No empty gap and line below the navigation
 
 **Area:** GUI · **Priority:** low

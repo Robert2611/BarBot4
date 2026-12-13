@@ -140,6 +140,9 @@ def check_spec(spec: dict):
             _require(type(mode["value"]) is int, f"{key}: {mode['name']} needs a whole-number value")
         _check_unique([mode["value"] for mode in spec[key]], f"value in {key}")
         _check_unique([mode["name"] for mode in spec[key]], f"name in {key}")
+        # the firmware takes every value below the generated *_COUNT as a known mode
+        _require(sorted(mode["value"] for mode in spec[key]) == list(range(len(spec[key]))),
+                 f"{key}: values must be 0, 1, 2, ... without gaps")
 
     i2c = spec["i2c"]
     boards = i2c["boards"]
@@ -225,8 +228,11 @@ def render_cpp(spec: dict) -> str:
     out.append("")
     out += ["// --- mainboard LED strip modes (SetLED)", "enum LEDType", "{"]
     out += [f"    LED_TYPE_{mode['name']} = {mode['value']}," for mode in spec["led_modes"]]
-    out += ["};", "", "// --- platform LED modes (PlatformLED, balance board)"]
+    out += ["};", "// modes 0 to LED_TYPE_COUNT - 1 exist; SetLED accepts more (its range in the spec)",
+            f"#define LED_TYPE_COUNT {len(spec['led_modes'])}",
+            "", "// --- platform LED modes (PlatformLED, balance board)"]
     out += [f"#define BALANCE_LED_TYPE_{mode['name']} {mode['value']}" for mode in spec["platform_led_modes"]]
+    out += [f"#define BALANCE_LED_TYPE_COUNT {len(spec['platform_led_modes'])}"]
     out += ["", "// --- I2C: mainboard <-> extension boards",
             f"#define WIREPROTOCOL_CMD_PING {spec['i2c']['ping_command']}"]
     for board in spec["i2c"]["boards"]:
