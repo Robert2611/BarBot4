@@ -41,8 +41,8 @@ void LEDController::update(bool force)
 	{
 		if (force || (temp_millis >= last_change + 1000))
 		{
-			//blink green
-			if (frame == 1)
+			// blink yellow, starting with the on phase
+			if (frame == 0)
 				stripe->ClearTo({255, 255, 0});
 			else
 				stripe->ClearTo({0, 0, 0});
@@ -66,7 +66,8 @@ void LEDController::update(bool force)
 			for (int i = 0; i < LED_STRIPE_PIXELS; i++)
 			{
 				int pos = (i + frame) % LED_STRIPE_PIXELS;
-				HsbColor color = {(float)pos / (LED_STRIPE_PIXELS - 1), 1.0, 0.8};
+				// divide by the pixel count, not count - 1: hue 1.0 is red again, the same as hue 0
+				HsbColor color = {(float)pos / LED_STRIPE_PIXELS, 1.0, 0.8};
 				stripe->SetPixelColor(i, color);
 			}
 			stripe->Show();
@@ -128,6 +129,9 @@ void LEDController::update(bool force)
 
 void LEDController::setType(int new_type)
 {
+	// an unknown mode turns the strip off instead of freezing the last frame
+	if (new_type < 0 || new_type >= LED_TYPE_COUNT)
+		new_type = LED_TYPE_OFF;
 	type = new_type;
 	frame = 0;
 	//update calling with force attribute

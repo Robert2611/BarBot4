@@ -34,7 +34,7 @@ def get_colors(frame, position):
         frame %= PIXEL_COUNT
         for i in X:
             pos = (i + frame) % PIXEL_COUNT
-            colors.append(colorsys.hsv_to_rgb(float(pos) / (PIXEL_COUNT - 1), 1.0, 0.8))
+            colors.append(colorsys.hsv_to_rgb(float(pos) / PIXEL_COUNT, 1.0, 0.8))
             
     elif selected_LED_Type == LED_Type.Draft:
         period = 20
@@ -45,7 +45,7 @@ def get_colors(frame, position):
             if dist > (period - 1) / 2:
                 dist = period - dist
             brightness = max(1 - dist / 3.0, 0.0)
-            if abs(i - draft_position) <= 2:
+            if abs(i - draft_position) < 2:
                 brightness = 0.999
             colors.append((0, brightness * brightness, 0))
             
