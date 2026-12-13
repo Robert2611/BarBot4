@@ -64,7 +64,7 @@ uses it and treats a dev build as new only if it answered
 that need data (colours, progress), crush/stir/sugar/error situations, new
 platform modes (balance board version unknown), and checking on the machine.
 
-**Closed:** 2026-12-13 in PR #<PR>
+**Closed:** 2026-12-13 in PR #66
 
 ## B-054: LED animation fixes (strip and platform ring)
 **Area:** firmware · **Priority:** low
