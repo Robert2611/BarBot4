@@ -236,40 +236,6 @@ need a migration.
 editor, shipped and user recipes use it (old texts migrated), and the
 mixing flow shows it as before.
 
-## B-054: LED animation fixes (strip and platform ring)
-**Area:** firmware · **Priority:** low · **Status:** open
-
-Review of the LED animations (2026-12-13, read from the code, not checked
-on the machine). They mostly do what they should; found:
-
-1. **Blink starts dark** (both boards): `setType()` sets `frame = 0` and the
-   forced update draws the off phase, so the "place glass"/"remove glass"
-   blink shows nothing for the first second. Start with the on phase.
-2. **Balance board null pointer at startup:** `initWire()` runs before
-   `LEDC.begin()` in `firmware/balance/src/main.cpp`, so a `SET_LED_TYPE`
-   during `blinkAddress()` (~0.8 s) calls `update(true)` on a null `stripe`
-   (on AVR that writes CPU/IO registers). Begin the LEDs first, or create the
-   strip in the constructor. Also, `setType()` draws inside the I2C receive
-   interrupt; better only store the mode there and draw in `loop()`.
-3. **Colours:** both BLINK modes say "blink green" but are yellow
-   (`{255,255,0}`) and yellow-green (`{100,255,0}`); platform CONTINOUS is
-   red, the strip's CONTINOUS green. Decide the intended colours.
-4. **Rainbow seam:** hue `pos / (N-1)` makes the last pixel red again, two
-   neighbouring pixels the same red. Divide by `N`.
-5. **`LEDSimulator.py`** draws the solid draft spot 5 px wide (`<= 2`), the
-   firmware 3 px (`< 2`). Make them agree.
-6. **Spec range:** `SetLED` and `PlatformLED` accept 0–9 in
-   `protocol/protocol.yaml`, but only 0–5 exist; 6–9 are ACKed and do
-   nothing. Narrowing the range changes the protocol: regenerate the spec
-   files and `boundaries.yaml`.
-
-To confirm on the machine: the waterfall/draft waves run *toward* the
-platform/target (intended?), and the position mapping (pixel 0 at the first
-pump, 60 px over `LED_STRIPE_LENGTH_MM` = 1000 mm) matches the real strip.
-
-**Done when:** points 1–6 are fixed or decided against with a reason, and
-the animations have been checked once on the machine.
-
 ## B-055: Choose the LED animations per situation on the admin screen
 **Area:** raspberry, firmware, protocol · **Priority:** low · **Status:** open
 
