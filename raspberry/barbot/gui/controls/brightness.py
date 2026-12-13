@@ -1,4 +1,4 @@
-"""A slider for the display's brightness (B-054)"""
+"""A slider for the display's brightness (B-057)"""
 from PyQt5 import QtWidgets, QtCore
 from barbot.backlight import BRIGHTNESS_MAX, BRIGHTNESS_MIN, BacklightError, find_backlight
 from barbot.logic.config import BarBotConfig

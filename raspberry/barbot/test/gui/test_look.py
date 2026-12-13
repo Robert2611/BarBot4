@@ -80,7 +80,7 @@ def test_editing_a_recipe_marks_no_page(machine):
     assert headlines(machine.view) == ["Rezept bearbeiten"]
 
 
-ADMIN_PAGES = ["System", "Updates", "Rezeptsets", "Positionen", "Einstellungen", "Reinigung",
+ADMIN_PAGES = ["System", "Updates", "Rezeptsets", "Positionen", "Einstellungen", "Beleuchtung", "Reinigung",
                "Cocktails Löschen", "Waage kalibrieren"]
 ADMIN_TITLES = {"Cocktails Löschen": "Rezepte löschen", "Waage kalibrieren": "Kalibrierung"}
 

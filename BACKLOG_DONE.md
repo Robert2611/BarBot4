@@ -3,7 +3,7 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
-## B-054: The display's brightness can be set
+## B-057: The display's brightness can be set
 
 **Area:** GUI, install · **Priority:** medium
 
@@ -24,6 +24,119 @@ view, which saves it half a second after it stops. `install.sh` adds
 `brightness`; without it the slider says to run `install.sh`.
 
 **Closed:** 2026-12-13 in PR #67
+
+## B-055: Choose the LED animations per situation on the admin screen
+**Area:** raspberry, firmware, protocol · **Priority:** low
+
+Today `states.py` hard-codes which strip and platform animation runs when
+(idle: RAINBOW / OFF, waiting for a glass: BLINK, pouring: DRAFT_POSITION /
+CHASE, done: POSITION_WATERFALL / BLINK). Wanted: the admin can pick the
+animation for each situation from a dropdown, and add new, nicer animations.
+
+**Situations (one setting each, strip and platform ring separately):**
+idle, waiting for a glass, pouring, crushing/stirring/sugar, drink ready,
+error. Possibly a "dim after N minutes idle" option.
+
+**Pi side:**
+- `BarBotConfig` gets one field per situation (e.g. `led_idle`,
+  `led_pouring`, `platform_led_idle`, ...) holding the mode *name*, not the
+  number, so the YAML stays readable and survives renumbering. Default = what
+  `states.py` does today, so nothing changes until someone picks something.
+- The admin Einstellungen page gets a section "Beleuchtung" with a
+  `QComboBox` per setting (the page has only spin boxes and checkboxes so
+  far; add a `"type": "choice"` entry). German display names per mode
+  ("Regenbogen", "Wasserfall", ...). Modes the connected firmware doesn't
+  support (`since`) are hidden or greyed out. Ideally a "Vorschau" button
+  sends the chosen mode right away.
+- `states.py` reads the configured mode instead of the hard-coded one; an
+  unknown or unsupported value falls back to the default.
+
+**Firmware side (new modes, each with a `since` in `protocol.yaml`):**
+ideas from the 2026-12-13 discussion: breathing, slow rainbow, platform
+spot that follows the platform, outward "drink ready" waves, error marked at
+its position, crusher/stirrer/sugar effects at their positions, fire,
+twinkle, scanner (connection lost/startup). Animations that need data
+(pouring progress in the ingredient's colour, overall progress bar, a
+colour per bottle) need new commands such as `SetLEDColor`/`SetLEDProgress`;
+do those as a second step. Each new command needs transcript success and
+failure cases. Smoother frames (20–30 ms) while at it.
+
+Do B-054 first (the fixes and the spec range of `SetLED`/`PlatformLED`).
+
+**Done when:** the admin page has a dropdown per situation for strip and
+platform, the choice is saved in the config and used by the state machine,
+older firmware only offers the modes it knows, at least a few new modes
+exist, tests cover the config, the page and the states, and the result was
+checked once on the machine.
+
+**Resolution:** Admin → Beleuchtung (`gui/view/admin/lighting.py`) has a
+selector per situation: strip for Bereit, Mischen and Fertig; platform ring
+for Bereit, Glas abstellen, Mischen and Fertig (the strip keeps its mode while
+waiting for a glass). Choosing a mode previews it for `LIGHT_PREVIEW_SEC`;
+"Speichern" keeps the choice in `config.yaml` by name. Defaults are the old
+behaviour (the 1 s ROTATE at the start of mixing stays). `logic/core/lighting.py`
+picks the mode for a situation and falls back to the default for an unknown
+name or a mode the board doesn't show. Four new strip modes since v4.7.0:
+BREATHING, RAINBOW_SLOW, DRINK_READY (green waves outward from the platform)
+and TWINKLE; they fit the existing 0..9 range, so the wire protocol and the
+transcripts are unchanged. The spec has a `since` per LED mode, generated as
+`LED_MODE_SINCE`/`PLATFORM_LED_MODE_SINCE`; `Mainboard.supports_led_mode()`
+uses it and treats a dev build as new only if it answered
+`GetFirmwareCommit` (v4.6.0 reports v99.99.99 too). Left for B-056: effects
+that need data (colours, progress), crush/stir/sugar/error situations, new
+platform modes (balance board version unknown), and checking on the machine.
+
+**Closed:** 2026-12-13 in PR #66
+
+## B-054: LED animation fixes (strip and platform ring)
+**Area:** firmware · **Priority:** low
+
+Review of the LED animations (2026-12-13, read from the code, not checked
+on the machine). They mostly do what they should; found:
+
+1. **Blink starts dark** (both boards): `setType()` sets `frame = 0` and the
+   forced update draws the off phase, so the "place glass"/"remove glass"
+   blink shows nothing for the first second. Start with the on phase.
+2. **Balance board null pointer at startup:** `initWire()` runs before
+   `LEDC.begin()` in `firmware/balance/src/main.cpp`, so a `SET_LED_TYPE`
+   during `blinkAddress()` (~0.8 s) calls `update(true)` on a null `stripe`
+   (on AVR that writes CPU/IO registers). Begin the LEDs first, or create the
+   strip in the constructor. Also, `setType()` draws inside the I2C receive
+   interrupt; better only store the mode there and draw in `loop()`.
+3. **Colours:** both BLINK modes say "blink green" but are yellow
+   (`{255,255,0}`) and yellow-green (`{100,255,0}`); platform CONTINOUS is
+   red, the strip's CONTINOUS green. Decide the intended colours.
+4. **Rainbow seam:** hue `pos / (N-1)` makes the last pixel red again, two
+   neighbouring pixels the same red. Divide by `N`.
+5. **`LEDSimulator.py`** draws the solid draft spot 5 px wide (`<= 2`), the
+   firmware 3 px (`< 2`). Make them agree.
+6. **Spec range:** `SetLED` and `PlatformLED` accept 0–9 in
+   `protocol/protocol.yaml`, but only 0–5 exist; 6–9 are ACKed and do
+   nothing. Narrowing the range changes the protocol: regenerate the spec
+   files and `boundaries.yaml`.
+
+To confirm on the machine: the waterfall/draft waves run *toward* the
+platform/target (intended?), and the position mapping (pixel 0 at the first
+pump, 60 px over `LED_STRIPE_LENGTH_MM` = 1000 mm) matches the real strip.
+
+**Done when:** points 1–6 are fixed or decided against with a reason, and
+the animations have been checked once on the machine.
+
+**Resolution:** 1. Blink starts with the on phase on both boards. 2. The
+balance board starts the LEDs before I2C; `setType()` (called in the I2C
+interrupt) only notes the mode and `update()` in `loop()` applies and draws
+it. 3. Kept the blink colours people see (strip yellow, platform
+yellow-green) and fixed the comments; platform CONTINOUS is green like the
+strip's. 4. The rainbow hue divides by the pixel count. 5.
+`LEDSimulator.py` matches the firmware. 6. Decided against narrowing the
+range: v4.6.0 boards ACK 6..9, so the boundary transcripts and the hardware
+test against boards in the field would break, and B-055 needs room for new
+modes. Instead an unknown mode turns the LEDs off; `generate.py` emits
+`LED_TYPE_COUNT`/`BALANCE_LED_TYPE_COUNT` and requires mode values without
+gaps. Still to check on the machine: the look of the animations, the wave
+direction and the strip mapping.
+
+**Closed:** 2026-12-13 in PR #65
 
 ## B-053: No empty gap and line below the navigation
 

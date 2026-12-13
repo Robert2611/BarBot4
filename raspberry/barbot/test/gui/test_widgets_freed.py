@@ -27,7 +27,7 @@ STANDARD_RECIPES = Path(__file__).resolve().parents[3] / "recipe-collections" / 
 
 VIEWS = [
     admin.AdminLogin, admin.Overview, admin.Ports, admin.BalanceCalibration, admin.Cleaning,
-    admin.Settings, admin.System, admin.Updates, admin.RemoveRecipe, admin.RecipeSets,
+    admin.Settings, admin.Lighting, admin.System, admin.Updates, admin.RemoveRecipe, admin.RecipeSets,
     general.SystemBusyView, general.BusyView,
     user.ListRecipes, user.RecipeNewOrEdit, user.SingleIngredient, user.Statistics,
 ]

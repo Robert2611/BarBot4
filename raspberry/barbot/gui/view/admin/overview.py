@@ -10,6 +10,7 @@ from .updates import Updates
 from .ports import Ports
 from .recipe_sets import RecipeSets
 from .settings import Settings
+from .lighting import Lighting
 from .cleaning import Cleaning
 from .remove_recipe import RemoveRecipe
 from .balance_calibration import BalanceCalibration
@@ -25,6 +26,7 @@ class Overview(AdminView):
             ["Rezeptsets", RecipeSets],
             ["Positionen", Ports],
             ["Einstellungen", Settings],
+            ["Beleuchtung", Lighting],
             ["Reinigung", Cleaning],
             ["Cocktails Löschen", RemoveRecipe],
             ["Waage kalibrieren", BalanceCalibration]

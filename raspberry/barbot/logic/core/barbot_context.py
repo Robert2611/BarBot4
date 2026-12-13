@@ -28,6 +28,9 @@ class BarBotContext:
         self.should_reconnect: bool = True
         # the firmware FirmwareUpdateState installs
         self.firmware_to_install: Optional[BundledFirmware] = None
+        # set by a light preview (B-055): IdleState shows the idle lights again
+        # after this many seconds
+        self.light_preview_sec: Optional[float] = None
 
         # callbacks
         self.on_mixing_finished: Callable[[Recipe], None] = lambda current_recipe: None

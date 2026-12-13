@@ -138,8 +138,15 @@ def check_spec(spec: dict):
             _require(isinstance(mode["name"], str) and re.fullmatch(r"[A-Z][A-Z0-9_]*", mode["name"]) is not None,
                      f"{key}: bad name {mode['name']!r} (quote words YAML reads as booleans, like OFF)")
             _require(type(mode["value"]) is int, f"{key}: {mode['name']} needs a whole-number value")
+            unknown = set(mode) - {"value", "name", "since"}
+            _require(not unknown, f"{key}: {mode['name']}: unknown keys {sorted(unknown)}")
+            if "since" in mode:
+                parse_version(mode["since"])
         _check_unique([mode["value"] for mode in spec[key]], f"value in {key}")
         _check_unique([mode["name"] for mode in spec[key]], f"name in {key}")
+        # the firmware takes every value below the generated *_COUNT as a known mode
+        _require(sorted(mode["value"] for mode in spec[key]) == list(range(len(spec[key]))),
+                 f"{key}: values must be 0, 1, 2, ... without gaps")
 
     i2c = spec["i2c"]
     boards = i2c["boards"]
@@ -225,8 +232,11 @@ def render_cpp(spec: dict) -> str:
     out.append("")
     out += ["// --- mainboard LED strip modes (SetLED)", "enum LEDType", "{"]
     out += [f"    LED_TYPE_{mode['name']} = {mode['value']}," for mode in spec["led_modes"]]
-    out += ["};", "", "// --- platform LED modes (PlatformLED, balance board)"]
+    out += ["};", "// modes 0 to LED_TYPE_COUNT - 1 exist; SetLED accepts more (its range in the spec)",
+            f"#define LED_TYPE_COUNT {len(spec['led_modes'])}",
+            "", "// --- platform LED modes (PlatformLED, balance board)"]
     out += [f"#define BALANCE_LED_TYPE_{mode['name']} {mode['value']}" for mode in spec["platform_led_modes"]]
+    out += [f"#define BALANCE_LED_TYPE_COUNT {len(spec['platform_led_modes'])}"]
     out += ["", "// --- I2C: mainboard <-> extension boards",
             f"#define WIREPROTOCOL_CMD_PING {spec['i2c']['ping_command']}"]
     for board in spec["i2c"]["boards"]:
@@ -325,6 +335,14 @@ def render_python(spec: dict) -> str:
                     [(mode["name"], mode["value"], None) for mode in spec["led_modes"]])
     out += _py_enum("PlatformLEDMode", "Modes of the platform LEDs (PlatformLED)",
                     [(mode["name"], mode["value"], None) for mode in spec["platform_led_modes"]])
+    for key, name, enum in (("led_modes", "LED_MODE_SINCE", "LEDMode"),
+                            ("platform_led_modes", "PLATFORM_LED_MODE_SINCE", "PlatformLEDMode")):
+        out += ["", "", f"# the first firmware that knows a mode, None for modes every firmware knows",
+                f"{name}: Dict[{enum}, Optional[Tuple[int, int, int]]] = {{"]
+        for mode in spec[key]:
+            since = parse_version(mode["since"]) if "since" in mode else None
+            out.append(f"    {enum}.{mode['name']}: {since!r},")
+        out.append("}")
 
     out += ["", "",
             "class VersionGates:",

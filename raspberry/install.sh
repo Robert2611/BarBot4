@@ -156,7 +156,7 @@ EOL
 }
 
 configure_backlight() {
-    # The app sets the display's brightness (B-054). The backlight's files belong to root:
+    # The app sets the display's brightness (B-057). The backlight's files belong to root:
     # this rule lets the video group write the brightness, now and after every boot.
     local rule="/etc/udev/rules.d/99-barbot-backlight.rules"
     sudo tee "$rule" > /dev/null << 'EOL'

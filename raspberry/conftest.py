@@ -30,7 +30,7 @@ if _owns_test_data_directory:
     _test_data_directory = tempfile.mkdtemp(prefix=_PREFIX)
     os.environ["BARBOT_DATA_DIR"] = _test_data_directory
 
-# ... and away from the display's real backlight (B-054): tests that need one make their own
+# ... and away from the display's real backlight (B-057): tests that need one make their own
 os.environ["BARBOT_BACKLIGHT_DIR"] = os.path.join(_test_data_directory, "no-backlight")
 
 

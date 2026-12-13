@@ -261,7 +261,10 @@ pi_errors:
   - {code: 105, python: NACK_RECEIVED, description: The board refused the command (NAK).}
   - {code: 106, python: ANSWER_FOR_WRONG_COMMAND, description: The answer belongs to another command.}
 
-# Mainboard LED strip, the parameter of SetLED.
+# Mainboard LED strip, the parameter of SetLED. A mode with `since` is new in
+# that firmware: older firmware ACKs it but shows nothing sensible, so the Pi
+# only sends it when the board is new enough (Mainboard.supports_led_mode).
+# Values are 0, 1, 2, ... without gaps (the firmware's LED_TYPE_COUNT).
 led_modes:
   - {value: 0, name: 'OFF'}  # quoted: YAML reads a bare OFF as false
   - {value: 1, name: CONTINOUS}
@@ -269,6 +272,10 @@ led_modes:
   - {value: 3, name: RAINBOW}
   - {value: 4, name: POSITION_WATERFALL}
   - {value: 5, name: DRAFT_POSITION}
+  - {value: 6, name: BREATHING, since: v4.7.0}
+  - {value: 7, name: RAINBOW_SLOW, since: v4.7.0}
+  - {value: 8, name: DRINK_READY, since: v4.7.0}
+  - {value: 9, name: TWINKLE, since: v4.7.0}
 
 # Platform LEDs on the balance board, the parameter of PlatformLED and the
 # data of the balance board's SET_LED_TYPE command.

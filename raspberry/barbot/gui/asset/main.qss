@@ -289,7 +289,7 @@ QCheckBox::indicator:unchecked {
     image: url("#iconpath#/check_off.png");
 }
 
-/* the brightness slider (B-054): a dark slot with a black plastic knob big enough for a finger */
+/* the brightness slider (B-057): a dark slot with a black plastic knob big enough for a finger */
 QSlider {
     min-height: 44px;
 }

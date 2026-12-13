@@ -5,6 +5,7 @@ from .ports import Ports
 from .balance_calibration import BalanceCalibration
 from .cleaning import Cleaning
 from .settings import Settings
+from .lighting import Lighting
 from .system import System
 from .updates import Updates
 from .remove_recipe import RemoveRecipe

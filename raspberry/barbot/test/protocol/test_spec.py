@@ -120,11 +120,30 @@ def nonzero_example_zero(spec):
     command(spec, "SetBalanceCalibration")["parameters"][0]["example"] = 0
 
 
+def led_mode_gap(spec):
+    # the firmware takes every value below LED_TYPE_COUNT as a known mode
+    spec["led_modes"][-1]["value"] = len(spec["led_modes"])
+
+
+def led_mode_bad_since(spec):
+    spec["led_modes"][-1]["since"] = "4.7"
+
+
+def led_mode_unknown_key(spec):
+    spec["platform_led_modes"][0]["colour"] = "green"
+
+
+def platform_led_mode_not_from_zero(spec):
+    for mode in spec["platform_led_modes"]:
+        mode["value"] += 1
+
+
 @pytest.mark.parametrize("damage", [
     break_off_name, duplicate_error_code, error_code_in_state_range, pi_error_in_mainboard_range,
     example_out_of_range, min_above_max, duplicate_command, command_named_abort, unknown_command_key,
     unknown_parameter_key, bad_since, set_with_result, duplicate_board_address, board_command_is_ping,
-    nonzero_example_zero,
+    nonzero_example_zero, led_mode_gap, platform_led_mode_not_from_zero,
+    led_mode_bad_since, led_mode_unknown_key,
 ], ids=lambda damage: damage.__name__)
 def test_inconsistent_spec_is_refused(damage):
     spec = copy.deepcopy(SPEC)
@@ -200,6 +219,22 @@ def test_boards_and_led_modes_match_the_spec():
     assert {mode.name: mode.value for mode in LEDMode} == {mode["name"]: mode["value"] for mode in SPEC["led_modes"]}
     assert {mode.name: mode.value for mode in PlatformLEDMode} == \
         {mode["name"]: mode["value"] for mode in SPEC["platform_led_modes"]}
+
+
+def test_led_mode_since_matches_the_spec():
+    """Mainboard.supports_led_mode reads the generated since of each mode (B-055)"""
+    from barbot.logic.communication.protocol_spec import LED_MODE_SINCE, PLATFORM_LED_MODE_SINCE
+    for since, key in ((LED_MODE_SINCE, "led_modes"), (PLATFORM_LED_MODE_SINCE, "platform_led_modes")):
+        assert {mode.name: value for mode, value in since.items()} == {
+            mode["name"]: generate.parse_version(mode["since"]) if "since" in mode else None
+            for mode in SPEC[key]}
+
+
+def test_led_mode_counts_are_generated():
+    """The firmware turns the LEDs off for a mode at or above the count (B-054)"""
+    header = generate.render_cpp(SPEC)
+    assert f"#define LED_TYPE_COUNT {len(SPEC['led_modes'])}" in header
+    assert f"#define BALANCE_LED_TYPE_COUNT {len(SPEC['platform_led_modes'])}" in header
 
 
 def test_command_names_match_the_spec():

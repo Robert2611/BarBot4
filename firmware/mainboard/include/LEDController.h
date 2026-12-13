@@ -7,6 +7,12 @@
 
 // the modes (enum LEDType) come from the protocol spec, via Shared.h
 
+#define BREATHING_PERIOD_MS 4000
+#define BREATHING_HUE_PERIOD_MS 60000
+#define RAINBOW_SLOW_PERIOD_MS 15000
+// a dark pixel lights up with a chance of 1 in this, every frame
+#define TWINKLE_CHANCE 120
+
 class LEDController
 {
 public:
@@ -26,6 +32,8 @@ private:
     unsigned long last_change;
     int frame;
     unsigned long frame_start_millis;
+    byte twinkle_level[LED_STRIPE_PIXELS];
+    byte twinkle_hue[LED_STRIPE_PIXELS];
 };
 
 #endif

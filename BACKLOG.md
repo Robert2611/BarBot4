@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-055 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-058 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -235,3 +235,24 @@ need a migration.
 **Done when:** top-ups are a structured field chosen from a list in the
 editor, shipped and user recipes use it (old texts migrated), and the
 mixing flow shows it as before.
+
+## B-056: More LED effects: data, positions and the platform ring
+**Area:** firmware, raspberry, protocol · **Priority:** low · **Status:** open
+
+What B-055 left out:
+- **Effects that need data from the Pi:** pouring in the ingredient's colour,
+  a progress bar of the whole drink, a colour per bottle at rest. Needs new
+  commands (e.g. `SetLEDColor <rgb>`, `SetLEDProgress <percent>`) with `since`,
+  transcript success and failure cases, and a colour per ingredient.
+- **More situations:** crushing, stirring and sugar (effects at their
+  positions), errors (red pulse where it happened, e.g. the empty pump).
+- **New platform ring modes:** the Pi doesn't know the balance board's
+  firmware version, so it can't tell whether a new `platform_led_modes` entry
+  is shown. Needs a version query over I2C first (see B-039).
+- **Check on the machine:** the new strip modes (BREATHING, RAINBOW_SLOW,
+  DRINK_READY, TWINKLE) and the preview, and whether brightness and speed
+  need tuning.
+
+**Done when:** at least the colour/progress effects exist with a gated
+command, the extra situations have settings, and the effects were checked on
+the machine.

@@ -1,4 +1,4 @@
-"""The display's backlight (B-054): the official touchscreen's brightness can be set in
+"""The display's backlight (B-057): the official touchscreen's brightness can be set in
 /sys/class/backlight/<name>/brightness, from 0 to max_brightness. The files belong to root;
 install.sh adds a udev rule that lets the video group write the brightness."""
 import logging

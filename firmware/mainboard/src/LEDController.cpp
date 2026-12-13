@@ -41,8 +41,8 @@ void LEDController::update(bool force)
 	{
 		if (force || (temp_millis >= last_change + 1000))
 		{
-			//blink green
-			if (frame == 1)
+			// blink yellow, starting with the on phase
+			if (frame == 0)
 				stripe->ClearTo({255, 255, 0});
 			else
 				stripe->ClearTo({0, 0, 0});
@@ -66,7 +66,8 @@ void LEDController::update(bool force)
 			for (int i = 0; i < LED_STRIPE_PIXELS; i++)
 			{
 				int pos = (i + frame) % LED_STRIPE_PIXELS;
-				HsbColor color = {(float)pos / (LED_STRIPE_PIXELS - 1), 1.0, 0.8};
+				// divide by the pixel count, not count - 1: hue 1.0 is red again, the same as hue 0
+				HsbColor color = {(float)pos / LED_STRIPE_PIXELS, 1.0, 0.8};
 				stripe->SetPixelColor(i, color);
 			}
 			stripe->Show();
@@ -123,11 +124,102 @@ void LEDController::update(bool force)
 		}
 	}
 	break;
+	case LEDType::LED_TYPE_BREATHING:
+	{
+		// the whole strip fades in and out, while its colour drifts slowly
+		if (force || (temp_millis > frame_start_millis + 20))
+		{
+			frame_start_millis = temp_millis;
+			float phase = (float)(temp_millis % BREATHING_PERIOD_MS) / BREATHING_PERIOD_MS;
+			float wave = 0.5 - 0.5 * cos(2 * PI * phase);
+			float brightness = 0.05 + 0.6 * wave * wave;
+			float hue = (float)(temp_millis % BREATHING_HUE_PERIOD_MS) / BREATHING_HUE_PERIOD_MS;
+			stripe->ClearTo(HsbColor(hue, 0.8, brightness));
+			stripe->Show();
+		}
+	}
+	break;
+
+	case LEDType::LED_TYPE_RAINBOW_SLOW:
+	{
+		// RAINBOW, but one round takes RAINBOW_SLOW_PERIOD_MS and it is dimmer
+		if (force || (temp_millis > frame_start_millis + 30))
+		{
+			frame_start_millis = temp_millis;
+			float offset = (float)(temp_millis % RAINBOW_SLOW_PERIOD_MS) / RAINBOW_SLOW_PERIOD_MS;
+			for (int i = 0; i < LED_STRIPE_PIXELS; i++)
+			{
+				float hue = (float)i / LED_STRIPE_PIXELS + offset;
+				if (hue >= 1)
+					hue -= 1;
+				stripe->SetPixelColor(i, HsbColor(hue, 1.0, 0.4));
+			}
+			stripe->Show();
+		}
+	}
+	break;
+
+	case LEDType::LED_TYPE_DRINK_READY:
+	{
+		// green waves run outward from the platform, which glows
+		if (force || (temp_millis > frame_start_millis + 40))
+		{
+			int period = 12;
+			if (!force)
+				frame++;
+			if (frame >= period)
+				frame = 0;
+			frame_start_millis = temp_millis;
+			for (int i = 0; i < LED_STRIPE_PIXELS; i++)
+			{
+				int distance = abs(i - platform_position);
+				// + period keeps it positive: % of a negative number is negative in C
+				int dist = (distance - frame + period) % period;
+				if (dist > period / 2)
+					dist = period - dist;
+				float brightness = max(1 - dist / 2.5, 0.0);
+				if (distance < 2)
+					brightness = 1;
+				RgbColor color = {0, (byte)(255 * brightness * brightness), (byte)(60 * brightness * brightness)};
+				stripe->SetPixelColor(i, color);
+			}
+			stripe->Show();
+		}
+	}
+	break;
+
+	case LEDType::LED_TYPE_TWINKLE:
+	{
+		// pixels light up at random in soft colours and fade out again
+		if (force || (temp_millis > frame_start_millis + 30))
+		{
+			frame_start_millis = temp_millis;
+			if (force)
+				memset(twinkle_level, 0, sizeof(twinkle_level));
+			for (int i = 0; i < LED_STRIPE_PIXELS; i++)
+			{
+				if (twinkle_level[i] > 0)
+					twinkle_level[i] = twinkle_level[i] * 31 / 32;
+				else if (random(TWINKLE_CHANCE) == 0)
+				{
+					twinkle_level[i] = 255;
+					twinkle_hue[i] = random(256);
+				}
+				float brightness = twinkle_level[i] / 255.0;
+				stripe->SetPixelColor(i, HsbColor(twinkle_hue[i] / 256.0, 0.5, 0.6 * brightness * brightness));
+			}
+			stripe->Show();
+		}
+	}
+	break;
 	}
 }
 
 void LEDController::setType(int new_type)
 {
+	// an unknown mode turns the strip off instead of freezing the last frame
+	if (new_type < 0 || new_type >= LED_TYPE_COUNT)
+		new_type = LED_TYPE_OFF;
 	type = new_type;
 	frame = 0;
 	//update calling with force attribute

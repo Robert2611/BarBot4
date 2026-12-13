@@ -2,7 +2,7 @@
 
 __all__ = [
     "BarBotConfig", "PUMP_POWER_MIN", "PUMP_POWER_MAX", "CLEANING_TIME_MIN", "CLEANING_TIME_MAX",
-    "STIRRING_TIME_MIN", "stirring_seconds",
+    "STIRRING_TIME_MIN", "stirring_seconds", "STRIP_LIGHT_SETTINGS", "PLATFORM_LIGHT_SETTINGS",
 ]
 
 from io import TextIOWrapper
@@ -13,7 +13,7 @@ from typing import List
 import yaml
 
 from ...backlight import limit_brightness
-from ..communication.protocol_spec import COMMANDS, Command
+from ..communication.protocol_spec import COMMANDS, Command, LEDMode, PlatformLEDMode
 from .directories import data_directory
 from .ingredients import Ingredient, IngredientType, get_all_ingredients
 from .port_config import PortConfiguration
@@ -41,6 +41,13 @@ _FIRMWARE_RANGES = {
     "cleaning_time": (CLEANING_TIME_MIN, CLEANING_TIME_MAX),
     "stirring_time": (STIRRING_TIME_MIN, None),
 }
+
+
+# the LED settings (B-055): the name of a mode, LEDMode for the strip and
+# PlatformLEDMode for the platform ring, per situation
+STRIP_LIGHT_SETTINGS = ["led_idle", "led_mixing", "led_done"]
+PLATFORM_LIGHT_SETTINGS = ["platform_led_idle", "platform_led_place_glass", "platform_led_mixing",
+                           "platform_led_done"]
 
 
 def stirring_seconds(stirring_time_ms: float) -> int:
@@ -82,7 +89,16 @@ class BarBotConfig:
     sugar_per_unit: int = 4
     # the recipe set in use, the name of its folder in recipe-collections (B-049)
     recipe_set: str = "standard-set"
-    # the display's backlight in percent (B-054); 40 % is about 100 of the touchscreen's 255
+    # LED modes per situation (B-055), by name; the defaults are what the
+    # machine always did
+    led_idle: str = LEDMode.RAINBOW.name
+    led_mixing: str = LEDMode.DRAFT_POSITION.name
+    led_done: str = LEDMode.POSITION_WATERFALL.name
+    platform_led_idle: str = PlatformLEDMode.OFF.name
+    platform_led_place_glass: str = PlatformLEDMode.BLINK.name
+    platform_led_mixing: str = PlatformLEDMode.CHASE.name
+    platform_led_done: str = PlatformLEDMode.BLINK.name
+    # the display's backlight in percent (B-057); 40 % is about 100 of the touchscreen's 255
     screen_brightness: int = 40
 
     def __init__(self, load_on_init: bool = True):
@@ -191,11 +207,22 @@ class BarBotConfig:
             else:
                 logging.warning("Config '%s' is %r, using %r", field, value, default)
         self._limit_to_firmware_ranges()
+        self._check_light_modes()
         self._limit_brightness()
         return True
 
+    def _check_light_modes(self):
+        """Replace an LED mode name the protocol doesn't know with the default"""
+        for fields, modes in ((STRIP_LIGHT_SETTINGS, LEDMode), (PLATFORM_LIGHT_SETTINGS, PlatformLEDMode)):
+            for field in fields:
+                value = getattr(self, field)
+                if value not in modes.__members__:
+                    default = getattr(BarBotConfig, field)
+                    logging.warning("Config '%s' is %r, not an LED mode, using %r", field, value, default)
+                    setattr(self, field, default)
+
     def _limit_brightness(self):
-        """Keep the backlight bright enough to see the slider (B-054)"""
+        """Keep the backlight bright enough to see the slider (B-057)"""
         limited = limit_brightness(self.screen_brightness)
         if limited != self.screen_brightness:
             logging.warning("Config 'screen_brightness' is %r, using %i", self.screen_brightness, limited)

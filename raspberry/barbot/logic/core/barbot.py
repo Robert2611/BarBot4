@@ -14,7 +14,9 @@ from barbot.logic.core.common import (
 )
 from barbot.logic.recipes.recipe import Recipe
 
-from ..communication import BoardType, Command, CommunicationResult, FirmwareVersion, Mainboard
+from ..communication import (
+    BoardType, Command, CommunicationResult, FirmwareVersion, LEDMode, Mainboard, PlatformLEDMode,
+)
 from ...firmware import BundledFirmware, bundled_firmware
 from ..config import BarBotConfig, PortConfiguration
 from ..recipes import PartyCollection, RecipeItem
@@ -33,6 +35,8 @@ from .states import (
     StrawState,
 )
 from .idle_task import IdleTask, IdleTaskType
+from . import lighting
+from .lighting import LIGHT_PREVIEW_SEC
 
 
 # what a firmware built without a release version reports (firmware/shared/Version.h)
@@ -392,6 +396,31 @@ class BarBot:
             return
         self._context.firmware_to_install = firmware
         self._set_next_state_by_enum(BarBotStateEnum.FIRMWARE_UPDATE)
+
+    def supported_strip_modes(self) -> List[LEDMode]:
+        """The LED strip modes the connected mainboard shows (B-055)"""
+        return lighting.supported_strip_modes(self._mainboard)
+
+    def supported_platform_modes(self) -> List[PlatformLEDMode]:
+        """The platform LED modes the connected mainboard takes (B-055)"""
+        return lighting.supported_platform_modes(self._mainboard)
+
+    def preview_strip_mode(self, mode: LEDMode):
+        """Show a strip mode for LIGHT_PREVIEW_SEC as soon as the bot is idle,
+        then the idle modes again"""
+        self._context.idle_tasks.append(IdleTask(IdleTaskType.SET, None, Command.SET_LED, mode.value))
+        self._context.light_preview_sec = LIGHT_PREVIEW_SEC
+
+    def preview_platform_mode(self, mode: PlatformLEDMode):
+        """Show a platform mode for LIGHT_PREVIEW_SEC as soon as the bot is idle,
+        then the idle modes again"""
+        self._context.idle_tasks.append(IdleTask(IdleTaskType.SET, None, Command.PLATFORM_LED, mode.value))
+        self._context.light_preview_sec = LIGHT_PREVIEW_SEC
+
+    def end_light_preview(self):
+        """Show the idle modes again at the bot's next idle step, e.g. after
+        the light settings were saved"""
+        self._context.light_preview_sec = 0
 
     def get_weight(self, callback: Callable[[float], None]):
         """Get the weight when the state machine is idle again.

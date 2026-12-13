@@ -1,4 +1,4 @@
-"""The brightness slider on the admin System screen (B-054), on a fake backlight"""
+"""The brightness slider on the admin System screen (B-057), on a fake backlight"""
 # pylint: disable=missing-function-docstring
 from pathlib import Path
 

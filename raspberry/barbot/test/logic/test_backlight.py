@@ -1,4 +1,4 @@
-"""The display's backlight (B-054), on a fake /sys/class/backlight"""
+"""The display's backlight (B-057), on a fake /sys/class/backlight"""
 # pylint: disable=missing-function-docstring
 import io
 import logging
