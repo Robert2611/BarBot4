@@ -79,7 +79,7 @@ the mainboard. pip took PyQt5, pyyaml, psutil and platformdirs from apt
 (`/usr/lib/python3/dist-packages`), so an update never builds PyQt5. The
 Release channel couldn't be tried because v4.6.0 has no wheel: B-058.
 
-**Closed:** 2026-12-15 in PR (see git log)
+**Closed:** 2026-12-15 in PR #69
 
 
 ## B-057: The display's brightness can be set
