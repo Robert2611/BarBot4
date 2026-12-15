@@ -8,6 +8,7 @@ from PyQt5 import QtWidgets
 
 from barbot.firmware import FIRMWARE_ENV, BundledFirmware
 from barbot.gui.view.admin import AdminLogin, Updates
+from barbot.gui.view.general import BusyView
 from barbot.logic.communication import Command
 from barbot.logic.communication.protocol_spec import FIRMWARE_UPDATE_CHUNK_SIZE
 from barbot.logic.core.common import BarBotStateEnum, UserMessageType, UserNoticeType
@@ -84,7 +85,18 @@ def test_the_update_from_the_system_screen(machine_factory, bundle):
     question = "\n".join(labels(machine))
     assert "Von v4.7.0 auf v4.8.0" in question
     assert "Plattform fährt zum Start" in question
+    # a real update takes a while: hold the board's restart until the busy screen is
+    # up, as on the machine; without, the fake could finish before the screen changed
+    restarted = threading.Event()
+    connect = machine.fake.connect
+
+    def connect_after_the_restart(*args, **kwargs):
+        restarted.wait(10)
+        return connect(*args, **kwargs)
+    machine.fake.connect = connect_after_the_restart
     machine.tap("Aktualisieren")
+    machine.wait_until(lambda: isinstance(machine.view, BusyView))
+    restarted.set()
 
     # it worked: a note on top, nothing to confirm, and back on the Updates screen
     machine.wait_splash("Firmware v4.8.0 installiert")
