@@ -112,7 +112,23 @@
 #define PROTOCOL_CMD_SET_LED "SetLED"
 #define PROTOCOL_SET_LED_PARAM_COUNT 1
 #define PROTOCOL_SET_LED_MODE_MIN 0L
-#define PROTOCOL_SET_LED_MODE_MAX 9L
+#define PROTOCOL_SET_LED_MODE_MAX 13L
+
+// Set: The colour of the strip modes that show one (COLOR_DRAFT, PROGRESS, COLOR_PULSE), e.g. the colour of the ingredient that is poured (B-056).
+#define PROTOCOL_CMD_SET_LED_COLOR "SetLEDColor"
+#define PROTOCOL_SET_LED_COLOR_PARAM_COUNT 3
+#define PROTOCOL_SET_LED_COLOR_RED_MIN 0L
+#define PROTOCOL_SET_LED_COLOR_RED_MAX 255L
+#define PROTOCOL_SET_LED_COLOR_GREEN_MIN 0L
+#define PROTOCOL_SET_LED_COLOR_GREEN_MAX 255L
+#define PROTOCOL_SET_LED_COLOR_BLUE_MIN 0L
+#define PROTOCOL_SET_LED_COLOR_BLUE_MAX 255L
+
+// Set: How much of the drink is done, shown by the strip mode PROGRESS (B-056).
+#define PROTOCOL_CMD_SET_LED_PROGRESS "SetLEDProgress"
+#define PROTOCOL_SET_LED_PROGRESS_PARAM_COUNT 1
+#define PROTOCOL_SET_LED_PROGRESS_PROGRESS_MIN 0L
+#define PROTOCOL_SET_LED_PROGRESS_PROGRESS_MAX 100L
 
 // Get: Whether no command runs.
 #define PROTOCOL_CMD_IS_IDLE "IsIdle"
@@ -161,9 +177,13 @@ enum LEDType
     LED_TYPE_RAINBOW_SLOW = 7,
     LED_TYPE_DRINK_READY = 8,
     LED_TYPE_TWINKLE = 9,
+    LED_TYPE_COLOR_DRAFT = 10,
+    LED_TYPE_PROGRESS = 11,
+    LED_TYPE_COLOR_PULSE = 12,
+    LED_TYPE_ERROR_PULSE = 13,
 };
 // modes 0 to LED_TYPE_COUNT - 1 exist; SetLED accepts more (its range in the spec)
-#define LED_TYPE_COUNT 10
+#define LED_TYPE_COUNT 14
 
 // --- platform LED modes (PlatformLED, balance board)
 #define BALANCE_LED_TYPE_OFF 0

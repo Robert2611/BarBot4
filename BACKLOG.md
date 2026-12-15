@@ -154,25 +154,27 @@ the next time the boards are flashed anyway.
 **Done when:** one of those cases has happened and the extension boards can be updated from the Pi, or it has been decided that they never need it and this item is closed.
 
 ## B-056: More LED effects: data, positions and the platform ring
-**Area:** firmware, raspberry, protocol · **Priority:** low · **Status:** open
+**Area:** firmware, raspberry, protocol · **Priority:** low · **Status:** in progress
 
-What B-055 left out:
-- **Effects that need data from the Pi:** pouring in the ingredient's colour,
-  a progress bar of the whole drink, a colour per bottle at rest. Needs new
-  commands (e.g. `SetLEDColor <rgb>`, `SetLEDProgress <percent>`) with `since`,
-  transcript success and failure cases, and a colour per ingredient.
-- **More situations:** crushing, stirring and sugar (effects at their
-  positions), errors (red pulse where it happened, e.g. the empty pump).
+Done in the PR from `claude/project-thread-nkngco` (2026-12-15), chosen by Robert:
+- `SetLEDColor <r> <g> <b>` and `SetLEDProgress <percent>` (since v4.7.0) and
+  the strip modes COLOR_DRAFT (pouring in the ingredient's colour), PROGRESS
+  (a bar of the whole drink), COLOR_PULSE (a pulse at the station) and
+  ERROR_PULSE (red where it went wrong).
+- Settings for crushing, stirring, sugar and errors under Admin → Beleuchtung.
+  Mixing now defaults to COLOR_DRAFT; older firmware keeps DRAFT_POSITION.
+
+Still open:
+- **Check on the machine:** the strip modes of v4.7.0 (BREATHING, RAINBOW_SLOW,
+  DRINK_READY, TWINKLE and the four above) and the preview, whether brightness
+  and speed need tuning, and whether the ingredient colours look right (dark
+  colours are made as bright as possible).
+- **A colour per bottle at rest:** not chosen this time.
 - **New platform ring modes:** the Pi doesn't know the balance board's
   firmware version, so it can't tell whether a new `platform_led_modes` entry
   is shown. Needs a version query over I2C first (see B-039).
-- **Check on the machine:** the new strip modes (BREATHING, RAINBOW_SLOW,
-  DRINK_READY, TWINKLE) and the preview, and whether brightness and speed
-  need tuning.
 
-**Done when:** at least the colour/progress effects exist with a gated
-command, the extra situations have settings, and the effects were checked on
-the machine.
+**Done when:** the effects were checked on the machine.
 
 ## B-058: Try the Release channel of the touchscreen update on the Pi
 **Area:** raspberry · **Priority:** low · **After:** B-046

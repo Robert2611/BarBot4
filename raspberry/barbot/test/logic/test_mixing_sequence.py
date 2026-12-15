@@ -48,9 +48,11 @@ def test_a_drink_with_ice_and_straw(machine):
         f"PlatformLED {PlatformLEDMode.ROTATE.value}",
         f"PlatformLED {PlatformLEDMode.CHASE.value}",
         f"SetLED {LEDMode.DRAFT_POSITION.value}",
-        "SetPumpPower 80", "Draft 0 40",
-        "SetPumpPower 55", "Draft 3 20",
-        "Crush 100",
+        # v4.6.0 doesn't show the colour modes of B-056 or know their commands:
+        # each step shows what the strip showed before
+        f"SetLED {LEDMode.DRAFT_POSITION.value}", "SetPumpPower 80", "Draft 0 40",
+        f"SetLED {LEDMode.DRAFT_POSITION.value}", "SetPumpPower 55", "Draft 3 20",
+        f"SetLED {LEDMode.DRAFT_POSITION.value}", "Crush 100",
         "Move 0",
         "Straw",
         f"PlatformLED {PlatformLEDMode.BLINK.value}",

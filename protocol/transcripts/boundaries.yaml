@@ -1142,7 +1142,7 @@
     result: {error: NACK_RECEIVED, return_parameters: []}
 
 - name: boundary_set_led_mode_min
-  description: SetLED mode 0 is accepted (0..9)
+  description: SetLED mode 0 is accepted (0..13)
   boundary: accepted
   firmware: {outcome: done}
   exchange:
@@ -1153,7 +1153,7 @@
     result: {error: NONE, return_parameters: []}
 
 - name: boundary_set_led_mode_below_min
-  description: 'SetLED mode -1 is refused (0..9)'
+  description: 'SetLED mode -1 is refused (0..13)'
   boundary: rejected
   exchange:
     - pi: 'SetLED -1'
@@ -1167,28 +1167,28 @@
     result: {error: NACK_RECEIVED, return_parameters: []}
 
 - name: boundary_set_led_mode_max
-  description: SetLED mode 9 is accepted (0..9)
+  description: SetLED mode 13 is accepted (0..13)
   boundary: accepted
   firmware: {outcome: done}
   exchange:
-    - pi: SetLED 9
+    - pi: SetLED 13
     - board: ACK SetLED
   python:
-    call: [set, SetLED, 9]
+    call: [set, SetLED, 13]
     result: {error: NONE, return_parameters: []}
 
 - name: boundary_set_led_mode_above_max
-  description: SetLED mode 10 is refused (0..9)
+  description: SetLED mode 14 is refused (0..13)
   boundary: rejected
   exchange:
-    - pi: SetLED 10
+    - pi: SetLED 14
     - board: NAK SetLED
-    - pi: SetLED 10
+    - pi: SetLED 14
     - board: NAK SetLED
-    - pi: SetLED 10
+    - pi: SetLED 14
     - board: NAK SetLED
   python:
-    call: [set, SetLED, 10]
+    call: [set, SetLED, 14]
     result: {error: NACK_RECEIVED, return_parameters: []}
 
 - name: boundary_set_led_parameter_count_too_many
@@ -1217,4 +1217,260 @@
     - board: NAK SetLED
   python:
     call: [set, SetLED]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_color_red_min
+  description: SetLEDColor red 0 is accepted (0..255)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDColor 0 128 0
+    - board: ACK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 0, 128, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_color_red_below_min
+  description: 'SetLEDColor red -1 is refused (0..255)'
+  boundary: rejected
+  exchange:
+    - pi: 'SetLEDColor -1 128 0'
+    - board: NAK SetLEDColor
+    - pi: 'SetLEDColor -1 128 0'
+    - board: NAK SetLEDColor
+    - pi: 'SetLEDColor -1 128 0'
+    - board: NAK SetLEDColor
+  python:
+    call: [set, SetLEDColor, -1, 128, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_color_red_max
+  description: SetLEDColor red 255 is accepted (0..255)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDColor 255 128 0
+    - board: ACK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 128, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_color_red_above_max
+  description: SetLEDColor red 256 is refused (0..255)
+  boundary: rejected
+  exchange:
+    - pi: SetLEDColor 256 128 0
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 256 128 0
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 256 128 0
+    - board: NAK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 256, 128, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_color_green_min
+  description: SetLEDColor green 0 is accepted (0..255)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDColor 255 0 0
+    - board: ACK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 0, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_color_green_below_min
+  description: 'SetLEDColor green -1 is refused (0..255)'
+  boundary: rejected
+  exchange:
+    - pi: 'SetLEDColor 255 -1 0'
+    - board: NAK SetLEDColor
+    - pi: 'SetLEDColor 255 -1 0'
+    - board: NAK SetLEDColor
+    - pi: 'SetLEDColor 255 -1 0'
+    - board: NAK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, -1, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_color_green_max
+  description: SetLEDColor green 255 is accepted (0..255)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDColor 255 255 0
+    - board: ACK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 255, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_color_green_above_max
+  description: SetLEDColor green 256 is refused (0..255)
+  boundary: rejected
+  exchange:
+    - pi: SetLEDColor 255 256 0
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 255 256 0
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 255 256 0
+    - board: NAK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 256, 0]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_color_blue_min
+  description: SetLEDColor blue 0 is accepted (0..255)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDColor 255 128 0
+    - board: ACK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 128, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_color_blue_below_min
+  description: 'SetLEDColor blue -1 is refused (0..255)'
+  boundary: rejected
+  exchange:
+    - pi: 'SetLEDColor 255 128 -1'
+    - board: NAK SetLEDColor
+    - pi: 'SetLEDColor 255 128 -1'
+    - board: NAK SetLEDColor
+    - pi: 'SetLEDColor 255 128 -1'
+    - board: NAK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 128, -1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_color_blue_max
+  description: SetLEDColor blue 255 is accepted (0..255)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDColor 255 128 255
+    - board: ACK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 128, 255]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_color_blue_above_max
+  description: SetLEDColor blue 256 is refused (0..255)
+  boundary: rejected
+  exchange:
+    - pi: SetLEDColor 255 128 256
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 255 128 256
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 255 128 256
+    - board: NAK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 128, 256]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_color_parameter_count_too_many
+  description: SetLEDColor with 4 parameters is refused (takes 3 parameters)
+  boundary: rejected
+  exchange:
+    - pi: SetLEDColor 255 128 0 1
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 255 128 0 1
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 255 128 0 1
+    - board: NAK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 128, 0, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_color_parameter_count_too_few
+  description: SetLEDColor with 2 parameters is refused (takes 3 parameters)
+  boundary: rejected
+  exchange:
+    - pi: SetLEDColor 255 128
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 255 128
+    - board: NAK SetLEDColor
+    - pi: SetLEDColor 255 128
+    - board: NAK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 128]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_progress_progress_min
+  description: SetLEDProgress progress 0 is accepted (0..100)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDProgress 0
+    - board: ACK SetLEDProgress
+  python:
+    call: [set, SetLEDProgress, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_progress_progress_below_min
+  description: 'SetLEDProgress progress -1 is refused (0..100)'
+  boundary: rejected
+  exchange:
+    - pi: 'SetLEDProgress -1'
+    - board: NAK SetLEDProgress
+    - pi: 'SetLEDProgress -1'
+    - board: NAK SetLEDProgress
+    - pi: 'SetLEDProgress -1'
+    - board: NAK SetLEDProgress
+  python:
+    call: [set, SetLEDProgress, -1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_progress_progress_max
+  description: SetLEDProgress progress 100 is accepted (0..100)
+  boundary: accepted
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDProgress 100
+    - board: ACK SetLEDProgress
+  python:
+    call: [set, SetLEDProgress, 100]
+    result: {error: NONE, return_parameters: []}
+
+- name: boundary_set_led_progress_progress_above_max
+  description: SetLEDProgress progress 101 is refused (0..100)
+  boundary: rejected
+  exchange:
+    - pi: SetLEDProgress 101
+    - board: NAK SetLEDProgress
+    - pi: SetLEDProgress 101
+    - board: NAK SetLEDProgress
+    - pi: SetLEDProgress 101
+    - board: NAK SetLEDProgress
+  python:
+    call: [set, SetLEDProgress, 101]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_progress_parameter_count_too_many
+  description: SetLEDProgress with 2 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetLEDProgress 40 1
+    - board: NAK SetLEDProgress
+    - pi: SetLEDProgress 40 1
+    - board: NAK SetLEDProgress
+    - pi: SetLEDProgress 40 1
+    - board: NAK SetLEDProgress
+  python:
+    call: [set, SetLEDProgress, 40, 1]
+    result: {error: NACK_RECEIVED, return_parameters: []}
+
+- name: boundary_set_led_progress_parameter_count_too_few
+  description: SetLEDProgress with 0 parameters is refused (takes 1 parameter)
+  boundary: rejected
+  exchange:
+    - pi: SetLEDProgress
+    - board: NAK SetLEDProgress
+    - pi: SetLEDProgress
+    - board: NAK SetLEDProgress
+    - pi: SetLEDProgress
+    - board: NAK SetLEDProgress
+  python:
+    call: [set, SetLEDProgress]
     result: {error: NACK_RECEIVED, return_parameters: []}

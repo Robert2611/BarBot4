@@ -419,7 +419,13 @@ class BarBot:
 
     def preview_strip_mode(self, mode: LEDMode):
         """Show a strip mode for LIGHT_PREVIEW_SEC as soon as the bot is idle,
-        then the idle modes again"""
+        then the idle modes again. The colour modes show PREVIEW_COLOR (B-056)."""
+        if self._mainboard.supports_set_led_color_command:
+            self._context.idle_tasks.append(
+                IdleTask(IdleTaskType.SET, None, Command.SET_LED_COLOR, *lighting.PREVIEW_COLOR))
+        if self._mainboard.supports_set_led_progress_command:
+            self._context.idle_tasks.append(
+                IdleTask(IdleTaskType.SET, None, Command.SET_LED_PROGRESS, lighting.PREVIEW_PROGRESS))
         self._context.idle_tasks.append(IdleTask(IdleTaskType.SET, None, Command.SET_LED, mode.value))
         self._context.light_preview_sec = LIGHT_PREVIEW_SEC
 

@@ -12,12 +12,37 @@ class LED_Type(Enum):
     Draft = auto(),
     Breathing = auto(),
     RainbowSlow = auto(),
-    DrinkReady = auto()
+    DrinkReady = auto(),
+    ColorDraft = auto(),
+    Progress = auto(),
+    ColorPulse = auto(),
+    ErrorPulse = auto()
     # TWINKLE is random, it isn't simulated
 
 
 # the time-based modes take one frame as this many ms
 MS_PER_FRAME = 100
+# SetLEDColor and SetLEDProgress of the colour modes (B-056)
+COLOR = (1.0, 0.55, 0.0)
+PROGRESS = 60
+
+
+def dimmed(brightness, color=COLOR):
+    return tuple(part * brightness for part in color)
+
+
+def pulse(millis, period_ms):
+    return 0.5 - 0.5 * math.cos(2 * math.pi * (millis % period_ms) / period_ms)
+
+
+def pulse_at(position, millis, period_ms, color, background):
+    wave = 0.15 + 0.85 * pulse(millis, period_ms)
+    colors = []
+    for i in X:
+        closeness = max(1 - abs(i - position) / 4.0, 0.0)
+        brightness = wave * closeness * closeness
+        colors.append(tuple(max(b, c * brightness) for c, b in zip(color, background)))
+    return colors
     
     
 selected_LED_Type = LED_Type.Draft
@@ -83,6 +108,31 @@ def get_colors(frame, position):
             if distance < 2:
                 brightness = 0.999
             colors.append((0, brightness * brightness, 60 / 255 * brightness * brightness))
+
+    elif selected_LED_Type == LED_Type.ColorDraft:
+        # Draft in COLOR
+        period = 20
+        frame %= period
+        for i in X:
+            dist = (abs(i - position) + frame) % period
+            if dist > (period - 1) / 2:
+                dist = period - dist
+            brightness = max(1 - dist / 3.0, 0.0)
+            if abs(i - position) < 2:
+                brightness = 0.999
+            colors.append(dimmed(brightness * brightness))
+
+    elif selected_LED_Type == LED_Type.Progress:
+        filled = PROGRESS * PIXEL_COUNT // 100
+        tip = 0.1 + 0.9 * pulse(frame * MS_PER_FRAME, 1000)
+        for i in X:
+            colors.append(dimmed(0.6 if i < filled else tip if i == filled else 0.03))
+
+    elif selected_LED_Type == LED_Type.ColorPulse:
+        colors = pulse_at(position, frame * MS_PER_FRAME, 1500, COLOR, (0, 0, 0))
+
+    elif selected_LED_Type == LED_Type.ErrorPulse:
+        colors = pulse_at(position, frame * MS_PER_FRAME, 800, (1.0, 0, 0), (8 / 255, 0, 0))
 
     #print([g for r,g,b in colors])
     return colors

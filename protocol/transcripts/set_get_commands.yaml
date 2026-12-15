@@ -131,10 +131,42 @@
     result: {error: NONE, return_parameters: []}
 
 - name: set_led_out_of_range
-  description: Mode must be 0..9
+  description: Mode must be 0..13 (v4.6.0 refused it too)
   exchange:
-    - pi: SetLED 10
+    - pi: SetLED 14
     - board: NAK SetLED
+
+- name: set_led_color_success
+  description: The colour of the strip's colour modes, red green blue 0..255 (B-056, since v4.7.0)
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDColor 255 128 0
+    - board: ACK SetLEDColor
+  python:
+    call: [set, SetLEDColor, 255, 128, 0]
+    result: {error: NONE, return_parameters: []}
+
+- name: set_led_color_out_of_range
+  description: Each part of the colour must be 0..255
+  exchange:
+    - pi: SetLEDColor 0 256 0
+    - board: NAK SetLEDColor
+
+- name: set_led_progress_success
+  description: How much of the drink is done, 0..100 % (B-056, since v4.7.0)
+  firmware: {outcome: done}
+  exchange:
+    - pi: SetLEDProgress 40
+    - board: ACK SetLEDProgress
+  python:
+    call: [set, SetLEDProgress, 40]
+    result: {error: NONE, return_parameters: []}
+
+- name: set_led_progress_out_of_range
+  description: Progress must be 0..100
+  exchange:
+    - pi: SetLEDProgress 101
+    - board: NAK SetLEDProgress
 
 - name: is_idle_true
   description: Polled by the Pi while idle
