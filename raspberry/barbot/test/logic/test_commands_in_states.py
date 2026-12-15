@@ -113,6 +113,18 @@ def _idle(m):
     m.state(IdleState).update()
 
 
+def _mix(m):
+    """a whole drink on firmware that shows the colour modes (B-056)"""
+    from barbot.logic.core.common import MixingOptions
+    from barbot.logic.recipes.recipe import Recipe
+    m.connect()
+    recipe = Recipe()
+    recipe.name = "Test"
+    recipe.items = [RecipeItem(GIN, 2)]
+    m.context.current_mixing_options = MixingOptions(recipe, add_straw=False, add_ice=False)
+    m.state(MixingState).update()
+
+
 def _get_weight(m):
     m.context.idle_tasks.append(IdleTask(IdleTaskType.GET, lambda result: None, Command.GET_WEIGHT))
     m.state(IdleState).update()
@@ -143,6 +155,8 @@ SENT_BY = {
     Command.HOME: lambda m: m.state(IdleState).on_enter(),
     Command.SET_LED: lambda m: m.state(IdleState).on_enter(),
     Command.PLATFORM_LED: lambda m: m.state(IdleState).on_enter(),
+    Command.SET_LED_COLOR: _mix,
+    Command.SET_LED_PROGRESS: _mix,
     Command.IS_IDLE: _idle,
     Command.GET_WEIGHT: _get_weight,
     Command.GET_FIRMWARE_VERSION: _start_up,

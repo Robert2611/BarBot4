@@ -45,7 +45,8 @@ _FIRMWARE_RANGES = {
 
 # the LED settings (B-055): the name of a mode, LEDMode for the strip and
 # PlatformLEDMode for the platform ring, per situation
-STRIP_LIGHT_SETTINGS = ["led_idle", "led_mixing", "led_done"]
+STRIP_LIGHT_SETTINGS = ["led_idle", "led_mixing", "led_done", "led_crushing", "led_stirring", "led_sugar",
+                        "led_error"]
 PLATFORM_LIGHT_SETTINGS = ["platform_led_idle", "platform_led_place_glass", "platform_led_mixing",
                            "platform_led_done"]
 
@@ -92,8 +93,13 @@ class BarBotConfig:
     # LED modes per situation (B-055), by name; the defaults are what the
     # machine always did
     led_idle: str = LEDMode.RAINBOW.name
-    led_mixing: str = LEDMode.DRAFT_POSITION.name
+    # the defaults of B-056 need firmware v4.7.0, see lighting.OLD_FIRMWARE_DEFAULT
+    led_mixing: str = LEDMode.COLOR_DRAFT.name
     led_done: str = LEDMode.POSITION_WATERFALL.name
+    led_crushing: str = LEDMode.COLOR_PULSE.name
+    led_stirring: str = LEDMode.COLOR_PULSE.name
+    led_sugar: str = LEDMode.COLOR_PULSE.name
+    led_error: str = LEDMode.ERROR_PULSE.name
     platform_led_idle: str = PlatformLEDMode.OFF.name
     platform_led_place_glass: str = PlatformLEDMode.BLINK.name
     platform_led_mixing: str = PlatformLEDMode.CHASE.name

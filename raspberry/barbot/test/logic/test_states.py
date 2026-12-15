@@ -189,6 +189,7 @@ class TestStates(unittest.TestCase):
         item.ingredient.type = IngredientType.SPIRIT
         item.ingredient.name = "Any"
         item.ingredient.density = 1.0
+        item.ingredient.color = 0xFFFF0000
         item.amount = 10
         self.mock_ports.port_of_ingredient.return_value = 1
         
@@ -216,6 +217,7 @@ class TestStates(unittest.TestCase):
         item.ingredient.type = IngredientType.SPIRIT
         item.ingredient.name = "Any"
         item.ingredient.density = 1.0
+        item.ingredient.color = 0xFFFF0000
         item.amount = 10
         self.mock_ports.port_of_ingredient.return_value = 1
         self.mock_mainboard.set.return_value = CommunicationResult(CommError.NONE)

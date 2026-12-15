@@ -64,6 +64,8 @@ class Command:
     SET_BALANCE_OFFSET = 'SetBalanceOffset'
     SET_PUMP_POWER = 'SetPumpPower'
     SET_LED = 'SetLED'
+    SET_LED_COLOR = 'SetLEDColor'
+    SET_LED_PROGRESS = 'SetLEDProgress'
     IS_IDLE = 'IsIdle'
     GET_FIRMWARE_VERSION = 'GetFirmwareVersion'
     GET_FIRMWARE_COMMIT = 'GetFirmwareCommit'
@@ -139,8 +141,18 @@ COMMANDS: Dict[str, CommandSpec] = {
         ), True, None),
     Command.SET_LED: CommandSpec(
         'SetLED', 'set', (
-            Parameter('mode', '', 0, 9, False, 3),
+            Parameter('mode', '', 0, 13, False, 3),
         ), True, None),
+    Command.SET_LED_COLOR: CommandSpec(
+        'SetLEDColor', 'set', (
+            Parameter('red', '', 0, 255, False, 255),
+            Parameter('green', '', 0, 255, False, 128),
+            Parameter('blue', '', 0, 255, False, 0),
+        ), True, (4, 7, 0)),
+    Command.SET_LED_PROGRESS: CommandSpec(
+        'SetLEDProgress', 'set', (
+            Parameter('progress', '%', 0, 100, False, 40),
+        ), True, (4, 7, 0)),
     Command.IS_IDLE: CommandSpec(
         'IsIdle', 'get', (
         ), False, (4, 4, 0)),
@@ -206,6 +218,10 @@ class LEDMode(Enum):
     RAINBOW_SLOW = 7
     DRINK_READY = 8
     TWINKLE = 9
+    COLOR_DRAFT = 10
+    PROGRESS = 11
+    COLOR_PULSE = 12
+    ERROR_PULSE = 13
 
 
 class PlatformLEDMode(Enum):
@@ -230,6 +246,10 @@ LED_MODE_SINCE: Dict[LEDMode, Optional[Tuple[int, int, int]]] = {
     LEDMode.RAINBOW_SLOW: (4, 7, 0),
     LEDMode.DRINK_READY: (4, 7, 0),
     LEDMode.TWINKLE: (4, 7, 0),
+    LEDMode.COLOR_DRAFT: (4, 7, 0),
+    LEDMode.PROGRESS: (4, 7, 0),
+    LEDMode.COLOR_PULSE: (4, 7, 0),
+    LEDMode.ERROR_PULSE: (4, 7, 0),
 }
 
 
@@ -253,6 +273,20 @@ class VersionGates:
     @property
     def supports_update_firmware_command(self) -> bool:
         """Whether the mainboard knows UpdateFirmware (firmware v4.7.0 and later)"""
+        version = self.firmware_version
+        return version is not None \
+            and (version.major, version.minor, version.patch) >= (4, 7, 0)
+
+    @property
+    def supports_set_led_color_command(self) -> bool:
+        """Whether the mainboard knows SetLEDColor (firmware v4.7.0 and later)"""
+        version = self.firmware_version
+        return version is not None \
+            and (version.major, version.minor, version.patch) >= (4, 7, 0)
+
+    @property
+    def supports_set_led_progress_command(self) -> bool:
+        """Whether the mainboard knows SetLEDProgress (firmware v4.7.0 and later)"""
         version = self.firmware_version
         return version is not None \
             and (version.major, version.minor, version.patch) >= (4, 7, 0)

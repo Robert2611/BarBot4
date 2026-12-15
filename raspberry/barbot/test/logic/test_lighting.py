@@ -20,7 +20,8 @@ from barbot.test.logic.test_state_protocol_errors import Machine, RecordingTime
 RELEASE_V4_6_0 = 40600
 RELEASE_V4_7_0 = 40700
 DEVELOPMENT = 999999
-NEW_STRIP_MODES = [LEDMode.BREATHING, LEDMode.RAINBOW_SLOW, LEDMode.DRINK_READY, LEDMode.TWINKLE]
+NEW_STRIP_MODES = [LEDMode.BREATHING, LEDMode.RAINBOW_SLOW, LEDMode.DRINK_READY, LEDMode.TWINKLE,
+                   LEDMode.COLOR_DRAFT, LEDMode.PROGRESS, LEDMode.COLOR_PULSE, LEDMode.ERROR_PULSE]
 
 
 def connect(version, commit_answers=None):
@@ -79,10 +80,12 @@ def test_a_lost_version_forgets_the_commit_answer():
 
 # --- config ----------------------------------------------------------------------
 
-def test_the_defaults_are_what_the_machine_always_did():
+def test_the_defaults():
     config = BarBotConfig(load_on_init=False)
     assert (config.led_idle, config.led_mixing, config.led_done) == \
-        ("RAINBOW", "DRAFT_POSITION", "POSITION_WATERFALL")
+        ("RAINBOW", "COLOR_DRAFT", "POSITION_WATERFALL")
+    assert (config.led_crushing, config.led_stirring, config.led_sugar, config.led_error) == \
+        ("COLOR_PULSE", "COLOR_PULSE", "COLOR_PULSE", "ERROR_PULSE")
     assert (config.platform_led_idle, config.platform_led_place_glass, config.platform_led_mixing,
             config.platform_led_done) == ("OFF", "BLINK", "CHASE", "BLINK")
     assert set(STRIP_LIGHT_SETTINGS) == set(lighting.STRIP_SETTING.values())
@@ -112,6 +115,35 @@ def test_an_unknown_mode_in_the_file_falls_back_to_the_default(caplog, field, va
         config.load(io.StringIO(f"{field}: {value}\n"))
     assert getattr(config, field) == getattr(BarBotConfig, field)
     assert f"Config '{field}'" in caplog.text
+
+
+def test_old_firmware_shows_what_the_machine_always_did():
+    """The defaults of B-056 need v4.7.0. Before, the strip showed the waves to
+    the pump the whole time it was mixing."""
+    config = BarBotConfig(load_on_init=False)
+    board = connect(RELEASE_V4_6_0)
+    assert {situation: lighting.strip_mode(config, board, situation) for situation in LightSituation} == {
+        LightSituation.IDLE: LEDMode.RAINBOW,
+        LightSituation.PLACE_GLASS: None,
+        LightSituation.MIXING: LEDMode.DRAFT_POSITION,
+        LightSituation.DONE: LEDMode.POSITION_WATERFALL,
+        LightSituation.CRUSHING: LEDMode.DRAFT_POSITION,
+        LightSituation.STIRRING: LEDMode.DRAFT_POSITION,
+        LightSituation.SUGAR: LEDMode.DRAFT_POSITION,
+        LightSituation.ERROR: LEDMode.DRAFT_POSITION,
+    }
+    assert set(lighting.OLD_FIRMWARE_DEFAULT) == {
+        field for field in STRIP_LIGHT_SETTINGS if not board.supports_led_mode(LEDMode[getattr(BarBotConfig, field)])}
+
+
+@pytest.mark.parametrize("argb, rgb", [
+    (0xFFFF0000, (255, 0, 0)),
+    (0x80402010, (255, 128, 64)),     # dark colours are shown as bright as possible
+    (0xFF000000, (255, 255, 255)),    # black would be off
+    (0x55FFFFFF, (255, 255, 255)),    # the alpha doesn't matter
+])
+def test_the_strip_colour_of_an_ingredient(argb, rgb):
+    assert lighting.strip_color(argb) == rgb
 
 
 # --- the mode of a situation ---------------------------------------------------------
@@ -190,10 +222,79 @@ def test_mixing_and_done_show_the_chosen_modes(machine):
         f"PlatformLED {PlatformLEDMode.ROTATE.value}",   # the start, as always
         f"PlatformLED {PlatformLEDMode.CONTINOUS.value}",
         f"SetLED {LEDMode.RAINBOW_SLOW.value}",
+        f"SetLED {LEDMode.RAINBOW_SLOW.value}",          # the step of the gin
         f"PlatformLED {PlatformLEDMode.CHASE.value}",
         f"SetLED {LEDMode.DRINK_READY.value}",
         f"PlatformLED {PlatformLEDMode.PULSING.value}",  # the idle mode after 4 s
     ]
+
+
+def strip_lines(machine):
+    return [line for line in machine.fake.sent_lines
+            if line.split()[0] in ("SetLED", "SetLEDColor", "SetLEDProgress", "Draft", "Sugar", "Mix", "Crush")]
+
+
+def test_each_step_shows_its_colour_and_the_progress(machine):
+    """B-056: pouring in the ingredient's colour, the progress of the whole
+    drink, and the effects at the stations"""
+    from barbot.logic.config import get_ingredient_by_identifier
+    from barbot.test.logic.test_mixing_sequence import order
+    from barbot.test.logic.test_state_protocol_errors import GIN
+    config = machine.state._config
+    config.led_mixing, config.led_crushing = "COLOR_DRAFT", "PROGRESS"
+    config.led_stirring, config.led_sugar = "COLOR_PULSE", "COLOR_PULSE"
+    config.stirrer_connected = True
+    machine.context.on_mixing_finished = lambda recipe: None
+    stir = get_ingredient_by_identifier("ruehren")
+    sugar = get_ingredient_by_identifier("zucker")
+    order(machine, (GIN, 2), (sugar, 1), (stir, 1), ice=True)
+    machine.state.update()
+    gin, white = lighting.strip_color(GIN.color), lighting.strip_color(sugar.color)
+    stir_color = lighting.strip_color(stir.color)
+    ice = lighting.CRUSHING_COLOR
+    weight = int(config.sugar_per_unit)
+    assert strip_lines(machine) == [
+        f"SetLED {LEDMode.COLOR_DRAFT.value}",          # the start of mixing
+        "SetLEDColor {} {} {}".format(*gin), "SetLEDProgress 0", f"SetLED {LEDMode.COLOR_DRAFT.value}",
+        "Draft 0 20",
+        "SetLEDColor {} {} {}".format(*white), "SetLEDProgress 25", f"SetLED {LEDMode.COLOR_PULSE.value}",
+        f"Sugar {weight}",
+        "SetLEDColor {} {} {}".format(*stir_color), "SetLEDProgress 50", f"SetLED {LEDMode.COLOR_PULSE.value}",
+        f"Mix {states.stirring_seconds(config.stirring_time)}",
+        "SetLEDColor {} {} {}".format(*ice), "SetLEDProgress 75", f"SetLED {LEDMode.PROGRESS.value}",
+        f"Crush {config.ice_amount}",
+        f"SetLED {LEDMode.DRINK_READY.value}",
+    ]
+    assert machine.fake.refused_lines == []
+
+
+def test_an_empty_pump_pulses_red_until_it_goes_on(machine):
+    from barbot.test.logic.test_mixing_sequence import order
+    from barbot.test.logic.test_state_protocol_errors import GIN
+    config = machine.state._config
+    config.led_mixing, config.led_error = "COLOR_DRAFT", "ERROR_PULSE"
+    machine.context.on_mixing_finished = lambda recipe: None
+    machine.fake.script(Command.DRAFT, f"ACK {Command.DRAFT}", f"ERROR {Command.DRAFT} 33 12")
+    machine.user.answer = states.UserInputType.YES
+    order(machine, (GIN, 2))
+    machine.state.update()
+    lines = strip_lines(machine)
+    first = lines.index("Draft 0 20")
+    assert lines[first + 1:first + 3] == [f"SetLED {LEDMode.ERROR_PULSE.value}",
+                                          "SetLEDColor {} {} {}".format(*lighting.strip_color(GIN.color))]
+    assert lines[first + 3:first + 6] == ["SetLEDProgress 0", f"SetLED {LEDMode.COLOR_DRAFT.value}", "Draft 0 12"]
+
+
+def test_old_firmware_gets_no_colour_or_progress(machine):
+    from barbot.test.logic.test_mixing_sequence import order
+    from barbot.test.logic.test_state_protocol_errors import GIN
+    machine.fake.set_result_for_getter(Command.GET_FIRMWARE_VERSION, RELEASE_V4_6_0)
+    assert machine.board.read_firmware_version()
+    machine.context.on_mixing_finished = lambda recipe: None
+    order(machine, (GIN, 2), ice=True)
+    machine.state.update()
+    assert not [line for line in machine.fake.sent_lines if line.startswith(("SetLEDColor", "SetLEDProgress"))]
+    assert machine.fake.refused_lines == []
 
 
 def test_startup_sends_the_idle_strip_mode(machine):

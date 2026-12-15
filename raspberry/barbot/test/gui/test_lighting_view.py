@@ -1,4 +1,4 @@
-"""Admin → Beleuchtung (B-055): a selector per situation for the strip and the
+"""Admin → Licht & Bildschirm (B-055, B-060): a selector per situation for the strip and the
 platform; choosing a mode shows it, saving keeps it in the config."""
 import pytest
 import yaml
@@ -9,6 +9,7 @@ from barbot.gui.view.admin.lighting import (
 )
 from barbot.logic.communication import LEDMode, PlatformLEDMode
 from barbot.logic.config.barbot_config import PLATFORM_LIGHT_SETTINGS, STRIP_LIGHT_SETTINGS
+from barbot.logic.core.lighting import PREVIEW_COLOR, PREVIEW_PROGRESS
 
 from .machine import Machine, use_temporary_data
 from .test_flows import login
@@ -68,7 +69,7 @@ def test_choosing_a_mode_shows_it(machine):
     machine.choose(view.selector("platform_led_idle"), "Pulsieren")
     machine.wait_until(lambda: f"PlatformLED {PlatformLEDMode.PULSING.value}" in machine.sent("PlatformLED"))
     # nothing is kept before saving
-    assert machine.config.led_mixing == "DRAFT_POSITION"
+    assert machine.config.led_mixing == "COLOR_DRAFT"
 
 
 def test_saving_keeps_the_modes_and_shows_the_idle_ones(machine, folders):
@@ -108,5 +109,31 @@ def test_a_saved_mode_the_board_doesnt_show_is_still_listed(qtbot, folders):  # 
         assert view.selector("led_done").text() == "Wellen von der Plattform"
         assert "Wellen von der Plattform" in items(view, "led_done")
         assert "Funkeln" not in items(view, "led_done")
+    finally:
+        machine.stop()
+
+
+def test_a_colour_mode_is_previewed_in_a_colour(machine):
+    """B-056: the preview sends a colour and a progress before the mode"""
+    view = open_lighting(machine)
+    machine.fake.sent_lines.clear()
+    machine.choose(view.selector("led_crushing"), "Fortschrittsbalken")
+    machine.wait_until(lambda: f"SetLED {LEDMode.PROGRESS.value}" in machine.sent("SetLED"))
+    lines = [line for line in machine.fake.sent_lines if line.startswith("SetLED")]
+    assert lines[:3] == ["SetLEDColor {} {} {}".format(*PREVIEW_COLOR), f"SetLEDProgress {PREVIEW_PROGRESS}",
+                         f"SetLED {LEDMode.PROGRESS.value}"]
+
+
+def test_an_older_board_shows_what_an_untouched_default_falls_back_to(qtbot, folders):  # pylint: disable=unused-argument
+    machine = make_machine(qtbot, version=40600)
+    try:
+        view = open_lighting(machine)
+        assert view.selector("led_mixing").text() == "Wellen zur Pumpe"
+        assert view.selector("led_error").text() == "Wellen zur Pumpe"
+        assert "Wellen in Zutatenfarbe" not in items(view, "led_mixing")
+        machine.fake.sent_lines.clear()
+        machine.choose(view.selector("led_idle"), "Blinken gelb")
+        machine.wait_until(lambda: f"SetLED {LEDMode.BLINK.value}" in machine.sent("SetLED"))
+        assert not machine.sent("SetLEDColor") and not machine.sent("SetLEDProgress")
     finally:
         machine.stop()

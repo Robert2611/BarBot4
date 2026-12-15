@@ -81,6 +81,8 @@ float BalanceBoard::getWeight() { return stub_weight; }
 
 LEDController::LEDController() {}
 void LEDController::setType(int) {}
+void LEDController::setColor(byte, byte, byte) {}
+void LEDController::setProgress(int) {}
 
 StateMachine::StateMachine(BalanceBoard *, MixerBoard *, StrawBoard *, CrusherBoard *, SugarBoard *, MCP23X17 *, BluetoothSerial *) {}
 BarBotState_t StateMachine::get_state() { return stub_state; }

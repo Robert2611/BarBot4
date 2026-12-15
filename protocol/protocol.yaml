@@ -187,7 +187,25 @@ commands:
     type: set
     description: Set the mode of the LED strip (led_modes).
     parameters:
-      - {name: mode, min: 0, max: 9, example: 3}
+      - {name: mode, min: 0, max: 13, example: 3}
+
+  - name: SetLEDColor
+    type: set
+    description: >
+      The colour of the strip modes that show one (COLOR_DRAFT, PROGRESS,
+      COLOR_PULSE), e.g. the colour of the ingredient that is poured (B-056).
+    since: v4.7.0
+    parameters:
+      - {name: red, min: 0, max: 255, example: 255}
+      - {name: green, min: 0, max: 255, example: 128}
+      - {name: blue, min: 0, max: 255, example: 0}
+
+  - name: SetLEDProgress
+    type: set
+    description: How much of the drink is done, shown by the strip mode PROGRESS (B-056).
+    since: v4.7.0
+    parameters:
+      - {name: progress, unit: '%', min: 0, max: 100, example: 40}
 
   # --- Get: ACK with the value. The firmware ignores extra parameters. -----------
   - name: IsIdle
@@ -276,6 +294,11 @@ led_modes:
   - {value: 7, name: RAINBOW_SLOW, since: v4.7.0}
   - {value: 8, name: DRINK_READY, since: v4.7.0}
   - {value: 9, name: TWINKLE, since: v4.7.0}
+  # these show the colour of SetLEDColor (B-056)
+  - {value: 10, name: COLOR_DRAFT, since: v4.7.0}  # waves to the pump in the colour
+  - {value: 11, name: PROGRESS, since: v4.7.0}  # a bar filled up to SetLEDProgress in the colour
+  - {value: 12, name: COLOR_PULSE, since: v4.7.0}  # the target position pulses in the colour
+  - {value: 13, name: ERROR_PULSE, since: v4.7.0}  # the target position pulses red
 
 # Platform LEDs on the balance board, the parameter of PlatformLED and the
 # data of the balance board's SET_LED_TYPE command.
