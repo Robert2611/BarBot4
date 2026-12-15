@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-058 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-060 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -153,23 +153,6 @@ the next time the boards are flashed anyway.
 
 **Done when:** one of those cases has happened and the extension boards can be updated from the Pi, or it has been decided that they never need it and this item is closed.
 
-## B-050: Top-ups as a structured recipe field
-**Area:** raspberry · **Priority:** low · **Status:** open
-
-Ingredients added by hand (Cola, Sprite, Sprudelwasser, Bitter Lemon …) are
-free text today ("Mit Cola auffüllen" in `post_instruction`), so the app
-can't tell what a recipe needs besides the pumps. Wanted: in the recipe
-editor the top-up is chosen from a dropdown of hand ingredients, stored as
-its own field in the recipe YAML, and shown to the user after mixing as
-today. Then a set's `by_hand` list (B-049) can be checked or derived from its
-recipes, and the "only available" filter can respect which hand ingredients
-are on hand. Existing `post_instruction` texts like "Mit Cola auffüllen"
-need a migration.
-
-**Done when:** top-ups are a structured field chosen from a list in the
-editor, shipped and user recipes use it (old texts migrated), and the
-mixing flow shows it as before.
-
 ## B-056: More LED effects: data, positions and the platform ring
 **Area:** firmware, raspberry, protocol · **Priority:** low · **Status:** open
 
@@ -202,3 +185,16 @@ the `dev` channel, only the GitHub URL differs.
 **Done when:** after the first release tag with a wheel, Admin → Updates on
 the Pi installs that release over a dev build (a downgrade by version number)
 and restarts into it.
+
+## B-059: "Nur verfügbare" knows which top-ups are on hand
+**Area:** raspberry · **Priority:** low · **After:** B-050
+
+Since B-050 a recipe names its top-up (Cola, Sprite, …), but the "Nur
+verfügbare" filter of the recipe list only looks at the pumps. A recipe whose
+top-up isn't on hand still shows as available. Wanted: the admin ticks which
+top-ups are on hand (on the Flaschen page or with the recipe set, whose
+`by_hand` list could then be derived from its recipes), and the filter hides
+recipes whose top-up is missing.
+
+**Done when:** the filter hides recipes whose top-up is not ticked as on hand,
+and the choice is kept across restarts.

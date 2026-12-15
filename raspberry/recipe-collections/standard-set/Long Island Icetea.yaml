@@ -1,5 +1,6 @@
 created: 2019-12-31 11:03:31
-post_instruction: "Mit Cola auff\xFCllen"
+post_instruction: ''
+top_up: cola
 items:
 - amount: 2.0
   ingredient: rum weiss
