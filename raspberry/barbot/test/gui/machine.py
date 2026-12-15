@@ -84,7 +84,7 @@ class Machine:
         self.window._message_trigger.connect(self._record_screen)
         # short notes shown on top ("Rezept gespeichert", ...)
         self.splashes: List[str] = []
-        self.window._show_message_trigger.connect(self.splashes.append)
+        self.window.splash_shown.connect(self.splashes.append)
         self.thread = threading.Thread(target=self.bot.run, daemon=True)
 
     def _record_screen(self, message):
@@ -123,7 +123,7 @@ class Machine:
         assert not self.fake.refused_lines, f"the mainboard refused {self.fake.refused_lines}"
         # nothing to record once stopped: messages the bot sent while stopping arrive later
         self.window._message_trigger.disconnect(self._record_screen)
-        self.window._show_message_trigger.disconnect(self.splashes.append)
+        self.window.splash_shown.disconnect(self.splashes.append)
         # delete the screens the window let go of (deleteLater), as the app's event loop does
         # right away. Left pending after the test, they were freed later by the garbage
         # collector in pieces, which segfaulted Qt in an unrelated test (B-047).

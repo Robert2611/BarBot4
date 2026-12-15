@@ -1,7 +1,7 @@
 import logging
 from typing import Callable, Optional
 from .idle_task import IdleTask
-from .common import MixingOptions, UserInputType, UserMessageType
+from .common import MixingOptions, UserInputType, UserMessageType, UserNoticeType
 from ..recipes.party import PartyCollection
 from ..recipes.recipe import Recipe, RecipeItem
 from ...firmware import BundledFirmware
@@ -38,6 +38,8 @@ class BarBotContext:
         self.on_message_changed: Callable[[UserMessageType], None] = (
             lambda message: None
         )
+        # a short note that needs no answer, shown on top of the screen
+        self.on_notice: Callable[[UserNoticeType], None] = lambda message: None
 
     def get_next_idle_task(self) -> IdleTask:
         """Get the next idle task to be executed, or None if there is none"""
@@ -61,6 +63,11 @@ class BarBotContext:
         self._progress = progress
         if self.on_mixing_progress_changed is not None:
             self.on_mixing_progress_changed(progress)
+
+    def notify(self, notice: UserNoticeType):
+        """Show the user a short note that needs no answer"""
+        logging.debug("Show notice: %s", notice)
+        self.on_notice(notice)
 
     def remove_message(self):
         """Remove the current user message"""

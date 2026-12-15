@@ -11,6 +11,7 @@ from barbot.logic.core.common import (
     MixingOptions,
     UserInputType,
     UserMessageType,
+    UserNoticeType,
 )
 from barbot.logic.recipes.recipe import Recipe
 
@@ -128,6 +129,17 @@ class BarBot:
     def on_message_changed(self, callback: Callable[[UserMessageType], None]):
         """Set the callback when message changes"""
         self._context.on_message_changed = callback
+
+    # forward on_notice callback
+    @property
+    def on_notice(self) -> Callable[[UserNoticeType], None]:
+        """Callback for a short note that needs no answer"""
+        return self._context.on_notice
+
+    @on_notice.setter
+    def on_notice(self, callback: Callable[[UserNoticeType], None]):
+        """Set the callback for a short note that needs no answer"""
+        self._context.on_notice = callback
 
     @property
     def config(self) -> BarBotConfig:
