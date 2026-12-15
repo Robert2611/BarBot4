@@ -1,4 +1,4 @@
-"""Admin → Beleuchtung (B-055): a selector per situation for the strip and the
+"""Admin → Licht & Bildschirm (B-055, B-060): a selector per situation for the strip and the
 platform; choosing a mode shows it, saving keeps it in the config."""
 import pytest
 import yaml
@@ -37,7 +37,7 @@ def fixture_machine(qtbot, folders):  # pylint: disable=unused-argument
 
 def open_lighting(machine) -> Lighting:
     login(machine)
-    machine.tap("Beleuchtung")
+    machine.tap("Licht && Bildschirm")
     assert isinstance(machine.view, Lighting)
     return machine.view
 

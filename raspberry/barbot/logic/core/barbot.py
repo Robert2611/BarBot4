@@ -4,7 +4,7 @@ __all__ = ["BarBot"]
 
 
 import logging
-from typing import Callable, List, Optional, Type
+from typing import Callable, Dict, List, Optional, Type
 
 from barbot.logic.core.common import (
     BarBotStateEnum,
@@ -30,6 +30,7 @@ from .states import (
     FirmwareUpdateState,
     IdleState,
     MixingState,
+    PrimingState,
     SearchingState,
     SingleIngredientState,
     StartupState,
@@ -70,6 +71,7 @@ class BarBot:
             BBSE.STRAW: StrawState,
             BBSE.CLEANING_CYCLE: CleaningCycleState,
             BBSE.SINGLE_INGREDIENT: SingleIngredientState,
+            BBSE.PRIMING: PrimingState,
             BBSE.FIRMWARE_UPDATE: FirmwareUpdateState,
         }
 
@@ -346,6 +348,21 @@ class BarBot:
         self._context.pumps_to_clean = [port]
 
         self._set_next_state_by_enum(BarBotStateEnum.CLEANING_CYCLE)
+
+    def start_priming(self, ports: List[int]):
+        """Draw a little of each port's ingredient into the glass, so the pumps are filled
+        and the balance shows that something arrived (B-060).
+        :param ports: The ports to prime, one after the other"""
+        if self.is_busy:
+            logging.warning("Cannot start priming while busy")
+            return
+        self._context.pumps_to_prime = list(ports)
+        self._set_next_state_by_enum(BarBotStateEnum.PRIMING)
+
+    @property
+    def priming_results(self) -> Dict[int, bool]:
+        """Per primed port whether liquid arrived, from the last time the pumps were primed"""
+        return self._context.priming_results
 
     def start_cleaning_cycle(self, pumps_to_clean: List[int]):
         """Start a cleaning cycle.

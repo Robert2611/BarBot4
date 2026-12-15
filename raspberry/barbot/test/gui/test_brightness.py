@@ -1,4 +1,4 @@
-"""The brightness slider on the admin System screen (B-057), on a fake backlight"""
+"""The brightness slider on the admin screen Licht & Bildschirm (B-057, B-060), on a fake backlight"""
 # pylint: disable=missing-function-docstring
 from pathlib import Path
 
@@ -8,7 +8,7 @@ import yaml
 from barbot import backlight
 from barbot.gui.controls import brightness
 from barbot.gui.controls.brightness import BrightnessControl
-from barbot.gui.view.admin import System
+from barbot.gui.view.admin import Lighting
 
 from .machine import Machine, use_temporary_data
 from .test_firmware_update import labels
@@ -38,8 +38,8 @@ def fixture_machine(qtbot, monkeypatch, tmp_path):
 
 def open_system(machine) -> BrightnessControl:
     open_admin_overview(machine)
-    machine.tap("System")
-    assert isinstance(machine.view, System)
+    machine.tap("Licht && Bildschirm")
+    assert isinstance(machine.view, Lighting)
     return machine.view.findChild(BrightnessControl)
 
 

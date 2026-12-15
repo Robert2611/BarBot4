@@ -303,6 +303,11 @@ class BusyView(View):
             button.clicked.connect(self._abort)
             self._content_container.layout().addWidget(button)
             self._title_label.setText("Reinigung (Zyklus)")
+        elif state == BarBotStateEnum.PRIMING:
+            button = QtWidgets.QPushButton("Abbrechen")
+            button.clicked.connect(self._abort)
+            self._content_container.layout().addWidget(button)
+            self._title_label.setText("Pumpen werden gefüllt")
         elif state == BarBotStateEnum.SINGLE_INGREDIENT:
             self._title_label.setText("Dein Nachschlag wird hinzugefügt")
         elif state == BarBotStateEnum.STARTUP:

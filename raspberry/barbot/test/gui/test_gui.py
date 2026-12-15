@@ -15,7 +15,7 @@ from barbot.gui.main_window import MainWindow
 from barbot.gui.view.user import ListRecipes, RecipeNewOrEdit
 from barbot.gui.view.user import SingleIngredient, Statistics, OrderRecipe
 from barbot.gui.view.admin import AdminLogin, BalanceCalibration, Overview
-from barbot.gui.view.admin import Ports, Cleaning, Settings, RemoveRecipe
+from barbot.gui.view.admin import Bottles, Cleaning, MachineSettings, Modules, Priming, RemoveRecipe
 from barbot.gui.common import set_no_spacing
 
 # shipped recipes, used so the tests don't depend on the user's ~/.config/barbot
@@ -99,9 +99,11 @@ class TestGui:
             AdminLogin,
             BalanceCalibration,
             Overview,
-            Ports,
+            Bottles,
+            Priming,
             Cleaning,
-            Settings,
+            Modules,
+            MachineSettings,
             RemoveRecipe,
         ]
         for view in admin_views:

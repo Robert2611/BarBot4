@@ -81,4 +81,5 @@ class BarBotStateEnum(Enum):
     STRAW = auto()
     CLEANING_CYCLE = auto()
     SINGLE_INGREDIENT = auto()
+    PRIMING = auto()
     FIRMWARE_UPDATE = auto()

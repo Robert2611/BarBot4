@@ -1,6 +1,6 @@
 """Which LED modes the strip and the platform ring show in each situation (B-055).
 
-The admin chooses them on the "Beleuchtung" page; they are kept by name in
+The admin chooses them on the "Licht & Bildschirm" page; they are kept by name in
 BarBotConfig. A name the protocol doesn't know, or a mode the connected
 mainboard firmware doesn't show, falls back to the setting's default, which
 is what the machine always did.

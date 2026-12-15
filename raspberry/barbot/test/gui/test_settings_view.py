@@ -2,24 +2,63 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from barbot.gui.view.admin import Settings
+from barbot.gui.view.admin import Cleaning, MachineSettings, Modules
 from barbot.logic.config.barbot_config import (
     BarBotConfig, CLEANING_TIME_MAX, CLEANING_TIME_MIN, PUMP_POWER_MAX, PUMP_POWER_MIN,
     STIRRING_TIME_MIN,
 )
 
 
+"""The settings, split up on the admin pages they belong to (B-060): the tuning values on
+Maschine, the cleaning time on Reinigen, the board values on Module"""
+PAGE_OF = {"pump_power": MachineSettings, "pump_power_sirup": MachineSettings,
+           "max_speed": MachineSettings, "cleaning_time": Cleaning, "stirring_time": Modules}
+
+
 @pytest.fixture
-def settings_view(qtbot):
+def make_view(qtbot):
     barbot = MagicMock()
     barbot.config = BarBotConfig(load_on_init=False)
-    view = Settings(barbot, MagicMock())
-    qtbot.addWidget(view)
-    return view
+    barbot.connected_boards = []
+
+    def make(view_class):
+        view = view_class(barbot, MagicMock())
+        qtbot.addWidget(view)
+        return view
+    return make
 
 
-def entry_for(view, setting):
-    return next(entry for entry in view.entries if entry["setting"] == setting)
+@pytest.fixture
+def settings_view(make_view):
+    """The pages the settings asked for are on, made when first asked"""
+    return Pages(make_view)
+
+
+class Pages:
+    """The admin pages with settings, standing in for the one settings page of before"""
+
+    def __init__(self, make_view):
+        self._make_view = make_view
+        self._views = {}
+
+    def view_of(self, setting):
+        page = PAGE_OF[setting]
+        if page not in self._views:
+            self._views[page] = self._make_view(page)
+        return self._views[page]
+
+    def _save(self):
+        for view in self._views.values():
+            view._save()
+
+    @property
+    def barbot_(self):
+        return self.view_of("max_speed").barbot_
+
+
+def entry_for(pages, setting):
+    view = pages.view_of(setting)
+    return next(entry for entry in view._entries if entry["setting"] == setting)
 
 
 @pytest.mark.parametrize("setting", ["pump_power", "pump_power_sirup"])

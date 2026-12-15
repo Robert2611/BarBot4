@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from barbot.gui.view.admin import (
-    AdminLogin, BalanceCalibration, Overview, Ports, RecipeSets, RemoveRecipe, Settings,
+    AdminLogin, BalanceCalibration, Bottles, MachineSettings, Overview, RecipeSets, RemoveRecipe,
 )
 from barbot.gui.controls import GlasIndicator
 from barbot.gui.view.user import ListRecipes, OrderRecipe, RecipeNewOrEdit, SingleIngredient
@@ -54,6 +54,14 @@ def login(machine, password="0000"):
     for digit in password:
         machine.tap(digit)
     machine.tap("Enter")
+
+
+def open_calibration(machine):
+    """Admin → Module → Kalibrieren (B-060)"""
+    login(machine)
+    machine.tap("Module")
+    machine.tap("Kalibrieren")
+    assert isinstance(machine.view, BalanceCalibration)
 
 
 # --- user ----------------------------------------------------------------------
@@ -177,7 +185,7 @@ def test_admin_login(machine):
 
 def test_delete_a_recipe(machine, folders):
     login(machine)
-    machine.tap("Cocktails Löschen")
+    machine.tap("Rezepte")
     assert isinstance(machine.view, RemoveRecipe)
     machine.tap_next_to("Mojito", None)
     machine.tap("Abbrechen")
@@ -190,9 +198,7 @@ def test_delete_a_recipe(machine, folders):
 
 
 def test_tare_the_balance(machine, folders):
-    login(machine)
-    machine.tap("Waage kalibrieren")
-    assert isinstance(machine.view, BalanceCalibration)
+    open_calibration(machine)
     machine.fake.set_result_for_getter("GetWeight", 5)
     machine.tap("Tara")
     machine.tap("OK")
@@ -206,8 +212,7 @@ def test_tare_the_balance(machine, folders):
 
 
 def test_calibrate_the_balance(machine, folders):
-    login(machine)
-    machine.tap("Waage kalibrieren")
+    open_calibration(machine)
     machine.fake.set_result_for_getter("GetWeight", 0)
     machine.tap("Kalibrieren")
     machine.tap("OK")
@@ -228,7 +233,7 @@ def test_calibrate_the_balance(machine, folders):
 
 def test_clean_the_left_half(machine):
     login(machine)
-    machine.tap("Reinigung")
+    machine.tap("4 Reinigen")
     machine.tap("Reinigen linke Hälfte")
     machine.wait_screen(UserMessageType.CLEANING_ADAPTER)
     machine.tap("Ja")
@@ -239,7 +244,7 @@ def test_clean_the_left_half(machine):
 
 def test_clean_a_single_port(machine):
     login(machine)
-    machine.tap("Reinigung")
+    machine.tap("4 Reinigen")
     machine.tap("12")
     machine.wait_screen(UserMessageType.CLEANING_ADAPTER)
     machine.tap("Ja")
@@ -250,11 +255,11 @@ def test_clean_a_single_port(machine):
 
 def test_set_up_the_ports(machine, folders):
     login(machine)
-    machine.tap("Positionen")
-    assert isinstance(machine.view, Ports)
+    machine.tap("2 Flaschen")
+    assert isinstance(machine.view, Bottles)
     machine.choose(machine.view._ingredient_widgets[1], VODKA.name)
     machine.tap("Speichern")
-    assert machine.splashes[-1] == "Positionen wurden gespeichert."
+    assert machine.splashes[-1] == "Flaschen wurden gespeichert."
     saved = yaml.safe_load((folders["data"] / "ports.yaml").read_text(encoding="utf-8"))
     assert saved[0] == "gin" and saved[1] == "vodka"
     # the same ingredient twice is refused, the file stays
@@ -266,9 +271,9 @@ def test_set_up_the_ports(machine, folders):
 
 def test_change_a_setting(machine, folders):
     login(machine)
-    machine.tap("Einstellungen")
-    assert isinstance(machine.view, Settings)
-    speed = next(e["widget"] for e in machine.view.entries if e["setting"] == "max_speed")
+    machine.tap("Maschine")
+    assert isinstance(machine.view, MachineSettings)
+    speed = next(e["widget"] for e in machine.view._entries if e["setting"] == "max_speed")
     machine.enter_number(speed, "150")
     assert speed.value() == 150
     machine.fake.sent_lines.clear()
@@ -281,8 +286,7 @@ def test_change_a_setting(machine, folders):
 
 
 def test_calibrate_twice_starts_with_no_weight(machine):
-    login(machine)
-    machine.tap("Waage kalibrieren")
+    open_calibration(machine)
     machine.fake.set_result_for_getter("GetWeight", 0)
     for weight in ("200", "100"):
         machine.tap("Kalibrieren")
@@ -313,11 +317,12 @@ def test_weight_updates_the_screen_in_the_gui_thread(machine, monkeypatch, view_
         return original(self, *args)
     monkeypatch.setattr(view_class, method, record)
     machine.fake.set_result_for_getter("GetWeight", 0)
-    login(machine)
     if view_class is BalanceCalibration:
-        machine.tap("Waage kalibrieren")
+        open_calibration(machine)
         machine.tap("Kalibrieren")
         machine.tap("OK")
+    else:
+        login(machine)
     machine.wait_until(lambda: threads)
     assert all(thread is threading.main_thread() for thread in threads), threads
 
@@ -331,7 +336,7 @@ def labels(machine) -> list:
 
 def test_switch_the_recipe_set(machine, folders):
     login(machine)
-    machine.tap("Rezeptsets")
+    machine.tap("1 Rezeptset")
     assert isinstance(machine.view, RecipeSets)
     assert machine.buttons("Standard (aktiv)")
     party = get_recipe_set("party-set")
@@ -371,7 +376,7 @@ def test_switch_the_recipe_set(machine, folders):
 
 def test_a_smaller_set_empties_a_port(machine, folders):
     login(machine)
-    machine.tap("Rezeptsets")
+    machine.tap("1 Rezeptset")
     machine.tap("Standard (aktiv)")
     machine.tap("Wechseln")
     machine.tap("Party")
@@ -449,7 +454,7 @@ def test_set_recipes_are_marked_and_saved_as_own_when_changed(set_machine, folde
 def test_set_recipes_cannot_be_deleted(set_machine):
     machine = set_machine
     login(machine)
-    machine.tap("Cocktails Löschen")
+    machine.tap("Rezepte")
     titles = [label.text() for label in machine.view.findChildren(QtWidgets.QLabel)
               if label.property("class") == "RecipeTitle"]
     assert titles == ["Mojito"]
@@ -461,7 +466,7 @@ def test_a_set_without_hand_ingredients_says_nothing_about_them(machine, monkeyp
     only_gin = RecipeSet("gin-set", "Nur Gin", "Gin pur", "", [GIN], "")
     monkeypatch.setattr(recipe_sets, "get_recipe_sets", lambda: [only_gin])
     login(machine)
-    machine.tap("Rezeptsets")
+    machine.tap("1 Rezeptset")
     machine.tap("Nur Gin")
     shown = labels(machine)
     assert "Belegung (alles ist schon angeschlossen):" in shown
@@ -471,5 +476,5 @@ def test_a_set_without_hand_ingredients_says_nothing_about_them(machine, monkeyp
 def test_an_unknown_set_in_the_config_shows_the_default_as_active(machine):
     machine.config.recipe_set = "weg-set"
     login(machine)
-    machine.tap("Rezeptsets")
+    machine.tap("1 Rezeptset")
     assert machine.buttons("Standard (aktiv)")

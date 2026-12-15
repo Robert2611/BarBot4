@@ -11,6 +11,7 @@ __all__ = [
     "StrawState",
     "CleaningCycleState",
     "SingleIngredientState",
+    "PrimingState",
     "FirmwareUpdateState",
 ]
 
@@ -53,6 +54,8 @@ NOTHING_READ_PAUSE_SEC = 0.1
 FIRMWARE_RESTART_WAIT_SEC = 2
 FIRMWARE_RECONNECT_TIMEOUT_SEC = 120
 FIRMWARE_RECONNECT_PAUSE_SEC = 1
+# Pumpen füllen (B-060): how much each pump draws into the glass. A glass holds about 300 ml
+PRIMING_ML = 20
 
 
 class BarBotState(ABC):
@@ -178,14 +181,7 @@ class BarBotState(ABC):
                 result = self._mainboard.do(Command.SUGAR, weight)
             else:
                 self._show_step(LightSituation.MIXING, color)
-                if item.ingredient.type == IngredientType.SIRUP:
-                    result = self._mainboard.set(
-                        Command.SET_PUMP_POWER, self._config.pump_power_sirup
-                    )
-                else:
-                    result = self._mainboard.set(
-                        Command.SET_PUMP_POWER, self._config.pump_power
-                    )
+                result = self._set_pump_power(item.ingredient)
                 if not result.was_successful:
                     self._show_error()
                     self._context.message = UserMessageType.UNKNOWN_ERROR
@@ -232,6 +228,12 @@ class BarBotState(ABC):
                 self._wait_for_user_input()
                 self._context.remove_message()
                 return False
+
+    def _set_pump_power(self, ingredient) -> CommunicationResult:
+        """Set the pump power for an ingredient: syrup gets its own"""
+        power = self._config.pump_power_sirup if ingredient.type == IngredientType.SIRUP \
+            else self._config.pump_power
+        return self._mainboard.set(Command.SET_PUMP_POWER, power)
 
     def _delay_and_keep_communicating(self, seconds):
         """Delay the state machine but keep checking the idle state to handle the communication"""
@@ -695,6 +697,53 @@ class SingleIngredientState(BarBotState):
 
         # done, go back to idle
         return IdleState
+
+
+class PrimingState(BarBotState):
+    """Pumpen füllen (B-060): each port draws PRIMING_ML into the glass, one after the
+    other. A port where nothing arrives (the board answers INGREDIENT_EMPTY) is marked and
+    the next one follows, without asking: finding those is what priming is for."""
+
+    def update(self) -> Optional[Type["BarBotState"]]:
+        """Prime the ports in pumps_to_prime and record each result"""
+        results = self._context.priming_results
+        results.clear()
+        if not self._wait_for_glass():
+            return IdleState
+        for port in self._context.pumps_to_prime:
+            if self._context.should_abort_mixing:
+                break
+            ingredient = self._ports.ingredient_at_port(port)
+            if ingredient is None:
+                continue
+            self._show_step(LightSituation.MIXING, strip_color(ingredient.color))
+            if not self._set_pump_power(ingredient).was_successful:
+                self._report_error(UserMessageType.UNKNOWN_ERROR)
+                break
+            weight = int(PRIMING_ML * ingredient.density)
+            logging.info("Priming port %i with %i g of '%s'", port, weight, ingredient.name)
+            result = self._mainboard.do(Command.DRAFT, port, weight)
+            if self._context.should_abort_mixing:
+                break
+            if result.was_successful:
+                results[port] = True
+            elif result.error == CommError.INGREDIENT_EMPTY:
+                logging.warning("Nothing arrived from port %i", port)
+                results[port] = False
+            else:
+                logging.error("Error while priming: '%s'", result.error)
+                self._report_error(UserMessageType.GLAS_REMOVED_WHILE_DRAFTING
+                                 if result.error == CommError.GLAS_REMOVED
+                                 else UserMessageType.UNKNOWN_ERROR)
+                break
+        # IdleState brings the glass back to the front
+        return IdleState
+
+    def _report_error(self, message: UserMessageType):
+        self._show_error()
+        self._context.message = message
+        self._wait_for_user_input()
+        self._context.remove_message()
 
 
 class FirmwareUpdateState(BarBotState):
