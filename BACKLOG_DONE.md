@@ -3,7 +3,7 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
-## B-059: Admin menu sorted by the party evening
+## B-060: Admin menu sorted by the party evening
 **Area:** raspberry · **Priority:** medium
 **Closed:** 2026-12-15 in PR #72
 

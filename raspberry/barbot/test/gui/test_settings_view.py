@@ -9,7 +9,7 @@ from barbot.logic.config.barbot_config import (
 )
 
 
-"""The settings, split up on the admin pages they belong to (B-059): the tuning values on
+"""The settings, split up on the admin pages they belong to (B-060): the tuning values on
 Maschine, the cleaning time on Reinigen, the board values on Module"""
 PAGE_OF = {"pump_power": MachineSettings, "pump_power_sirup": MachineSettings,
            "max_speed": MachineSettings, "cleaning_time": Cleaning, "stirring_time": Modules}

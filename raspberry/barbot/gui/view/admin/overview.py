@@ -34,7 +34,7 @@ def short_version(version) -> str:
 
 
 class Overview(AdminView):
-    """The admin home (B-059): a status strip of the boards, then the pages grouped by how
+    """The admin home (B-060): a status strip of the boards, then the pages grouped by how
     often they are needed: the party evening's steps on top, setup and maintenance below"""
     def __init__(self, barbot: BarBot, recipes: RecipeCollection):
         super().__init__(barbot, recipes)

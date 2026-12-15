@@ -52,7 +52,7 @@ NOTHING_READ_PAUSE_SEC = 0.1
 FIRMWARE_RESTART_WAIT_SEC = 2
 FIRMWARE_RECONNECT_TIMEOUT_SEC = 120
 FIRMWARE_RECONNECT_PAUSE_SEC = 1
-# Pumpen füllen (B-059): how much each pump draws into the glass. A glass holds about 300 ml
+# Pumpen füllen (B-060): how much each pump draws into the glass. A glass holds about 300 ml
 PRIMING_ML = 20
 
 
@@ -673,7 +673,7 @@ class SingleIngredientState(BarBotState):
 
 
 class PrimingState(BarBotState):
-    """Pumpen füllen (B-059): each port draws PRIMING_ML into the glass, one after the
+    """Pumpen füllen (B-060): each port draws PRIMING_ML into the glass, one after the
     other. A port where nothing arrives (the board answers INGREDIENT_EMPTY) is marked and
     the next one follows, without asking: finding those is what priming is for."""
 

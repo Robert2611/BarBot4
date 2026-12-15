@@ -4,7 +4,7 @@ from barbot.logic.config.barbot_config import CLEANING_TIME_MAX, CLEANING_TIME_M
 from .base import AdminView
 from ...common import section_title
 
-# the cleaning time lives here since B-059 (on Einstellungen before)
+# the cleaning time lives here since B-060 (on Einstellungen before)
 CLEANING_SETTINGS = [
     {"name": "Dauer je Pumpe [ms]", "setting": "cleaning_time",
      "type": int, "min": CLEANING_TIME_MIN, "max": CLEANING_TIME_MAX},

@@ -1,4 +1,4 @@
-"""Buttons with a name and a subtitle (B-059)"""
+"""Buttons with a name and a subtitle (B-060)"""
 from PyQt5 import QtWidgets, QtCore
 
 

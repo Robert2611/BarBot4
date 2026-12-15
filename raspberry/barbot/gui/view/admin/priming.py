@@ -12,7 +12,7 @@ NOT_YET = "tippen"
 
 
 class Priming(AdminView):
-    """Pumpen füllen (B-059): after connecting the bottles, each pump draws PRIMING_ML into
+    """Pumpen füllen (B-060): after connecting the bottles, each pump draws PRIMING_ML into
     a glass, so the tubes are filled; the balance shows where nothing arrived."""
     def __init__(self, barbot: BarBot, recipes: RecipeCollection):
         super().__init__(barbot, recipes)

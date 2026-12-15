@@ -1,4 +1,4 @@
-"""The brightness slider on the admin screen Licht & Bildschirm (B-057, B-059), on a fake backlight"""
+"""The brightness slider on the admin screen Licht & Bildschirm (B-057, B-060), on a fake backlight"""
 # pylint: disable=missing-function-docstring
 from pathlib import Path
 

@@ -10,7 +10,7 @@ NEXT = "Weiter: Pumpen füllen ›"
 
 
 class Bottles(AdminView):
-    """Flaschen (B-059, Positionen before): which ingredient is on which port. It reads as a
+    """Flaschen (B-060, Positionen before): which ingredient is on which port. It reads as a
     list; tapping a port picks another ingredient, and only then 'Speichern' shows up in
     place of 'Weiter: Pumpen füllen'."""
     def __init__(self, barbot: BarBot, recipes: RecipeCollection):

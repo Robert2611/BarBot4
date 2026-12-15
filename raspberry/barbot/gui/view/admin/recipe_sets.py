@@ -37,7 +37,7 @@ class RecipeSets(AdminView):
             description = QtWidgets.QLabel(recipe_set.description)
             description.setWordWrap(True)
             page.layout().addWidget(description)
-        # the next step of the party evening (B-059): the bottles for the set
+        # the next step of the party evening (B-060): the bottles for the set
         next_button = QtWidgets.QPushButton("Weiter: Flaschen ›")
         next_button.clicked.connect(self._next)
         page.layout().addWidget(next_button)

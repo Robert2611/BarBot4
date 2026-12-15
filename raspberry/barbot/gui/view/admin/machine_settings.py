@@ -2,7 +2,7 @@ from barbot.logic import RecipeCollection, BarBot
 from barbot.logic.config.barbot_config import PUMP_POWER_MAX, PUMP_POWER_MIN
 from .base import AdminView
 
-# the tuning values, on Einstellungen before B-059
+# the tuning values, on Einstellungen before B-060
 MACHINE_SETTINGS = [
     {"name": "Max. Geschwindigkeit [mm/s]", "setting": "max_speed",
         "type": int, "min": 1, "max": 1000},

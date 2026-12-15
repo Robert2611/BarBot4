@@ -1,4 +1,4 @@
-"""The admin menu sorted by the party evening (B-059): the home with its status strip and
+"""The admin menu sorted by the party evening (B-060): the home with its status strip and
 groups, Flaschen, Pumpen füllen, Module, Reinigen, System and shutting down"""
 # pylint: disable=missing-function-docstring
 import pytest

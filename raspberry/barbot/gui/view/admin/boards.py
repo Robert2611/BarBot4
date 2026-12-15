@@ -1,4 +1,4 @@
-"""The mainboard and the extension boards as the admin pages show them (B-059): the status
+"""The mainboard and the extension boards as the admin pages show them (B-060): the status
 strip on the overview and the cards on Module"""
 from enum import Enum
 from typing import List, NamedTuple, Optional

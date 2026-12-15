@@ -7,7 +7,7 @@ from ...common import button_row, restart_barbot, section_title
 class System(AdminView):
     """Reboot the Pi, and the things only needed when looking for a fault: restart or
     close the app, forget the mainboard's address. Shutting down is on the admin home
-    and the brightness on Licht & Bildschirm (B-059)."""
+    and the brightness on Licht & Bildschirm (B-060)."""
     def __init__(self, barbot: BarBot, recipes: RecipeCollection):
         super().__init__(barbot, recipes)
         self._show_admin_page("System")

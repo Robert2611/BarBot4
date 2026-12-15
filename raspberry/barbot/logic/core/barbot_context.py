@@ -17,7 +17,7 @@ class BarBotContext:
         self.weight_timeout = 1
         self.weight = None
         self.pumps_to_clean = []
-        # Pumpen füllen (B-059): the ports to prime, and per port whether the balance saw
+        # Pumpen füllen (B-060): the ports to prime, and per port whether the balance saw
         # the liquid arrive (False: the board found nothing, INGREDIENT_EMPTY)
         self.pumps_to_prime: list[int] = []
         self.priming_results: dict[int, bool] = {}

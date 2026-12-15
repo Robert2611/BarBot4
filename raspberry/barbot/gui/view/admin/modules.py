@@ -7,7 +7,7 @@ from .base import AdminView
 from .boards import BOARDS, STATE_TEXTS, Board, BoardState, board_icon, board_state
 from .updates import firmware_version_text
 
-# the values of each board, on Einstellungen before B-059
+# the values of each board, on Einstellungen before B-060
 BOARD_SETTINGS = {
     # Mix has no maximum; 10 s is this screen's own limit
     BoardType.MIXER: [{"name": "Dauer Rühren [ms]", "setting": "stirring_time",
@@ -22,7 +22,7 @@ CALIBRATE = "Kalibrieren"
 
 
 class Modules(AdminView):
-    """Module (B-059): the mainboard and a card per extension board, with whether the
+    """Module (B-060): the mainboard and a card per extension board, with whether the
     mainboard found it, the switch that says it is fitted, and its values. The balance
     card has the weight and the calibration."""
     def __init__(self, barbot: BarBot, recipes: RecipeCollection):

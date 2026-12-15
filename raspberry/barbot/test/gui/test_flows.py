@@ -57,7 +57,7 @@ def login(machine, password="0000"):
 
 
 def open_calibration(machine):
-    """Admin → Module → Kalibrieren (B-059)"""
+    """Admin → Module → Kalibrieren (B-060)"""
     login(machine)
     machine.tap("Module")
     machine.tap("Kalibrieren")

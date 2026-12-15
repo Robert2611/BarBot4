@@ -399,7 +399,7 @@ GlasIndicator {
     border-width: 1px;
 }
 
-/* ---- the admin home (B-059) ------------------------------------------------- */
+/* ---- the admin home (B-060) ------------------------------------------------- */
 
 /* buttons with a name and a subtitle below it (overview_tiles.tile): the name is the
    button's text, pushed up by the padding below; the subtitle is a label inside */

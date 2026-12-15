@@ -351,7 +351,7 @@ class BarBot:
 
     def start_priming(self, ports: List[int]):
         """Draw a little of each port's ingredient into the glass, so the pumps are filled
-        and the balance shows that something arrived (B-059).
+        and the balance shows that something arrived (B-060).
         :param ports: The ports to prime, one after the other"""
         if self.is_busy:
             logging.warning("Cannot start priming while busy")

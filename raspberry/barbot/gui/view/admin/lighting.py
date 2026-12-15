@@ -56,7 +56,7 @@ def _mode_items(names: Dict[Mode, str], supported: List[Mode], current: Mode) ->
 class Lighting(AdminView):
     """Licht & Bildschirm: choose the LED modes of the strip and the platform for each
     situation (B-055); choosing one shows it for a few seconds. The display's brightness
-    (B-057) is here too since B-059, and saves itself."""
+    (B-057) is here too since B-060, and saves itself."""
     def __init__(self, barbot: BarBot, recipes: RecipeCollection):
         super().__init__(barbot, recipes)
         self._selectors: Dict[str, SelectorButton] = {}

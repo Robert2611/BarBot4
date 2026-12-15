@@ -80,7 +80,7 @@ def test_editing_a_recipe_marks_no_page(machine):
     assert headlines(machine.view) == ["Rezept bearbeiten"]
 
 
-# the entries of the admin home (B-059) and the titles their pages show
+# the entries of the admin home (B-060) and the titles their pages show
 ADMIN_PAGES = ["1 Rezeptset", "2 Flaschen", "3 Pumpen füllen", "4 Reinigen", "Module", "Licht && Bildschirm",
                "Maschine", "Rezepte", "Updates", "System"]
 ADMIN_TITLES = {"1 Rezeptset": "Rezeptset", "2 Flaschen": "Flaschen", "3 Pumpen füllen": "Pumpen füllen",
