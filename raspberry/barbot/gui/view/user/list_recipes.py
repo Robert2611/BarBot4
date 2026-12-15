@@ -1,10 +1,15 @@
-from PyQt5 import QtWidgets, QtCore
+from PyQt5 import QtWidgets, QtCore, QtGui
 from barbot.logic import RecipeCollection, BarBot
 from barbot.logic.recipes import RecipeItem, Recipe
 from barbot.logic.config import IngredientType
 from ...common import qt_icon_from_file_name, set_no_spacing
 from ...controls import GlasFilling, GlasIndicator
 from .base import UserView
+
+# the glass is drawn filled up to here when the recipe is topped up by hand (B-050)
+TOP_UP_FILL_LEVEL = 0.9
+# opacity of the top-up in the glass: it isn't poured by the machine
+TOP_UP_ALPHA = 150
 
 class ListRecipes(UserView):
     """List of known recipes"""
@@ -92,12 +97,16 @@ class ListRecipes(UserView):
         # title
         recipe_title = QtWidgets.QLabel(recipe.name)
         recipe_title.setProperty("class", "RecipeTitle")
-        recipe_title_container.layout().addWidget(recipe_title, 1)
+        recipe_title_container.layout().addWidget(recipe_title, 0)
 
-        # whether it comes with the recipe set or is the user's own (B-049)
-        origin = QtWidgets.QLabel("Standard" if recipe.is_fixed else "Eigenes")
-        origin.setProperty("class", "RecipeOrigin")
-        recipe_title_container.layout().addWidget(origin, 0)
+        # a book marks the recipes that come with the recipe set (B-049); the user's
+        # own have no mark, so the names have the room
+        if recipe.is_fixed:
+            origin = QtWidgets.QLabel()
+            origin.setPixmap(qt_icon_from_file_name("book.png").pixmap(24, 24))
+            origin.setProperty("class", "RecipeOrigin")
+            recipe_title_container.layout().addWidget(origin, 0)
+        recipe_title_container.layout().addStretch(1)
 
         # items container for holding the recipe items
         recipe_items_container = QtWidgets.QWidget()
@@ -116,6 +125,12 @@ class ListRecipes(UserView):
                 label.setText(f"{item.amount:.0f} cl {item.ingredient.name}")
             recipe_items_container.layout().addWidget(label)
 
+        # poured by hand after mixing (B-050)
+        if recipe.top_up is not None:
+            label = QtWidgets.QLabel(f"+ {recipe.top_up.name} auffüllen")
+            label.setProperty("class", "RecipeTopUp")
+            recipe_items_container.layout().addWidget(label)
+
     def _add_right_column_to_recipe_widget(self, recipe_widget, recipe):
         # container
         right_column = QtWidgets.QWidget()
@@ -128,6 +143,11 @@ class ListRecipes(UserView):
                 relative = item.amount / self.barbot_.config.max_cocktail_size
                 filling = GlasFilling(item.ingredient.color, relative)
                 fillings.append(filling)
+        mixed = sum(filling.fraction for filling in fillings)
+        if recipe.top_up is not None and mixed < TOP_UP_FILL_LEVEL:
+            color = QtGui.QColor(recipe.top_up.color)
+            color.setAlpha(TOP_UP_ALPHA)
+            fillings.append(GlasFilling(color, TOP_UP_FILL_LEVEL - mixed))
         indicator = GlasIndicator(fillings)
         right_column.layout().addWidget(indicator)
         right_column.layout().setAlignment(indicator, QtCore.Qt.AlignRight)

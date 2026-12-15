@@ -1,9 +1,15 @@
 from PyQt5 import QtWidgets, QtCore
 from barbot.logic.recipes import RecipeItem, Recipe, clean_recipe_name
-from barbot.logic.config import IngredientType
+from barbot.logic.config import IngredientType, get_all_top_ups
 from barbot.logic import RecipeCollection, BarBot
 from ...common import InputMethod
+from ...controls.list_selector import SelectorButton
 from .base import UserView
+
+def _top_up_items():
+    """The choices for the top-up: none or one of the drinks poured by hand (B-050)"""
+    return [("-", None)] + [(top_up.name, top_up) for top_up in get_all_top_ups()]
+
 
 class RecipeNewOrEdit(UserView):
     """View for editing existing recpies and creating new ones"""
@@ -29,6 +35,7 @@ class RecipeNewOrEdit(UserView):
 
         self._add_name_and_instruction()
         self._add_ingredients(10)
+        self._add_top_up()
         self._add_filling_and_save_button()
 
         self._add_dummy_widget_to_content()
@@ -113,6 +120,18 @@ class RecipeNewOrEdit(UserView):
             # safe references for later
             self._ingredient_widgets.append([ingredient_widget, amount_widget])
 
+    def _add_top_up(self):
+        row = QtWidgets.QWidget()
+        row.setLayout(QtWidgets.QFormLayout())
+        row.layout().setContentsMargins(0, 0, 0, 0)
+        self._content.layout().addWidget(row)
+        top_up = self._recipe.top_up
+        # a module level function: the selector keeps it, so it must not hold the screen (B-047)
+        self._top_up_widget = SelectorButton(top_up.name if top_up else "-", _top_up_items,
+                                             initial_data=top_up)
+        self._top_up_widget.request_selection_trigger.connect(self.open_input_method_trigger.emit)
+        row.layout().addRow(QtWidgets.QLabel("Auffüllen:"), self._top_up_widget)
+
     def _add_filling_and_save_button(self):
         # row for label and button
         row = QtWidgets.QWidget()
@@ -181,6 +200,7 @@ class RecipeNewOrEdit(UserView):
             return
         self._recipe.pre_instruction = self._pre_instruction_widget.text()
         self._recipe.post_instruction = self._post_instruction_widget.text()
+        self._recipe.top_up = self._top_up_widget.currentData()
         # prepare data
         self._recipe.items = []
         for ingredient_widget, amount_widget in self._ingredient_widgets:

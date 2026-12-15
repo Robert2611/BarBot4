@@ -101,12 +101,12 @@ class BusyView(View):
                 message_label.setText("Cocktail abgebrochen!")
             else:
                 options = self.barbot_.current_mixing_options
-                if options is not None and options.recipe.post_instruction:
+                if options is not None and options.recipe.instructions_after_mixing:
                     label = QtWidgets.QLabel("Zusätzliche Informationen:")
                     self._message.layout().addWidget(label)
 
-                    instruction = QtWidgets.QLabel(options.recipe.post_instruction)
-                    self._message.layout().addWidget(instruction)
+                    for text in options.recipe.instructions_after_mixing:
+                        self._message.layout().addWidget(QtWidgets.QLabel(text))
                 elif options is not None:
                     text = (
                         "Der Cocktail ist fertig gemischt.\n"

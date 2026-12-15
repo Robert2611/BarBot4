@@ -1,6 +1,6 @@
 """Generate the GUI's images in barbot/gui/asset: the brushed steel background
-with the engraved logo, the checkbox images and the light icons for the dark
-buttons. They are committed; run this again after changing it.
+with the engraved logo, the checkbox images, the light icons for the dark
+buttons and the edit, remove and book icons. They are committed; run this again after changing it.
 
     pip install pillow
     python tools/make_gui_assets.py
@@ -19,6 +19,7 @@ HEADER_HEIGHT = 124           # the steel plate behind the logo and the navigati
 SCALE = 4                     # draw small images this much larger, then scale down
 LIGHT = (225, 225, 225)       # icons on the dark buttons
 DANGER = (230, 90, 70)        # the delete icon
+BOOK = (255, 255, 255, 150)   # the set recipe mark, as dim as the text beside it
 CHECKED = (215, 217, 220)     # a checked checkbox
 UNCHECKED_BORDER = (150, 150, 150)
 CHECK_MARK = (20, 20, 20)
@@ -126,6 +127,21 @@ def make_remove_icon(size: int = 32):
     image.resize((size, size), Image.LANCZOS).save(ASSET / "remove.png")
 
 
+def make_book_icon(size: int = 24):
+    """An open book: a recipe that comes with the recipe set (B-050)"""
+    big = size * SCALE
+    line = int(big * .08)
+    image = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    for side in (-1, 1):
+        def x(v, side=side):
+            return big * (.5 + side * v)
+        page = [(x(0), big * .28), (x(.16), big * .19), (x(.42), big * .19),
+                (x(.42), big * .78), (x(.16), big * .78), (x(0), big * .87), (x(0), big * .28)]
+        draw.line(page, fill=BOOK, width=line, joint="curve")
+    image.resize((size, size), Image.LANCZOS).save(ASSET / "book.png")
+
+
 def main():
     make_background()
     make_checkbox("check_on.png", 30, checked=True)
@@ -134,6 +150,7 @@ def main():
         recolor(name, LIGHT)
     make_edit_icon()
     make_remove_icon()
+    make_book_icon()
 
 
 if __name__ == "__main__":

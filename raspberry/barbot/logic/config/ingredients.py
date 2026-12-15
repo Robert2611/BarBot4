@@ -7,11 +7,14 @@ __all__ = [
     "Sugar",
     "get_ingredient_by_identifier",
     "get_all_ingredients",
+    "TopUp",
+    "get_top_up",
+    "get_all_top_ups",
 ]
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import List
+from typing import List, Optional
 
 # Density constants relative to water
 DENSITY_WATER = 1
@@ -100,3 +103,39 @@ def get_ingredient_by_identifier(identifier: str):
 def get_all_ingredients() -> List[Ingredient]:
     """Get all predefined ingredients"""
     return _ingredients.copy()
+
+
+@dataclass(frozen=True)
+class TopUp:
+    """A drink poured by hand to fill up the glass after mixing, e.g. Cola (B-050)"""
+    identifier: str
+    name: str
+    color: int
+
+    @property
+    def instruction(self) -> str:
+        """What the user is asked to do after mixing"""
+        return f"Mit {self.name} auffüllen"
+
+
+_top_ups = [
+    TopUp('cola', 'Cola', 0xFF4A2412),
+    TopUp('sprite', 'Sprite', 0xFFE4F2DA),
+    TopUp('sprudelwasser', 'Sprudelwasser', 0xFFDCEFF7),
+    TopUp('ginger ale', 'Ginger Ale', 0xFFE6C27A),
+    TopUp('tonic water', 'Tonic Water', 0xFFE9F1EE),
+    TopUp('bitter lemon', 'Bitter Lemon', 0xFFF0EDB8),
+]
+
+
+def get_top_up(identifier: str) -> Optional[TopUp]:
+    """Get a top-up by its identifier, None if there is none"""
+    for top_up in _top_ups:
+        if identifier == top_up.identifier:
+            return top_up
+    return None
+
+
+def get_all_top_ups() -> List[TopUp]:
+    """Get all top-ups, in the order the recipe editor offers them"""
+    return _top_ups.copy()

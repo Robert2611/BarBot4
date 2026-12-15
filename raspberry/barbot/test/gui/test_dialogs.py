@@ -14,7 +14,7 @@ import pytest
 from barbot.firmware import BundledFirmware
 from barbot.logic.communication import BoardType
 from barbot.logic.communication.connection.mockup import HOLD
-from barbot.logic.config import barbot_config, get_ingredient_by_identifier
+from barbot.logic.config import barbot_config, get_ingredient_by_identifier, get_top_up
 from barbot.logic.core.common import BarBotStateEnum, MixingOptions, UserMessageType
 from barbot.logic.recipes.recipe import Recipe, RecipeItem
 
@@ -24,11 +24,12 @@ STIR = get_ingredient_by_identifier("ruehren")
 SUGAR = get_ingredient_by_identifier("zucker")
 
 
-def make_recipe(*items, post_instruction=""):
+def make_recipe(*items, post_instruction="", top_up=None):
     recipe = Recipe()
     recipe.name = "Test"
     recipe.items = list(items) or [RecipeItem(GIN, 2)]
     recipe.post_instruction = post_instruction
+    recipe.top_up = top_up
     return recipe
 
 
@@ -146,6 +147,11 @@ ROWS = [
     Row("mixing_done_with_instruction", UserMessageType.MIXING_DONE_REMOVE_GLAS, "Mit Soda auffüllen", [],
         trigger=lambda m: m.bot.start_mixing(MixingOptions(
             make_recipe(post_instruction="Mit Soda auffüllen"))),
+        press=None, then=idle_and(orders(1))),
+    Row("mixing_done_with_top_up", UserMessageType.MIXING_DONE_REMOVE_GLAS,
+        "Mit Cola auffüllen", [],
+        trigger=lambda m: m.bot.start_mixing(MixingOptions(
+            make_recipe(post_instruction="Glasrand mit Salz", top_up=get_top_up("cola")))),
         press=None, then=idle_and(orders(1))),
     Row("place_glass_cancel", UserMessageType.PLACE_GLAS, "Bitte ein Glas", ["abbrechen"],
         trigger=lambda m: (m.fake.set_result_for_getter("HasGlas", 0), mix()(m)),
