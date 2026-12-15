@@ -5,7 +5,7 @@ this file when working on open items. Newest first.
 
 ## B-061: Only drinks that fill the big glass in the recipe sets
 **Area:** raspberry · **Priority:** medium
-**Closed:** 2026-12-15 in PR (this branch, claude/project-thread-1l458w)
+**Closed:** 2026-12-15 in PR #73
 
 The machine has one glass size (about 300 ml), but the recipe sets shipped short
 drinks of 8 to 14 cl without a top-up, so the glass looked nearly empty and nobody
