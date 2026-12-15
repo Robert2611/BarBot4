@@ -239,10 +239,10 @@ class BusyView(View):
     def set_progress(self, progress: int):
         """Set the progress for the items of recipe_list_widgets.
         :param process: The current process"""
+        # the bar is only there during a firmware update
         if self._progress_bar is not None:
             self._progress_bar.setValue(progress or 0)
-            if self._firmware_text is not None:
-                self._show_firmware_step(progress or 0)
+            self._show_firmware_step(progress or 0)
         for i, widget in enumerate(self.recipe_list_widgets):
             if progress is not None and i < progress:
                 icon = qt_icon_from_file_name("done.png")

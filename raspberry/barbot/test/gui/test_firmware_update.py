@@ -238,7 +238,12 @@ def test_a_release_is_not_asked_for_its_commit(machine_factory, bundle):
 def run_update(machine, firmware):
     machine.bot.start_firmware_update(firmware)
     notices = []
-    machine.bot.on_notice = notices.append
+    show_notice = machine.bot.on_notice
+
+    def record(notice):
+        notices.append(notice)
+        show_notice(notice)
+    machine.bot.on_notice = record
     machine.wait_until(lambda: notices or machine.bot.current_message == UserMessageType.FIRMWARE_UPDATE_FAILED)
     return notices[0] if notices else machine.bot.current_message
 

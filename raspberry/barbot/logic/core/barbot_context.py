@@ -67,8 +67,7 @@ class BarBotContext:
     def notify(self, notice: UserNoticeType):
         """Show the user a short note that needs no answer"""
         logging.debug("Show notice: %s", notice)
-        if self.on_notice is not None:
-            self.on_notice(notice)
+        self.on_notice(notice)
 
     def remove_message(self):
         """Remove the current user message"""
