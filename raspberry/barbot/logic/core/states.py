@@ -26,7 +26,7 @@ from barbot.logic.config.ingredients import IngredientType
 from barbot.logic.config.port_config import PortConfiguration
 from barbot.logic.recipes.recipe import RecipeItem
 from barbot.logic.core.barbot_context import BarBotContext
-from barbot.logic.core.common import UserInputType, UserMessageType
+from barbot.logic.core.common import UserInputType, UserMessageType, UserNoticeType
 from barbot.logic.core.lighting import LightSituation, platform_mode, show_lights, strip_mode
 
 from ..communication import (
@@ -676,24 +676,26 @@ class FirmwareUpdateState(BarBotState):
     Sends the image, waits while the board restarts into it, connects again and
     asks for the version until the board answers: its first command after
     homing confirms the new image, without one the board goes back to the old
-    firmware. The progress (percent of the image sent) goes to mixing_progress.
+    firmware. The progress (percent of the image sent) goes to mixing_progress;
+    at 100 % the board checks the image and restarts, which the screen says.
     """
 
     def update(self) -> Optional[Type["BarBotState"]]:
-        """Run the whole update, then tell the user how it went"""
+        """Run the whole update, then tell the user how it went: a note when it
+        worked, a message to confirm when it didn't"""
         firmware = self._context.firmware_to_install
         self._context.firmware_to_install = None
         self._context.mixing_progress = 0
-        succeeded = self._install(firmware)
-        self._context.message = (
-            UserMessageType.FIRMWARE_UPDATE_DONE if succeeded else UserMessageType.FIRMWARE_UPDATE_FAILED
-        )
+        if self._install(firmware):
+            self._context.notify(UserNoticeType.FIRMWARE_UPDATE_DONE)
+            # the board restarted: send the settings again
+            return StartupState
+        self._context.message = UserMessageType.FIRMWARE_UPDATE_FAILED
         self._wait_for_user_input()
         self._context.remove_message()
         if not self._mainboard.is_connected:
             return ConnectingState
-        # the board restarted: send the settings again
-        return StartupState if succeeded else IdleState
+        return IdleState
 
     def _install(self, firmware) -> bool:
         """Send the image and check the version afterwards"""

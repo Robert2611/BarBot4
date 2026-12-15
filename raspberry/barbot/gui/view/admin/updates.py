@@ -49,12 +49,29 @@ class Updates(AdminView):
         self._updates.setLayout(QtWidgets.QVBoxLayout())
         self._content.layout().addWidget(self._updates, 1)
         self._add_software_update_section()
+        self._firmware_section = None
         self._add_firmware_section()
         self._updates.layout().addStretch(1)
 
+    def showEvent(self, event):  # pylint: disable=invalid-name
+        """After a firmware update the app comes back to this screen: show the
+        board's new version, and no update to the version it already runs"""
+        self._add_firmware_section()
+        super().showEvent(event)
+
     def _add_firmware_section(self):
         """Mainboard and bundled firmware version, and the update button (B-038)"""
-        layout = self._updates.layout()
+        section = QtWidgets.QWidget()
+        section.setLayout(QtWidgets.QVBoxLayout())
+        section.layout().setContentsMargins(0, 0, 0, 0)
+        if self._firmware_section is None:
+            self._updates.layout().addWidget(section)
+        else:
+            self._updates.layout().replaceWidget(self._firmware_section, section)
+            self._firmware_section.setParent(None)
+            self._firmware_section.deleteLater()
+        self._firmware_section = section
+        layout = section.layout()
         layout.addWidget(section_title("Firmware"))
         board = firmware_version_text(self.barbot_.mainboard_firmware_version, self.barbot_.mainboard_firmware_commit)
         layout.addWidget(QtWidgets.QLabel(f"Mainboard: {board}"))

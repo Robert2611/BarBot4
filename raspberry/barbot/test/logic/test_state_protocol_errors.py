@@ -29,8 +29,10 @@ class User:
         self.context = context
         self.answer = answer
         self.messages = []
+        self.notices = []
         self.reads = 0
         context.on_message_changed = self._shown
+        context.on_notice = self.notices.append
 
     def _shown(self, message):
         if message not in (None, UserMessageType.NONE):

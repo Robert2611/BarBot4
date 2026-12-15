@@ -13,7 +13,7 @@ from barbot.logic.communication.common import (
 from barbot.logic.communication.connection.mockup import DISCONNECT
 from barbot.logic.communication.protocol_spec import FIRMWARE_UPDATE_CHUNK_SIZE
 from barbot.logic.core import BarBot, states
-from barbot.logic.core.common import MixingOptions, UserInputType, UserMessageType
+from barbot.logic.core.common import MixingOptions, UserInputType, UserMessageType, UserNoticeType
 from barbot.logic.core.states import (
     ConnectingState, FirmwareUpdateState, IdleState, MixingState, StartupState, StrawState,
 )
@@ -67,7 +67,9 @@ def test_the_update_reports_its_progress_in_percent(machine, update):
     assert update.update() is StartupState
     # starts at 0, then after each chunk the part of the image sent
     assert machine.progress == [0, 40, 80, 100]
-    assert machine.user.messages == [UserMessageType.FIRMWARE_UPDATE_DONE]
+    # it worked: a note, nothing to confirm
+    assert machine.user.messages == []
+    assert machine.user.notices == [UserNoticeType.FIRMWARE_UPDATE_DONE]
 
 
 def test_the_update_is_taken_from_the_context_once(machine, update):
@@ -104,6 +106,7 @@ def test_the_update_gives_up_after_the_reconnect_timeout(machine, update, clock,
     board = BoardThatDoesNotComeBack(machine, clock)
     assert update.update() is ConnectingState
     assert machine.user.messages == [UserMessageType.FIRMWARE_UPDATE_FAILED]
+    assert machine.user.notices == []
     # tries from the start of the timeout until just before its end, not at it
     start = board.tries[0]
     assert [t - start for t in board.tries] == [0, 1, 2, 3]
@@ -124,7 +127,7 @@ def test_the_update_connects_until_the_board_reports_a_version(machine, update, 
     machine.board.connect = connect_while_homing
     assert update.update() is StartupState
     assert len(answers) == 2
-    assert machine.user.messages == [UserMessageType.FIRMWARE_UPDATE_DONE]
+    assert machine.user.notices == [UserNoticeType.FIRMWARE_UPDATE_DONE]
 
 
 # --- startup --------------------------------------------------------------------

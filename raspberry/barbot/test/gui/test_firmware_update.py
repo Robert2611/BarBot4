@@ -1,16 +1,16 @@
 """Firmware update from the admin Updates screen (B-038): which versions it shows,
 when it offers the update, the confirmation, and how the update ends."""
 import json
+import threading
 
 import pytest
 from PyQt5 import QtWidgets
 
 from barbot.firmware import FIRMWARE_ENV, BundledFirmware
 from barbot.gui.view.admin import AdminLogin, Updates
-from barbot.gui.view.general import BusyView
 from barbot.logic.communication import Command
 from barbot.logic.communication.protocol_spec import FIRMWARE_UPDATE_CHUNK_SIZE
-from barbot.logic.core.common import BarBotStateEnum, UserMessageType
+from barbot.logic.core.common import BarBotStateEnum, UserMessageType, UserNoticeType
 
 from .machine import Machine, use_temporary_data
 
@@ -86,13 +86,41 @@ def test_the_update_from_the_system_screen(machine_factory, bundle):
     assert "Plattform fährt zum Start" in question
     machine.tap("Aktualisieren")
 
-    machine.wait_until(lambda: isinstance(machine.view, BusyView))
-    texts, buttons = machine.wait_screen(UserMessageType.FIRMWARE_UPDATE_DONE)
-    assert "Die Firmware v4.8.0 ist installiert." in texts
-    machine.tap("OK")
+    # it worked: a note on top, nothing to confirm, and back on the Updates screen
+    machine.wait_splash("Firmware v4.8.0 installiert")
     machine.wait_idle()
+    assert UserMessageType.FIRMWARE_UPDATE_FAILED not in [screen[0] for screen in machine.screens]
     assert machine.fake.updated_image == IMAGE
     assert machine.sent(Command.UPDATE_FIRMWARE) == [f"UpdateFirmware {len(IMAGE)}"]
+    # the board restarted: the settings are sent again
+    assert machine.sent("SetSpeed")
+    machine.wait_until(lambda: isinstance(machine.view, Updates))
+    # the screen shows the board's new version and offers no update to it
+    machine.wait_until(lambda: "Mainboard: v4.8.0" in labels(machine))
+    assert "Die Firmware ist aktuell." in labels(machine)
+    assert not machine.buttons("Firmware aktualisieren")
+
+
+def test_the_screen_says_the_board_restarts(machine_factory, bundle):
+    """Once the image is sent the bar is full, but the board still checks it,
+    restarts and homes: the screen says so instead of a full bar"""
+    bundle("v4.8.0")
+    machine = machine_factory(40700)
+    machine.fake.firmware_version_after_update = 40800
+    restarted = threading.Event()
+    connect = machine.fake.connect
+
+    def connect_after_the_restart(*args, **kwargs):
+        restarted.wait(10)
+        return connect(*args, **kwargs)
+    machine.fake.connect = connect_after_the_restart
+    machine.bot.start_firmware_update(machine.bot.firmware_update_offer())
+    machine.wait_until(lambda: "Mainboard startet neu" in labels(machine))
+    assert any("Die Plattform fährt zum Start, bitte warten." in text for text in labels(machine))
+    assert not [bar for bar in machine.view.findChildren(QtWidgets.QProgressBar) if bar.isVisibleTo(machine.view)]
+    restarted.set()
+    machine.wait_splash("Firmware v4.8.0 installiert")
+    machine.wait_idle()
 
 
 def test_the_confirmation_can_be_cancelled(machine_factory, bundle):
@@ -116,6 +144,7 @@ def test_the_progress_is_shown(machine_factory, bundle, qtbot):
     bars = machine.view.findChildren(QtWidgets.QProgressBar)
     assert len(bars) == 1
     assert bars[0].value() == FIRMWARE_UPDATE_CHUNK_SIZE * 100 // len(IMAGE)
+    assert machine.view._title_label.text() == "Firmware wird übertragen"  # pylint: disable=protected-access
     machine.tap("OK")
     machine.wait_idle()
 
@@ -196,9 +225,10 @@ def test_a_release_is_not_asked_for_its_commit(machine_factory, bundle):
 
 def run_update(machine, firmware):
     machine.bot.start_firmware_update(firmware)
-    machine.wait_until(lambda: machine.bot.current_message in (
-        UserMessageType.FIRMWARE_UPDATE_DONE, UserMessageType.FIRMWARE_UPDATE_FAILED))
-    return machine.bot.current_message
+    notices = []
+    machine.bot.on_notice = notices.append
+    machine.wait_until(lambda: notices or machine.bot.current_message == UserMessageType.FIRMWARE_UPDATE_FAILED)
+    return notices[0] if notices else machine.bot.current_message
 
 
 def test_the_old_version_after_the_restart_failed(machine_factory, bundle):
@@ -215,7 +245,7 @@ def test_a_dev_build_counts_as_installed_whatever_it_reports(machine_factory, bu
     path = bundle(None)
     machine = machine_factory(40700)
     machine.fake.firmware_version_after_update = 999999
-    assert run_update(machine, BundledFirmware(path)) == UserMessageType.FIRMWARE_UPDATE_DONE
+    assert run_update(machine, BundledFirmware(path)) == UserNoticeType.FIRMWARE_UPDATE_DONE
 
 
 def test_an_unreadable_image_is_not_sent(machine_factory, tmp_path):
@@ -243,7 +273,7 @@ def test_a_board_that_answers_only_after_homing(machine_factory, bundle):
     ignored = ("STATUS IDLE", "STATUS IDLE")
     for _ in range(4):
         machine.fake.script(Command.GET_FIRMWARE_VERSION, *ignored)
-    assert run_update(machine, BundledFirmware(path, "v4.8.0")) == UserMessageType.FIRMWARE_UPDATE_DONE
+    assert run_update(machine, BundledFirmware(path, "v4.8.0")) == UserNoticeType.FIRMWARE_UPDATE_DONE
 
 
 def test_no_update_while_busy(machine_factory, bundle):
