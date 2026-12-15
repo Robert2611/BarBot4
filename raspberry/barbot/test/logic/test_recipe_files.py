@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+import yaml
 
 from barbot.logic.config import BarBotConfig, PortConfiguration
 from barbot.logic.config.ingredients import Stir, Sugar
@@ -58,7 +59,9 @@ def test_valid_recipe_loads(tmp_path):
     recipe = load_recipe_from_file(str(tmp_path), "Gin Fizz.yaml")
     assert recipe is not None
     assert recipe.name == "Gin Fizz"
-    assert recipe.post_instruction == "Mit Soda auffüllen"
+    # an old top-up text becomes the top-up field (B-050), "Soda" is Sprudelwasser
+    assert recipe.post_instruction == ""
+    assert recipe.top_up.identifier == "sprudelwasser"
     assert [item.ingredient.identifier for item in recipe.items] == ["gin", "ruehren"]
 
 
@@ -203,6 +206,13 @@ def test_every_recipe_set_fits_the_pumps(folder):
         recipe = load_recipe_from_file(str(folder), path.name)
         used = {item.ingredient.identifier for item in recipe.items} - {Stir.identifier, Sugar.identifier}
         assert used <= pumps, f"{path.name} needs {used - pumps}"
+        # what a recipe tops up with is on the set's list of what to have on hand (B-050)
+        if recipe.top_up is not None:
+            assert recipe.top_up.name in recipe_set.by_hand, \
+                f"{path.name} is topped up with {recipe.top_up.name}, not in by_hand"
+        # shipped recipes use the top-up field, not the old text
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert "auffüllen" not in (raw.get("post_instruction") or ""), path.name
 
 
 def test_all_shipped_recipes_can_be_listed_together():

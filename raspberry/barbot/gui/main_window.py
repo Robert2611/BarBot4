@@ -2,12 +2,14 @@ import os
 import logging
 import time
 from PyQt5 import QtWidgets, Qt, QtCore
-from barbot.logic import BarBot, UserMessageType, BarBotStateEnum
+from barbot.logic import BarBot, UserMessageType, UserNoticeType, BarBotStateEnum
 from barbot.logic.recipes import RecipeCollection
 from .common import is_raspberry, css_path, load_fonts, set_no_spacing, InputMethod
 from .controls import Keyboard, Numpad, ListSelector, SelectorButton
 
 SPLASH_MESSAGE_DURATION_IN_SECONDS = 1.5
+# a note from the bot stays a little longer: nobody tapped anything to expect it
+NOTICE_DURATION_IN_SECONDS = 4
 
 class MainWindow(QtWidgets.QMainWindow):
     """Main window for the barbot"""
@@ -17,6 +19,9 @@ class MainWindow(QtWidgets.QMainWindow):
     _mixing_progress_trigger = QtCore.pyqtSignal(int)
     _message_trigger = QtCore.pyqtSignal(UserMessageType)
     _show_message_trigger = QtCore.pyqtSignal(str)
+    _notice_trigger = QtCore.pyqtSignal(UserNoticeType)
+    # every splash shown, with its text (for tests)
+    splash_shown = QtCore.pyqtSignal(str)
     def __init__(self, barbot_: BarBot, recipes: RecipeCollection):
         super().__init__()
         self._barbot = barbot_
@@ -67,6 +72,10 @@ class MainWindow(QtWidgets.QMainWindow):
         # forward mixing progress changed
         self._mixing_progress_trigger.connect(self._busyview_set_progress)
         self._barbot.on_mixing_progress_changed = self._mixing_progress_trigger.emit
+
+        # notes from the bot, shown as a splash
+        self._notice_trigger.connect(self._show_notice)
+        self._barbot.on_notice = self._notice_trigger.emit
 
         # make sure the message splash is created from  thread
         self._show_message_trigger.connect(self._show_message_splash)
@@ -223,9 +232,18 @@ class MainWindow(QtWidgets.QMainWindow):
         else:
             self.set_view(BusyView(self._barbot, self._recipes))
 
-    def _show_message_splash(self, message):
+    def _show_notice(self, notice: UserNoticeType):
+        """Show a note from the bot that needs no answer"""
+        texts = {
+            UserNoticeType.FIRMWARE_UPDATE_DONE: f"Firmware {self._barbot.mainboard_firmware_version} installiert",
+        }
+        self._show_message_splash(texts[notice], NOTICE_DURATION_IN_SECONDS)
+
+    def _show_message_splash(self, message, seconds: float = SPLASH_MESSAGE_DURATION_IN_SECONDS):
         """Show a spash sceen with a given message.
-        :param message: The message"""
+        :param message: The message
+        :param seconds: how long it stays"""
+        self.splash_shown.emit(message)
         splash = QtWidgets.QLabel(message)
         splash.setWindowFlags(
             QtCore.Qt.WindowStaysOnTopHint | QtCore.Qt.FramelessWindowHint
@@ -244,5 +262,5 @@ class MainWindow(QtWidgets.QMainWindow):
             splash.close()
 
         QtCore.QTimer.singleShot(
-            int(1000 * SPLASH_MESSAGE_DURATION_IN_SECONDS), _close_message_splash
+            int(1000 * seconds), _close_message_splash
         )

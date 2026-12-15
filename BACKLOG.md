@@ -101,6 +101,8 @@ Pitfalls:
 
 **Status (2026-12-08):** the release files are done (part 1): `firmware/mainboard/release_images.py` collects them and fails the build when `flash.bat`'s offsets differ from PlatformIO's or would overwrite `nvs`; the release workflow zips them. The firmware for the Pi is in the wheel (B-040). Part 2 is implemented: one Do command `UpdateFirmware <size>` (since v4.7.0) instead of `OtaBegin`/`OtaEnd`, with the image as raw bytes after the `ACK` and an `ACK UpdateFirmware <bytes>` every 4096 bytes; errors 43 (no data for 3 s) and 44 (image rejected). The board restarts after `DONE` and keeps the new image only once it accepted a command after homing, otherwise it goes back after 180 s. The Pi side (`Mainboard.update_firmware`, `FirmwareUpdateState`, the System screen) and the transcripts (`firmware_update.yaml`) are done. Not yet run: `flash.bat` with the new files on Windows, and an update on the real machine (both need the machine). The first try on the machine (2026-12-08) ended with `ERROR UpdateFirmware 43 558`: chunks of 4096 bytes overflowed the 512-byte Bluetooth receive queue, which drops what doesn't fit. Chunks are now 448 bytes (`receive_buffer` in the spec), and the fake mainboard drops bytes the same way. The firmware commit is split off into B-042.
 
+**Status (2026-12-15):** the user updated the mainboard over Bluetooth on the machine, and it worked. After the last byte the screen kept the full bar for several seconds while the board checked the image, restarted and homed, and then waited for an OK nobody needed. Now the screen says "Mainboard startet neu" in that time, success is a short note instead of a message to confirm, and the Updates screen shows the new version afterwards. Still open for "Done when": `flash.bat` with the new files on Windows.
+
 ## B-040: Install and update the Pi with the matching firmware
 **Area:** raspberry, CI · **Priority:** medium · **For:** B-038
 
@@ -151,23 +153,6 @@ the next time the boards are flashed anyway.
 
 **Done when:** one of those cases has happened and the extension boards can be updated from the Pi, or it has been decided that they never need it and this item is closed.
 
-## B-050: Top-ups as a structured recipe field
-**Area:** raspberry · **Priority:** low · **Status:** open
-
-Ingredients added by hand (Cola, Sprite, Sprudelwasser, Bitter Lemon …) are
-free text today ("Mit Cola auffüllen" in `post_instruction`), so the app
-can't tell what a recipe needs besides the pumps. Wanted: in the recipe
-editor the top-up is chosen from a dropdown of hand ingredients, stored as
-its own field in the recipe YAML, and shown to the user after mixing as
-today. Then a set's `by_hand` list (B-049) can be checked or derived from its
-recipes, and the "only available" filter can respect which hand ingredients
-are on hand. Existing `post_instruction` texts like "Mit Cola auffüllen"
-need a migration.
-
-**Done when:** top-ups are a structured field chosen from a list in the
-editor, shipped and user recipes use it (old texts migrated), and the
-mixing flow shows it as before.
-
 ## B-056: More LED effects: data, positions and the platform ring
 **Area:** firmware, raspberry, protocol · **Priority:** low · **Status:** open
 
@@ -200,3 +185,16 @@ the `dev` channel, only the GitHub URL differs.
 **Done when:** after the first release tag with a wheel, Admin → Updates on
 the Pi installs that release over a dev build (a downgrade by version number)
 and restarts into it.
+
+## B-059: "Nur verfügbare" knows which top-ups are on hand
+**Area:** raspberry · **Priority:** low · **After:** B-050
+
+Since B-050 a recipe names its top-up (Cola, Sprite, …), but the "Nur
+verfügbare" filter of the recipe list only looks at the pumps. A recipe whose
+top-up isn't on hand still shows as available. Wanted: the admin ticks which
+top-ups are on hand (on the Flaschen page or with the recipe set, whose
+`by_hand` list could then be derived from its recipes), and the filter hides
+recipes whose top-up is missing.
+
+**Done when:** the filter hides recipes whose top-up is not ticked as on hand,
+and the choice is kept across restarts.

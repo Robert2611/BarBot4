@@ -13,6 +13,7 @@ class BusyView(View):
 
         self._message = None
         self._progress_bar = None
+        self._firmware_text = None
         self.recipe_list_widgets = []
 
         self.setLayout(QtWidgets.QGridLayout())
@@ -101,12 +102,12 @@ class BusyView(View):
                 message_label.setText("Cocktail abgebrochen!")
             else:
                 options = self.barbot_.current_mixing_options
-                if options is not None and options.recipe.post_instruction:
+                if options is not None and options.recipe.instructions_after_mixing:
                     label = QtWidgets.QLabel("Zusätzliche Informationen:")
                     self._message.layout().addWidget(label)
 
-                    instruction = QtWidgets.QLabel(options.recipe.post_instruction)
-                    self._message.layout().addWidget(instruction)
+                    for text in options.recipe.instructions_after_mixing:
+                        self._message.layout().addWidget(QtWidgets.QLabel(text))
                 elif options is not None:
                     text = (
                         "Der Cocktail ist fertig gemischt.\n"
@@ -204,12 +205,6 @@ class BusyView(View):
 
             add_button("OK", UserInputType.YES)
 
-        elif message == UserMessageType.FIRMWARE_UPDATE_DONE:
-            text = f"Die Firmware {self.barbot_.mainboard_firmware_version} ist installiert."
-            message_label.setText(text)
-
-            add_button("OK", UserInputType.YES)
-
         elif message == UserMessageType.FIRMWARE_UPDATE_FAILED:
             text = "Das Firmware-Update hat nicht geklappt.\n"
             text += "Das Mainboard behält seine bisherige Firmware.\n"
@@ -227,11 +222,27 @@ class BusyView(View):
         its checked flag to abort_mixing whenever that is wrapped (mutmut, B-023)"""
         self.barbot_.abort_mixing()
 
+    def _show_firmware_step(self, percent: int):
+        """While the image is sent the bar, once it is all there what the board
+        does now: it checks the image, restarts and homes, which takes a while (B-038)"""
+        if percent < 100:
+            self._title_label.setText("Firmware wird übertragen")
+            self._firmware_text.setText("Bitte nicht ausschalten.")
+            self._progress_bar.setVisible(True)
+        else:
+            self._title_label.setText("Mainboard startet neu")
+            text = "Das Mainboard prüft die Firmware und startet neu.\n"
+            text += "Die Plattform fährt zum Start, bitte warten."
+            self._firmware_text.setText(text)
+            self._progress_bar.setVisible(False)
+
     def set_progress(self, progress: int):
         """Set the progress for the items of recipe_list_widgets.
         :param process: The current process"""
+        # the bar is only there during a firmware update
         if self._progress_bar is not None:
             self._progress_bar.setValue(progress or 0)
+            self._show_firmware_step(progress or 0)
         for i, widget in enumerate(self.recipe_list_widgets):
             if progress is not None and i < progress:
                 icon = qt_icon_from_file_name("done.png")
@@ -306,13 +317,11 @@ class BusyView(View):
         elif state == BarBotStateEnum.STRAW:
             self._title_label.setText("Strohhalm wird hinzugefügt")
         elif state == BarBotStateEnum.FIRMWARE_UPDATE:
-            self._title_label.setText("Firmware wird aktualisiert")
             self._progress_bar = QtWidgets.QProgressBar()
             self._progress_bar.setRange(0, 100)
-            self._progress_bar.setValue(self.barbot_.mixing_progress or 0)
             self._content_container.layout().addWidget(self._progress_bar)
-            text = "Bitte nicht ausschalten.\n"
-            text += "Danach startet das Mainboard neu und die Plattform fährt zum Start."
-            self._content_container.layout().addWidget(QtWidgets.QLabel(text))
+            self._firmware_text = QtWidgets.QLabel()
+            self._content_container.layout().addWidget(self._firmware_text)
+            self.set_progress(self.barbot_.mixing_progress)
         else:
             self._title_label.setText(f"Unknown status: {state}")

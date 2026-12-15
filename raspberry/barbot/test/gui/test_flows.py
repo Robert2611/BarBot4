@@ -9,6 +9,7 @@ import yaml
 from barbot.gui.view.admin import (
     AdminLogin, BalanceCalibration, Bottles, MachineSettings, Overview, RecipeSets, RemoveRecipe,
 )
+from barbot.gui.controls import GlasIndicator
 from barbot.gui.view.user import ListRecipes, OrderRecipe, RecipeNewOrEdit, SingleIngredient
 from barbot.logic.config import get_ingredient_by_identifier
 from barbot.logic.core.common import UserMessageType
@@ -130,6 +131,34 @@ def test_edit_a_recipe(machine, folders):
     assert "Rezept gespeichert" in machine.splashes
     assert [i.amount for i in recipe_file(folders, "Mojito").items] == [6]
     assert sorted(p.name for p in folders["old"].iterdir()) == ["Mojito_001.yaml"]
+
+
+def top_up_on_card(machine, title):
+    """The top-up line on the recipe's card in the list, None if it has none (B-050)"""
+    texts = [label.text() for label in card_of(machine, title).findChildren(QtWidgets.QLabel)
+             if label.property("class") == "RecipeTopUp"]
+    return texts[0] if texts else None
+
+
+def test_add_and_remove_a_top_up(machine, folders):
+    machine.tap_next_to("Mojito", "BtnEdit")
+    machine.choose(machine.view._top_up_widget, "Cola")
+    machine.tap("Speichern")
+    assert recipe_file(folders, "Mojito").top_up.identifier == "cola"
+    machine.tap("Liste")
+    assert top_up_on_card(machine, "Mojito") == "+ Cola auffüllen"
+    # the glass shows the cola above the gin
+    glass = card_of(machine, "Mojito").findChild(GlasIndicator)
+    assert [round(f.fraction, 3) for f in glass._fillings] == [round(4 / 30, 3), round(0.9 - 4 / 30, 3)]
+
+    machine.tap_next_to("Mojito", "BtnEdit")
+    assert machine.view._top_up_widget.text() == "Cola"
+    machine.choose(machine.view._top_up_widget, "-")
+    machine.tap("Speichern")
+    assert recipe_file(folders, "Mojito").top_up is None
+    machine.tap("Liste")
+    assert top_up_on_card(machine, "Mojito") is None
+    assert len(card_of(machine, "Mojito").findChild(GlasIndicator)._fillings) == 1
 
 
 def test_single_ingredient(machine):
@@ -381,13 +410,26 @@ def show_all_recipes(machine):
     QtWidgets.QApplication.processEvents()
 
 
-def origin_next_to(machine, title):
+def card_of(machine, title):
+    """The card of the recipe with this title in the list"""
     for label in machine.view.findChildren(QtWidgets.QLabel):
         if label.text() == title and label.property("class") == "RecipeTitle":
-            row = label.parentWidget()
-            return next(l.text() for l in row.findChildren(QtWidgets.QLabel)
-                        if l.property("class") == "RecipeOrigin")
+            card = label
+            while card.property("class") != "RecipeCard":
+                card = card.parentWidget()
+            return card
     raise AssertionError(f"no recipe {title!r} on the screen")
+
+
+def origin_next_to(machine, title):
+    """ "Standard" when the recipe's title has the book (it comes with the set), else "Eigenes" """
+    row = next(l for l in card_of(machine, title).findChildren(QtWidgets.QLabel)
+               if l.text() == title).parentWidget()
+    marks = [l for l in row.findChildren(QtWidgets.QLabel) if l.property("class") == "RecipeOrigin"]
+    if marks:
+        assert not marks[0].pixmap().isNull()
+        return "Standard"
+    return "Eigenes"
 
 
 def test_set_recipes_are_marked_and_saved_as_own_when_changed(set_machine, folders):

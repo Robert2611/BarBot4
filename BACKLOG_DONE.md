@@ -28,6 +28,39 @@ Flaschen lead on with "Weiter"; Flaschen reads as a list and shows "Speichern" o
 change. New: Pumpen füllen (`PrimingState`) draws 20 ml (`PRIMING_ML`) from each used port
 and marks the ports where nothing arrived. Robert may change the amount after trying it.
 
+## B-050: Top-ups as a structured recipe field
+**Area:** raspberry · **Priority:** low · **Status:** done
+
+Ingredients added by hand (Cola, Sprite, Sprudelwasser, Bitter Lemon …) are
+free text today ("Mit Cola auffüllen" in `post_instruction`), so the app
+can't tell what a recipe needs besides the pumps. Wanted: in the recipe
+editor the top-up is chosen from a dropdown of hand ingredients, stored as
+its own field in the recipe YAML, and shown to the user after mixing as
+today. Then a set's `by_hand` list (B-049) can be checked or derived from its
+recipes, and the "only available" filter can respect which hand ingredients
+are on hand. Existing `post_instruction` texts like "Mit Cola auffüllen"
+need a migration.
+
+**Done when:** top-ups are a structured field chosen from a list in the
+editor, shipped and user recipes use it (old texts migrated), and the
+mixing flow shows it as before.
+
+**Resolution:** `TopUp` in `logic/config/ingredients.py` lists the drinks
+poured by hand (Cola, Sprite, Sprudelwasser, Ginger Ale, Tonic Water, Bitter
+Lemon) with a colour. A recipe has an optional `top_up` (YAML `top_up: cola`);
+an unknown one makes the recipe invalid like an unknown ingredient. Old texts
+like "Mit Cola auffüllen" (also "Soda", "auffuellen") become the field when a
+recipe is loaded, so user recipes migrate on their next save; the 30 shipped
+set recipes were rewritten. The editor has an "Auffüllen:" selector, the
+mixing-done screen shows the top-up before the free text, and the recipe list
+shows "+ Cola auffüllen" under the ingredients and the rest of the glass in
+the top-up's colour. A test checks that every set's `by_hand` names the
+top-ups its recipes use. In the same change the list's "Standard"/"Eigenes"
+label next to the name, which made names wrap, became a small book icon on
+set recipes only. The "Nur verfügbare" filter for hand ingredients is B-059.
+
+**Closed:** 2026-12-15 in PR #71
+
 ## B-046: Update the Pi software from the admin screen
 **Area:** raspberry · **Priority:** medium · **After:** B-040
 

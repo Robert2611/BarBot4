@@ -1,5 +1,6 @@
 created: 2020-01-01 00:29:41
-post_instruction: "Mit Soda auff\xFCllen"
+post_instruction: ''
+top_up: sprudelwasser
 items:
 - amount: 5.0
   ingredient: gin

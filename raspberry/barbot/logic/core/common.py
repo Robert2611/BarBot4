@@ -2,6 +2,7 @@ __all__ = [
     "run_command",
     "MixingOptions",
     "UserMessageType",
+    "UserNoticeType",
     "UserInputType",
     "BarBotStateEnum",
 ]
@@ -51,8 +52,13 @@ class UserMessageType(Enum):
     BOARD_NOT_CONNECTED_STRAW = auto()
     BOARD_NOT_CONNECTED_CRUSHER = auto()
     BOARD_NOT_CONNECTED_SUGAR = auto()
-    FIRMWARE_UPDATE_DONE = auto()
     FIRMWARE_UPDATE_FAILED = auto()
+
+
+class UserNoticeType(Enum):
+    """Short notes to the user that need no answer, shown on top of the screen"""
+
+    FIRMWARE_UPDATE_DONE = auto()
 
 
 class UserInputType(Enum):

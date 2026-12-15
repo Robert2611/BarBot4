@@ -21,6 +21,7 @@ from typing import List, Optional
 import yaml
 
 from ..config import Ingredient, IngredientType, get_ingredient_by_identifier
+from ..config import TopUp, get_top_up, get_all_top_ups
 from ..config import directories
 from ..config import BarBotConfig, PortConfiguration
 
@@ -74,6 +75,8 @@ class Recipe:
         self.created = datetime.now()
         self.pre_instruction = ""
         self.post_instruction = ""
+        # poured by hand after mixing, e.g. Cola (B-050)
+        self.top_up: Optional[TopUp] = None
         self.is_fixed = False
         # the file it was loaded from or saved to, None if it has none yet
         self.filename: Optional[str] = None
@@ -112,6 +115,8 @@ class Recipe:
         data["created"] = self.created
         data["pre_instruction"] = self.pre_instruction
         data["post_instruction"] = self.post_instruction
+        if self.top_up is not None:
+            data["top_up"] = self.top_up.identifier
         data["items"] = []
         for item in self.items:
             if item.ingredient is None:
@@ -133,6 +138,8 @@ class Recipe:
         for attribute in ["name", "pre_instruction", "post_instruction"]:
             if getattr(recipe, attribute) != getattr(self, attribute):
                 return False
+        if recipe.top_up != self.top_up:
+            return False
         if len(recipe.items) != len(self.items):
             return False
         for index, self_item in enumerate(self.items):
@@ -162,12 +169,23 @@ class Recipe:
                 return True
         return False
 
+    @property
+    def instructions_after_mixing(self) -> List[str]:
+        """What the user does after mixing: the top-up first, then the free text"""
+        texts = []
+        if self.top_up is not None:
+            texts.append(self.top_up.instruction)
+        if self.post_instruction:
+            texts.append(self.post_instruction)
+        return texts
+
     def copy(self):
         """Create a new recipe that has the same content as the current one"""
         recipe = Recipe()
         recipe.name = self.name
         recipe.pre_instruction = self.pre_instruction
         recipe.post_instruction = self.post_instruction
+        recipe.top_up = self.top_up
         for item in self.items:
             item_copy = RecipeItem(item.ingredient, item.amount)
             recipe.items.append(item_copy)
@@ -238,6 +256,37 @@ def _parse_instruction(data: dict, key: str) -> str:
     return value
 
 
+# how top-ups were written before they had their own field (B-050), e.g. "Mit Cola auffüllen"
+_TOP_UP_TEXT_PATTERN = re.compile(r"^\s*mit (.+?) auff(?:ü|ue)llen\.?\s*$", re.IGNORECASE)
+# names in old texts that mean one of the top-ups
+_TOP_UP_ALIASES = {"soda": "sprudelwasser", "tonic": "tonic water"}
+
+
+def _top_up_from_text(text: str) -> Optional[TopUp]:
+    """The top-up an old instruction text like "Mit Cola auffüllen" names, None if it
+    is no such text or names no known top-up"""
+    match = _TOP_UP_TEXT_PATTERN.match(text)
+    if not match:
+        return None
+    name = match.group(1).strip().lower()
+    name = _TOP_UP_ALIASES.get(name, name)
+    for top_up in get_all_top_ups():
+        if name in (top_up.identifier, top_up.name.lower()):
+            return top_up
+    return None
+
+
+def _parse_top_up(data: dict) -> Optional[TopUp]:
+    """Get the optional top-up, missing or empty counts as none"""
+    value = data.get("top_up")
+    if value is None or value == "":
+        return None
+    top_up = get_top_up(value) if isinstance(value, str) else None
+    if top_up is None:
+        raise InvalidRecipeError(f"unknown top-up {value!r}")
+    return top_up
+
+
 def _parse_item(item_data) -> RecipeItem:
     """Get a recipe item from its yaml data"""
     if not isinstance(item_data, dict):
@@ -271,6 +320,13 @@ def _parse_recipe(data, name: str) -> Recipe:
     r.created = _parse_created(data["created"])
     r.pre_instruction = _parse_instruction(data, "pre_instruction")
     r.post_instruction = _parse_instruction(data, "post_instruction")
+    r.top_up = _parse_top_up(data)
+    if r.top_up is None:
+        # recipes from before B-050 name the top-up in the text: it becomes the field, and
+        # the recipe file gets it the next time the recipe is saved
+        r.top_up = _top_up_from_text(r.post_instruction)
+        if r.top_up is not None:
+            r.post_instruction = ""
     r.items = [_parse_item(item_data) for item_data in data["items"]]
     return r
 
