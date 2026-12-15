@@ -1,5 +1,5 @@
 #include "LEDController.h"
-LEDController::LEDController()
+LEDController::LEDController() : color(255, 255, 255), progress(0)
 {
 	stripe = new NeoPixelBus<NeoGrbFeature, Neo800KbpsMethod>(LED_STRIPE_PIXELS, PIN_NEOPIXEL);
 }
@@ -212,7 +212,115 @@ void LEDController::update(bool force)
 		}
 	}
 	break;
+
+	case LEDType::LED_TYPE_COLOR_DRAFT:
+	{
+		// DRAFT_POSITION in the colour of SetLEDColor: waves run to the pump
+		if (force || (temp_millis > frame_start_millis + 80))
+		{
+			int period = 20;
+			if (!force)
+				frame++;
+			if (frame >= period)
+				frame = 0;
+			frame_start_millis = temp_millis;
+			for (int i = 0; i < LED_STRIPE_PIXELS; i++)
+			{
+				int dist = (abs(i - draft_position) + frame) % period;
+				if (dist > (period - 1) / 2)
+					dist = period - dist;
+				float brightness = max(1 - dist / 3.0, 0.0);
+				if (abs(i - draft_position) < 2)
+					brightness = 1;
+				stripe->SetPixelColor(i, dimmed(brightness * brightness));
+			}
+			stripe->Show();
+		}
 	}
+	break;
+
+	case LEDType::LED_TYPE_PROGRESS:
+	{
+		// a bar from the first pump, filled up to the progress in the colour;
+		// its last pixel pulses, the rest of the strip glows faintly
+		if (force || (temp_millis > frame_start_millis + 20))
+		{
+			frame_start_millis = temp_millis;
+			int filled = progress * LED_STRIPE_PIXELS / 100;
+			float tip = 0.1 + 0.9 * pulse(temp_millis, PROGRESS_PULSE_PERIOD_MS);
+			for (int i = 0; i < LED_STRIPE_PIXELS; i++)
+			{
+				if (i < filled)
+					stripe->SetPixelColor(i, dimmed(0.6));
+				else if (i == filled)
+					stripe->SetPixelColor(i, dimmed(tip));
+				else
+					stripe->SetPixelColor(i, dimmed(0.03));
+			}
+			stripe->Show();
+		}
+	}
+	break;
+
+	case LEDType::LED_TYPE_COLOR_PULSE:
+	{
+		if (force || (temp_millis > frame_start_millis + 20))
+		{
+			frame_start_millis = temp_millis;
+			showPulseAtTarget(color, RgbColor(0, 0, 0), temp_millis, COLOR_PULSE_PERIOD_MS);
+		}
+	}
+	break;
+
+	case LEDType::LED_TYPE_ERROR_PULSE:
+	{
+		// red where it went wrong (the platform's target, e.g. the empty pump),
+		// the rest of the strip dim red
+		if (force || (temp_millis > frame_start_millis + 20))
+		{
+			frame_start_millis = temp_millis;
+			showPulseAtTarget(RgbColor(255, 0, 0), RgbColor(8, 0, 0), temp_millis, ERROR_PULSE_PERIOD_MS);
+		}
+	}
+	break;
+	}
+}
+
+RgbColor LEDController::dimmed(float brightness)
+{
+	return RgbColor((byte)(color.R * brightness), (byte)(color.G * brightness), (byte)(color.B * brightness));
+}
+
+float LEDController::pulse(unsigned long now, unsigned long period_ms)
+{
+	float phase = (float)(now % period_ms) / period_ms;
+	return 0.5 - 0.5 * cos(2 * PI * phase);
+}
+
+void LEDController::showPulseAtTarget(RgbColor pulse_color, RgbColor background, unsigned long now, unsigned long period_ms)
+{
+	float wave = 0.15 + 0.85 * pulse(now, period_ms);
+	for (int i = 0; i < LED_STRIPE_PIXELS; i++)
+	{
+		// full at the target, fading out over 4 pixels to each side
+		float closeness = max(1 - abs(i - draft_position) / 4.0, 0.0);
+		float brightness = wave * closeness * closeness;
+		stripe->SetPixelColor(i, RgbColor(
+			(byte)max((float)background.R, pulse_color.R * brightness),
+			(byte)max((float)background.G, pulse_color.G * brightness),
+			(byte)max((float)background.B, pulse_color.B * brightness)));
+	}
+	stripe->Show();
+}
+
+void LEDController::setColor(byte red, byte green, byte blue)
+{
+	color = RgbColor(red, green, blue);
+}
+
+void LEDController::setProgress(int percent)
+{
+	progress = constrain(percent, 0, 100);
 }
 
 void LEDController::setType(int new_type)

@@ -440,6 +440,40 @@ void addCommands()
 			return false;
 		}
 	);
+	protocol.addSetCommand(PROTOCOL_CMD_SET_LED_COLOR,
+		[](int param_c, char **param_v, long *result)
+		{
+			if (param_c == PROTOCOL_SET_LED_COLOR_PARAM_COUNT)
+			{
+				long red = atol(param_v[0]);
+				long green = atol(param_v[1]);
+				long blue = atol(param_v[2]);
+				if (inRange(red, PROTOCOL_SET_LED_COLOR_RED_MIN, PROTOCOL_SET_LED_COLOR_RED_MAX) &&
+					inRange(green, PROTOCOL_SET_LED_COLOR_GREEN_MIN, PROTOCOL_SET_LED_COLOR_GREEN_MAX) &&
+					inRange(blue, PROTOCOL_SET_LED_COLOR_BLUE_MIN, PROTOCOL_SET_LED_COLOR_BLUE_MAX))
+				{
+					LEDContr.setColor(red, green, blue);
+					return true;
+				}
+			}
+			return false;
+		}
+	);
+	protocol.addSetCommand(PROTOCOL_CMD_SET_LED_PROGRESS,
+		[](int param_c, char **param_v, long *result)
+		{
+			if (param_c == PROTOCOL_SET_LED_PROGRESS_PARAM_COUNT)
+			{
+				long a = atol(param_v[0]);
+				if (inRange(a, PROTOCOL_SET_LED_PROGRESS_PROGRESS_MIN, PROTOCOL_SET_LED_PROGRESS_PROGRESS_MAX))
+				{
+					LEDContr.setProgress(a);
+					return true;
+				}
+			}
+			return false;
+		}
+	);
 	protocol.addGetCommand(PROTOCOL_CMD_IS_IDLE,
 		[](int param_c, char **param_v, long *result)
 		{

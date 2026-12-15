@@ -3,6 +3,8 @@ from typing import Callable, Dict, List, Union
 from PyQt5 import QtWidgets
 from barbot.logic import RecipeCollection, BarBot
 from barbot.logic.communication import LEDMode, PlatformLEDMode
+from barbot.logic.config.barbot_config import BarBotConfig
+from barbot.logic.core.lighting import OLD_FIRMWARE_DEFAULT
 from .base import AdminView
 from ...common import section_title
 from ...controls.list_selector import SelectorButton
@@ -19,6 +21,10 @@ STRIP_MODE_NAMES: Dict[LEDMode, str] = {
     LEDMode.POSITION_WATERFALL: "Wellen zur Plattform",
     LEDMode.DRINK_READY: "Wellen von der Plattform",
     LEDMode.DRAFT_POSITION: "Wellen zur Pumpe",
+    LEDMode.COLOR_DRAFT: "Wellen in Zutatenfarbe",
+    LEDMode.PROGRESS: "Fortschrittsbalken",
+    LEDMode.COLOR_PULSE: "Pulsieren an der Station",
+    LEDMode.ERROR_PULSE: "Rot pulsieren",
 }
 PLATFORM_MODE_NAMES: Dict[PlatformLEDMode, str] = {
     PlatformLEDMode.OFF: "Aus",
@@ -34,6 +40,10 @@ STRIP_ROWS = [
     ("Bereit", "led_idle"),
     ("Mischen", "led_mixing"),
     ("Fertig", "led_done"),
+    ("Eis", "led_crushing"),
+    ("Rühren", "led_stirring"),
+    ("Zucker", "led_sugar"),
+    ("Fehler", "led_error"),
 ]
 PLATFORM_ROWS = [
     ("Bereit", "platform_led_idle"),
@@ -76,6 +86,10 @@ class Lighting(AdminView):
         config = self.barbot_.config
         for row, (label, field) in enumerate(rows):
             current = modes[getattr(config, field)]
+            if current not in supported and getattr(config, field) == getattr(BarBotConfig, field) \
+                    and field in OLD_FIRMWARE_DEFAULT:
+                # an untouched default older firmware doesn't show: what the strip shows instead
+                current = OLD_FIRMWARE_DEFAULT[field]
             selector = SelectorButton(names[current], _mode_items(names, supported, current),
                                       initial_data=current)
             selector.request_selection_trigger.connect(self.open_input_method_trigger.emit)

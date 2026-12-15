@@ -27,7 +27,9 @@ from barbot.logic.config.port_config import PortConfiguration
 from barbot.logic.recipes.recipe import RecipeItem
 from barbot.logic.core.barbot_context import BarBotContext
 from barbot.logic.core.common import UserInputType, UserMessageType
-from barbot.logic.core.lighting import LightSituation, platform_mode, show_lights, strip_mode
+from barbot.logic.core.lighting import (
+    CRUSHING_COLOR, LightSituation, RGB, platform_mode, show_lights, show_step_lights, strip_color, strip_mode,
+)
 
 from ..communication import (
     BoardType,
@@ -101,6 +103,19 @@ class BarBotState(ABC):
         logging.debug("User answered: %s", self._context.user_input.name)
         return True
 
+    # how much of the drink is done, in percent, for the strip's PROGRESS
+    # mode (B-056); None outside of mixing a drink
+    _step_progress: Optional[int] = None
+
+    def _show_step(self, situation: LightSituation, color: Optional[RGB] = None):
+        """The strip lights of a step while mixing (B-056)"""
+        show_step_lights(self._config, self._mainboard, situation, color, self._step_progress)
+
+    def _show_error(self):
+        """Pulse red where it went wrong: the platform is still at the pump or
+        station of the step that failed (B-056)"""
+        show_step_lights(self._config, self._mainboard, LightSituation.ERROR)
+
     def _has_glas(self):
         result = self._mainboard.get(Command.HAS_GLAS)
         return result.was_successful and result.return_parameters[0] == "1"
@@ -139,6 +154,7 @@ class BarBotState(ABC):
             return False
         if item.ingredient.type == IngredientType.STIRR:
             logging.info("Start stirring")
+            self._show_step(LightSituation.STIRRING, strip_color(item.ingredient.color))
             self._mainboard.do(Command.MIX, stirring_seconds(self._config.stirring_time))
             return True
         if item.ingredient.type == IngredientType.SUGAR:
@@ -155,10 +171,13 @@ class BarBotState(ABC):
                 item.ingredient.name,
                 port,
             )
+        color = strip_color(item.ingredient.color)
         while True:
             if item.ingredient.type == IngredientType.SUGAR:
+                self._show_step(LightSituation.SUGAR, color)
                 result = self._mainboard.do(Command.SUGAR, weight)
             else:
+                self._show_step(LightSituation.MIXING, color)
                 if item.ingredient.type == IngredientType.SIRUP:
                     result = self._mainboard.set(
                         Command.SET_PUMP_POWER, self._config.pump_power_sirup
@@ -168,6 +187,7 @@ class BarBotState(ABC):
                         Command.SET_PUMP_POWER, self._config.pump_power
                     )
                 if not result.was_successful:
+                    self._show_error()
                     self._context.message = UserMessageType.UNKNOWN_ERROR
                     self._wait_for_user_input()
                     self._context.remove_message()
@@ -180,6 +200,7 @@ class BarBotState(ABC):
                 # drafting successful
                 return True
             logging.error("Error while drafting: '%s'", result.error.name)
+            self._show_error()
             if result.error == CommError.INGREDIENT_EMPTY:
                 # ingredient is empty
                 # safe how much is left to draft
@@ -225,6 +246,7 @@ class BarBotState(ABC):
 
     def _add_ice_once(self, ice_to_add: int) -> Optional[int]:
         """Add ice using the crusher, return True if successful, False if aborted"""
+        self._show_step(LightSituation.CRUSHING, CRUSHING_COLOR)
         result = self._mainboard.do(Command.CRUSH, ice_to_add)
 
         if result.was_successful:
@@ -234,6 +256,7 @@ class BarBotState(ABC):
 
     def _get_remaining_ice_amount(self, result) -> Optional[int]:
         """Handle errors from ice adding, return remaining ice to add or None if aborted"""
+        self._show_error()
         ice_to_add = int(result.return_parameters[0]) if result.return_parameters else 0
         message_type = UserMessageType.UNKNOWN_ERROR
         requires_user_confirmation = False
@@ -510,6 +533,8 @@ class MixingState(BarBotState):
         """Perform mixing process with the current recipe"""
         progress = 0
         self._context.mixing_progress = progress
+        options = self._context.current_mixing_options
+        steps = len(options.recipe.items) + int(bool(options.add_ice)) + int(bool(options.add_straw))
 
         # Wait for glass
         if not self._wait_for_glass():
@@ -530,6 +555,7 @@ class MixingState(BarBotState):
                 break
 
             self._context.current_recipe_item = item
+            self._step_progress = progress * 100 // max(steps, 1)
             if not self._draft_one(item):
                 stopped = True
                 break
@@ -544,6 +570,7 @@ class MixingState(BarBotState):
             and not stopped
         ):
             ice_to_add = self._config.ice_amount
+            self._step_progress = progress * 100 // max(steps, 1)
             while True:
                 if self._context.should_abort_mixing:
                     break
