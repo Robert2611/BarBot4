@@ -112,9 +112,14 @@ BusyView .Headline {
     color: #FFFFFF;
 }
 
-/* "Standard" (from the recipe set) or "Eigenes" next to a recipe's name */
+/* the book next to a recipe's name: it comes with the recipe set */
 .RecipeOrigin {
-    font-size: 14px;
+    margin-left: 6px;
+}
+
+/* "+ Cola auffüllen" below a recipe's ingredients: poured by hand */
+.RecipeTopUp {
+    font-style: italic;
     color: rgba(255, 255, 255, 60%);
 }
 

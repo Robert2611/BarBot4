@@ -16,5 +16,6 @@ items:
   ingredient: sirup grenadine
 - amount: 2000
   ingredient: ruehren
-post_instruction: "Mit Cola auff\xFCllen"
+post_instruction: ''
+top_up: cola
 pre_instruction: ''

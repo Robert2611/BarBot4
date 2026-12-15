@@ -1,5 +1,6 @@
 created: 2026-12-11 12:00:00
-post_instruction: 'Mit Sprite auffüllen'
+post_instruction: ''
+top_up: sprite
 items:
 - amount: 2.0
   ingredient: sirup curacao

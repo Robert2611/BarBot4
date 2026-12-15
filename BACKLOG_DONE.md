@@ -3,6 +3,118 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-050: Top-ups as a structured recipe field
+**Area:** raspberry · **Priority:** low · **Status:** done
+
+Ingredients added by hand (Cola, Sprite, Sprudelwasser, Bitter Lemon …) are
+free text today ("Mit Cola auffüllen" in `post_instruction`), so the app
+can't tell what a recipe needs besides the pumps. Wanted: in the recipe
+editor the top-up is chosen from a dropdown of hand ingredients, stored as
+its own field in the recipe YAML, and shown to the user after mixing as
+today. Then a set's `by_hand` list (B-049) can be checked or derived from its
+recipes, and the "only available" filter can respect which hand ingredients
+are on hand. Existing `post_instruction` texts like "Mit Cola auffüllen"
+need a migration.
+
+**Done when:** top-ups are a structured field chosen from a list in the
+editor, shipped and user recipes use it (old texts migrated), and the
+mixing flow shows it as before.
+
+**Resolution:** `TopUp` in `logic/config/ingredients.py` lists the drinks
+poured by hand (Cola, Sprite, Sprudelwasser, Ginger Ale, Tonic Water, Bitter
+Lemon) with a colour. A recipe has an optional `top_up` (YAML `top_up: cola`);
+an unknown one makes the recipe invalid like an unknown ingredient. Old texts
+like "Mit Cola auffüllen" (also "Soda", "auffuellen") become the field when a
+recipe is loaded, so user recipes migrate on their next save; the 30 shipped
+set recipes were rewritten. The editor has an "Auffüllen:" selector, the
+mixing-done screen shows the top-up before the free text, and the recipe list
+shows "+ Cola auffüllen" under the ingredients and the rest of the glass in
+the top-up's colour. A test checks that every set's `by_hand` names the
+top-ups its recipes use. In the same change the list's "Standard"/"Eigenes"
+label next to the name, which made names wrap, became a small book icon on
+set recipes only. The "Nur verfügbare" filter for hand ingredients is B-059.
+
+**Closed:** 2026-12-15 in PR #71
+
+## B-046: Update the Pi software from the admin screen
+**Area:** raspberry · **Priority:** medium · **After:** B-040
+
+Today the Pi software is only updated with `install.sh` over SSH or with a
+keyboard. Since B-040 every release and the `dev` prerelease ship a wheel, so
+the app can update itself. Findings from an investigation on 2026-12-09 (pip
+behavior tried with test wheels in a `--system-site-packages` venv):
+- A newer wheel's new Python dependencies are installed by pip from PyPI or
+  piwheels; ones the system Python already has (PyQt5 from apt) are used as
+  they are. Going back to an older wheel works; a removed dependency stays
+  installed (harmless); the same version again is skipped. Limits: it needs
+  internet, and only pure Python dependencies or ones with ARM wheels work.
+  Anything that needs apt stays in `install.sh`. Check once on the Pi that
+  `pip show PyQt5` finds the apt copy, so an update never builds PyQt5.
+- `install.sh` stays for the first installation and for anything else (apt
+  packages, the venv, editable installs). The update only replaces the wheel.
+- `barbot-setup` copies new standard recipes into the user's folder, and only
+  `install.sh` runs it today: the update has to run it too.
+
+Plan:
+1. Move "find the release and install its wheel" into a Python module with a
+   `barbot-update` command. (`install.sh` keeps its own lookup: it runs before
+   barbot is installed, so it can't call the module.)
+2. Run `barbot-setup` after every update. The autostart and rotation setup
+   stay in `install.sh` (decided 2026-12-09): they rarely change, a new
+   Raspberry Pi OS with another compositor needs a fresh install anyway, and
+   rewriting the desktop config on every update could undo changes made by hand.
+3. The admin System screen shows the installed version and lets the user
+   choose **Release** (latest release) or **Entwicklungsversion** (the `dev`
+   prerelease), each with its available version, in either direction (a
+   release after a dev build is a lower version, so it is a downgrade). It
+   installs that wheel, runs `barbot-setup` and restarts the app
+   (`os.execv`, the autostart doesn't restart it). The new bundled firmware is
+   then offered by "Firmware aktualisieren" (B-038). Disabled for an editable
+   install.
+4. Later: keep the previous wheel to go back, or install into a second venv and
+   switch only after a start check, so a version that doesn't start can't
+   lock the user out of the GUI.
+
+**Done when:** the System screen installs the latest release or the dev build
+from GitHub and restarts into it, new dependencies and standard recipes arrive
+with it, it is tested without network access to GitHub (mocked), and an update
+in both directions has been run once on the Pi.
+
+**Status (2026-12-09):** steps 1 to 3 are implemented: `barbot/update.py`
+(`barbot-update [--dev] [--check]`) and the "Software-Update" part of the
+System screen, which checks both channels and installs the chosen one in the
+background, runs `barbot-setup` and restarts. Tested with `test_update.py` and
+`test_software_update.py`. Since B-047 an unexpected error in the check or
+the install shows "Unerwarteter Fehler" instead of leaving the screen waiting
+(the review's nit in PR #44). Open: an update in both directions on the Pi,
+and step 4. While writing the GUI tests, the full suite started to segfault: the
+admin Overview's weight timer was connected to a lambda holding the screen, so
+a closed Overview was left to the garbage collector, which crashed Qt when it
+collected it. The real cause was the tests, see B-047.
+
+**Status (2026-12-09, step 4):** implemented, so a version that doesn't start
+can't lock the user out of the touchscreen. Each update downloads its wheel
+into `~/.config/barbot/wheels/` (`install.sh` keeps its wheel there too), and
+the wheel of the version before stays. After `pip install` and `barbot-setup`
+the old, still running app starts the new version with `barbot --check-start`
+(offscreen, mockup mainboard, ends after 5 s, exit code 1 on any uncaught
+exception). If setup or the check fails, the kept wheel is installed again and
+the app doesn't restart. The System screen offers "Vorherige Version <x>
+wiederherstellen", the CLI `barbot-update --previous`. Tested with
+`test_update.py`, `test_software_update.py` and `test_start_check.py`. Still
+open for "Done when": an update in both directions on the Pi.
+
+**Resolution:** tested on the Pi on 2026-12-15 from the touchscreen. Going
+back from 4.6.1.dev185 to the kept 4.6.1.dev180 and updating from the `dev`
+channel to 4.6.1.dev185 both installed the wheel, ran `barbot-setup` and the
+start check, and restarted the app into the new version, which connected to
+the mainboard. pip took PyQt5, pyyaml, psutil and platformdirs from apt
+(`/usr/lib/python3/dist-packages`), so an update never builds PyQt5. The
+Release channel couldn't be tried because v4.6.0 has no wheel: B-058.
+
+**Closed:** 2026-12-15 in PR #69
+
+
 ## B-057: The display's brightness can be set
 
 **Area:** GUI, install · **Priority:** medium

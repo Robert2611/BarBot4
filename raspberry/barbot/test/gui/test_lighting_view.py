@@ -76,6 +76,8 @@ def test_saving_keeps_the_modes_and_shows_the_idle_ones(machine, folders):
     view = open_lighting(machine)
     machine.choose(view.selector("led_idle"), "Regenbogen langsam")
     machine.choose(view.selector("platform_led_done"), "Kreisen")
+    # the previews go out from the bot thread: let them arrive before clearing
+    machine.wait_until(lambda: f"PlatformLED {PlatformLEDMode.CHASE.value}" in machine.sent("PlatformLED"))
     machine.fake.sent_lines.clear()
     machine.tap("Speichern")
     machine.wait_splash("Beleuchtung wurde gespeichert")
@@ -83,8 +85,8 @@ def test_saving_keeps_the_modes_and_shows_the_idle_ones(machine, folders):
     saved = yaml.safe_load((folders["data"] / "config.yaml").read_text(encoding="utf-8"))
     assert (saved["led_idle"], saved["platform_led_done"]) == ("RAINBOW_SLOW", "CHASE")
     # the idle modes again, without waiting for the preview to end
-    machine.wait_until(lambda: f"SetLED {LEDMode.RAINBOW_SLOW.value}" in machine.sent("SetLED"))
-    assert f"PlatformLED {PlatformLEDMode.OFF.value}" in machine.sent("PlatformLED")
+    machine.wait_until(lambda: f"SetLED {LEDMode.RAINBOW_SLOW.value}" in machine.sent("SetLED")
+                       and f"PlatformLED {PlatformLEDMode.OFF.value}" in machine.sent("PlatformLED"))
 
 
 def test_an_older_board_offers_only_the_modes_it_shows(qtbot, folders):  # pylint: disable=unused-argument

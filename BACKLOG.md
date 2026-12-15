@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-058 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-060 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -101,6 +101,8 @@ Pitfalls:
 
 **Status (2026-12-08):** the release files are done (part 1): `firmware/mainboard/release_images.py` collects them and fails the build when `flash.bat`'s offsets differ from PlatformIO's or would overwrite `nvs`; the release workflow zips them. The firmware for the Pi is in the wheel (B-040). Part 2 is implemented: one Do command `UpdateFirmware <size>` (since v4.7.0) instead of `OtaBegin`/`OtaEnd`, with the image as raw bytes after the `ACK` and an `ACK UpdateFirmware <bytes>` every 4096 bytes; errors 43 (no data for 3 s) and 44 (image rejected). The board restarts after `DONE` and keeps the new image only once it accepted a command after homing, otherwise it goes back after 180 s. The Pi side (`Mainboard.update_firmware`, `FirmwareUpdateState`, the System screen) and the transcripts (`firmware_update.yaml`) are done. Not yet run: `flash.bat` with the new files on Windows, and an update on the real machine (both need the machine). The first try on the machine (2026-12-08) ended with `ERROR UpdateFirmware 43 558`: chunks of 4096 bytes overflowed the 512-byte Bluetooth receive queue, which drops what doesn't fit. Chunks are now 448 bytes (`receive_buffer` in the spec), and the fake mainboard drops bytes the same way. The firmware commit is split off into B-042.
 
+**Status (2026-12-15):** the user updated the mainboard over Bluetooth on the machine, and it worked. After the last byte the screen kept the full bar for several seconds while the board checked the image, restarted and homed, and then waited for an OK nobody needed. Now the screen says "Mainboard startet neu" in that time, success is a short note instead of a message to confirm, and the Updates screen shows the new version afterwards. Still open for "Done when": `flash.bat` with the new files on Windows.
+
 ## B-040: Install and update the Pi with the matching firmware
 **Area:** raspberry, CI · **Priority:** medium · **For:** B-038
 
@@ -151,91 +153,6 @@ the next time the boards are flashed anyway.
 
 **Done when:** one of those cases has happened and the extension boards can be updated from the Pi, or it has been decided that they never need it and this item is closed.
 
-## B-046: Update the Pi software from the admin screen
-**Area:** raspberry · **Priority:** medium · **After:** B-040
-
-Today the Pi software is only updated with `install.sh` over SSH or with a
-keyboard. Since B-040 every release and the `dev` prerelease ship a wheel, so
-the app can update itself. Findings from an investigation on 2026-12-09 (pip
-behavior tried with test wheels in a `--system-site-packages` venv):
-- A newer wheel's new Python dependencies are installed by pip from PyPI or
-  piwheels; ones the system Python already has (PyQt5 from apt) are used as
-  they are. Going back to an older wheel works; a removed dependency stays
-  installed (harmless); the same version again is skipped. Limits: it needs
-  internet, and only pure Python dependencies or ones with ARM wheels work.
-  Anything that needs apt stays in `install.sh`. Check once on the Pi that
-  `pip show PyQt5` finds the apt copy, so an update never builds PyQt5.
-- `install.sh` stays for the first installation and for anything else (apt
-  packages, the venv, editable installs). The update only replaces the wheel.
-- `barbot-setup` copies new standard recipes into the user's folder, and only
-  `install.sh` runs it today: the update has to run it too.
-
-Plan:
-1. Move "find the release and install its wheel" into a Python module with a
-   `barbot-update` command. (`install.sh` keeps its own lookup: it runs before
-   barbot is installed, so it can't call the module.)
-2. Run `barbot-setup` after every update. The autostart and rotation setup
-   stay in `install.sh` (decided 2026-12-09): they rarely change, a new
-   Raspberry Pi OS with another compositor needs a fresh install anyway, and
-   rewriting the desktop config on every update could undo changes made by hand.
-3. The admin System screen shows the installed version and lets the user
-   choose **Release** (latest release) or **Entwicklungsversion** (the `dev`
-   prerelease), each with its available version, in either direction (a
-   release after a dev build is a lower version, so it is a downgrade). It
-   installs that wheel, runs `barbot-setup` and restarts the app
-   (`os.execv`, the autostart doesn't restart it). The new bundled firmware is
-   then offered by "Firmware aktualisieren" (B-038). Disabled for an editable
-   install.
-4. Later: keep the previous wheel to go back, or install into a second venv and
-   switch only after a start check, so a version that doesn't start can't
-   lock the user out of the GUI.
-
-**Done when:** the System screen installs the latest release or the dev build
-from GitHub and restarts into it, new dependencies and standard recipes arrive
-with it, it is tested without network access to GitHub (mocked), and an update
-in both directions has been run once on the Pi.
-
-**Status (2026-12-09):** steps 1 to 3 are implemented: `barbot/update.py`
-(`barbot-update [--dev] [--check]`) and the "Software-Update" part of the
-System screen, which checks both channels and installs the chosen one in the
-background, runs `barbot-setup` and restarts. Tested with `test_update.py` and
-`test_software_update.py`. Since B-047 an unexpected error in the check or
-the install shows "Unerwarteter Fehler" instead of leaving the screen waiting
-(the review's nit in PR #44). Open: an update in both directions on the Pi,
-and step 4. While writing the GUI tests, the full suite started to segfault: the
-admin Overview's weight timer was connected to a lambda holding the screen, so
-a closed Overview was left to the garbage collector, which crashed Qt when it
-collected it. The real cause was the tests, see B-047.
-
-**Status (2026-12-09, step 4):** implemented, so a version that doesn't start
-can't lock the user out of the touchscreen. Each update downloads its wheel
-into `~/.config/barbot/wheels/` (`install.sh` keeps its wheel there too), and
-the wheel of the version before stays. After `pip install` and `barbot-setup`
-the old, still running app starts the new version with `barbot --check-start`
-(offscreen, mockup mainboard, ends after 5 s, exit code 1 on any uncaught
-exception). If setup or the check fails, the kept wheel is installed again and
-the app doesn't restart. The System screen offers "Vorherige Version <x>
-wiederherstellen", the CLI `barbot-update --previous`. Tested with
-`test_update.py`, `test_software_update.py` and `test_start_check.py`. Still
-open for "Done when": an update in both directions on the Pi.
-
-## B-050: Top-ups as a structured recipe field
-**Area:** raspberry · **Priority:** low · **Status:** open
-
-Ingredients added by hand (Cola, Sprite, Sprudelwasser, Bitter Lemon …) are
-free text today ("Mit Cola auffüllen" in `post_instruction`), so the app
-can't tell what a recipe needs besides the pumps. Wanted: in the recipe
-editor the top-up is chosen from a dropdown of hand ingredients, stored as
-its own field in the recipe YAML, and shown to the user after mixing as
-today. Then a set's `by_hand` list (B-049) can be checked or derived from its
-recipes, and the "only available" filter can respect which hand ingredients
-are on hand. Existing `post_instruction` texts like "Mit Cola auffüllen"
-need a migration.
-
-**Done when:** top-ups are a structured field chosen from a list in the
-editor, shipped and user recipes use it (old texts migrated), and the
-mixing flow shows it as before.
-
 ## B-056: More LED effects: data, positions and the platform ring
 **Area:** firmware, raspberry, protocol · **Priority:** low · **Status:** in progress
 
@@ -258,3 +175,28 @@ Still open:
   is shown. Needs a version query over I2C first (see B-039).
 
 **Done when:** the effects were checked on the machine.
+
+## B-058: Try the Release channel of the touchscreen update on the Pi
+**Area:** raspberry · **Priority:** low · **After:** B-046
+
+B-046 was tested on the Pi with the `dev` channel and "Vorherige Version
+wiederherstellen" only: the latest release, v4.6.0, has no wheel, so the
+Release channel shows "kein Paket gefunden". It uses the same install code as
+the `dev` channel, only the GitHub URL differs.
+
+**Done when:** after the first release tag with a wheel, Admin → Updates on
+the Pi installs that release over a dev build (a downgrade by version number)
+and restarts into it.
+
+## B-059: "Nur verfügbare" knows which top-ups are on hand
+**Area:** raspberry · **Priority:** low · **After:** B-050
+
+Since B-050 a recipe names its top-up (Cola, Sprite, …), but the "Nur
+verfügbare" filter of the recipe list only looks at the pumps. A recipe whose
+top-up isn't on hand still shows as available. Wanted: the admin ticks which
+top-ups are on hand (on the Flaschen page or with the recipe set, whose
+`by_hand` list could then be derived from its recipes), and the filter hides
+recipes whose top-up is missing.
+
+**Done when:** the filter hides recipes whose top-up is not ticked as on hand,
+and the choice is kept across restarts.
