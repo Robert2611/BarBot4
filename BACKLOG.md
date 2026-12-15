@@ -151,74 +151,6 @@ the next time the boards are flashed anyway.
 
 **Done when:** one of those cases has happened and the extension boards can be updated from the Pi, or it has been decided that they never need it and this item is closed.
 
-## B-046: Update the Pi software from the admin screen
-**Area:** raspberry · **Priority:** medium · **After:** B-040
-
-Today the Pi software is only updated with `install.sh` over SSH or with a
-keyboard. Since B-040 every release and the `dev` prerelease ship a wheel, so
-the app can update itself. Findings from an investigation on 2026-12-09 (pip
-behavior tried with test wheels in a `--system-site-packages` venv):
-- A newer wheel's new Python dependencies are installed by pip from PyPI or
-  piwheels; ones the system Python already has (PyQt5 from apt) are used as
-  they are. Going back to an older wheel works; a removed dependency stays
-  installed (harmless); the same version again is skipped. Limits: it needs
-  internet, and only pure Python dependencies or ones with ARM wheels work.
-  Anything that needs apt stays in `install.sh`. Check once on the Pi that
-  `pip show PyQt5` finds the apt copy, so an update never builds PyQt5.
-- `install.sh` stays for the first installation and for anything else (apt
-  packages, the venv, editable installs). The update only replaces the wheel.
-- `barbot-setup` copies new standard recipes into the user's folder, and only
-  `install.sh` runs it today: the update has to run it too.
-
-Plan:
-1. Move "find the release and install its wheel" into a Python module with a
-   `barbot-update` command. (`install.sh` keeps its own lookup: it runs before
-   barbot is installed, so it can't call the module.)
-2. Run `barbot-setup` after every update. The autostart and rotation setup
-   stay in `install.sh` (decided 2026-12-09): they rarely change, a new
-   Raspberry Pi OS with another compositor needs a fresh install anyway, and
-   rewriting the desktop config on every update could undo changes made by hand.
-3. The admin System screen shows the installed version and lets the user
-   choose **Release** (latest release) or **Entwicklungsversion** (the `dev`
-   prerelease), each with its available version, in either direction (a
-   release after a dev build is a lower version, so it is a downgrade). It
-   installs that wheel, runs `barbot-setup` and restarts the app
-   (`os.execv`, the autostart doesn't restart it). The new bundled firmware is
-   then offered by "Firmware aktualisieren" (B-038). Disabled for an editable
-   install.
-4. Later: keep the previous wheel to go back, or install into a second venv and
-   switch only after a start check, so a version that doesn't start can't
-   lock the user out of the GUI.
-
-**Done when:** the System screen installs the latest release or the dev build
-from GitHub and restarts into it, new dependencies and standard recipes arrive
-with it, it is tested without network access to GitHub (mocked), and an update
-in both directions has been run once on the Pi.
-
-**Status (2026-12-09):** steps 1 to 3 are implemented: `barbot/update.py`
-(`barbot-update [--dev] [--check]`) and the "Software-Update" part of the
-System screen, which checks both channels and installs the chosen one in the
-background, runs `barbot-setup` and restarts. Tested with `test_update.py` and
-`test_software_update.py`. Since B-047 an unexpected error in the check or
-the install shows "Unerwarteter Fehler" instead of leaving the screen waiting
-(the review's nit in PR #44). Open: an update in both directions on the Pi,
-and step 4. While writing the GUI tests, the full suite started to segfault: the
-admin Overview's weight timer was connected to a lambda holding the screen, so
-a closed Overview was left to the garbage collector, which crashed Qt when it
-collected it. The real cause was the tests, see B-047.
-
-**Status (2026-12-09, step 4):** implemented, so a version that doesn't start
-can't lock the user out of the touchscreen. Each update downloads its wheel
-into `~/.config/barbot/wheels/` (`install.sh` keeps its wheel there too), and
-the wheel of the version before stays. After `pip install` and `barbot-setup`
-the old, still running app starts the new version with `barbot --check-start`
-(offscreen, mockup mainboard, ends after 5 s, exit code 1 on any uncaught
-exception). If setup or the check fails, the kept wheel is installed again and
-the app doesn't restart. The System screen offers "Vorherige Version <x>
-wiederherstellen", the CLI `barbot-update --previous`. Tested with
-`test_update.py`, `test_software_update.py` and `test_start_check.py`. Still
-open for "Done when": an update in both directions on the Pi.
-
 ## B-050: Top-ups as a structured recipe field
 **Area:** raspberry · **Priority:** low · **Status:** open
 
@@ -256,3 +188,15 @@ What B-055 left out:
 **Done when:** at least the colour/progress effects exist with a gated
 command, the extra situations have settings, and the effects were checked on
 the machine.
+
+## B-058: Try the Release channel of the touchscreen update on the Pi
+**Area:** raspberry · **Priority:** low · **After:** B-046
+
+B-046 was tested on the Pi with the `dev` channel and "Vorherige Version
+wiederherstellen" only: the latest release, v4.6.0, has no wheel, so the
+Release channel shows "kein Paket gefunden". It uses the same install code as
+the `dev` channel, only the GitHub URL differs.
+
+**Done when:** after the first release tag with a wheel, Admin → Updates on
+the Pi installs that release over a dev build (a downgrade by version number)
+and restarts into it.
