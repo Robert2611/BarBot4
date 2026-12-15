@@ -12,7 +12,7 @@ class RemoveRecipe(AdminView):
         self._list = None
         self._recipe:Recipe = None
 
-        self._show_admin_page("Rezepte löschen")
+        self._show_admin_page("Rezepte")
         self._add_confirmation_dialog()
         self._add_recipe_list()
 

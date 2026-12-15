@@ -12,7 +12,8 @@ class BalanceCalibration(AdminView):
         self.tare_weight = 0
         self.new_offset = 0
 
-        self._show_admin_page("Kalibrierung")
+        from .modules import Modules
+        self._show_admin_page("Waage kalibrieren", Modules, "Module")
 
         # add all dialogs
         self._add_dialog_calibration_buttons()

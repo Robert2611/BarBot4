@@ -26,8 +26,8 @@ from .machine import Machine, use_temporary_data
 STANDARD_RECIPES = Path(__file__).resolve().parents[3] / "recipe-collections" / "standard-set"
 
 VIEWS = [
-    admin.AdminLogin, admin.Overview, admin.Ports, admin.BalanceCalibration, admin.Cleaning,
-    admin.Settings, admin.Lighting, admin.System, admin.Updates, admin.RemoveRecipe, admin.RecipeSets,
+    admin.AdminLogin, admin.Overview, admin.Bottles, admin.Priming, admin.BalanceCalibration,
+    admin.Cleaning, admin.Modules, admin.MachineSettings, admin.Lighting, admin.System, admin.Updates, admin.RemoveRecipe, admin.RecipeSets,
     general.SystemBusyView, general.BusyView,
     user.ListRecipes, user.RecipeNewOrEdit, user.SingleIngredient, user.Statistics,
 ]

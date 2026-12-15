@@ -3,6 +3,31 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-059: Admin menu sorted by the party evening
+**Area:** raspberry · **Priority:** medium
+**Closed:** 2026-12-15 in PR (see below)
+
+The admin overview had grown to nine equal buttons in the order they were added, an
+"Einstellungen" page with 13 unrelated settings, and a board table that took a third of
+the screen. Robert's evening: switch on, choose the recipe set, connect the bottles, prime
+each pump into a glass, mix, flush the pumps with water (half the machine or one pump at a
+time, a glass catches it), shut down. Concept and mock-ups agreed on 2026-12-15.
+
+**Done when:** the admin home follows that evening, every entry says what is behind it,
+settings sit next to what they control, and the boards take one row.
+
+**Resolution:** the home has a status strip (mainboard firmware, weight, and each board as
+ready, missing or unused; tapping it opens Module), "Party-Abend" (1 Rezeptset, 2 Flaschen,
+3 Pumpen füllen, 4 Reinigen, and Herunterfahren with a confirmation), "Einrichten" (Module,
+Licht & Bildschirm, Maschine) and "Wartung" (Rezepte, Updates, System). Einstellungen is
+gone: board switches, stirring time, ice amount, sugar and the balance calibration are on
+Module, speed, acceleration, pump power and cocktail size on Maschine, the cleaning time on
+Reinigen, the brightness on Licht & Bildschirm; System keeps the reboot and a
+"Fehlersuche" part (restart or close the app, reset the MAC address). Rezeptset and
+Flaschen lead on with "Weiter"; Flaschen reads as a list and shows "Speichern" only after a
+change. New: Pumpen füllen (`PrimingState`) draws 20 ml (`PRIMING_ML`) from each used port
+and marks the ports where nothing arrived. Robert may change the amount after trying it.
+
 ## B-046: Update the Pi software from the admin screen
 **Area:** raspberry · **Priority:** medium · **After:** B-040
 

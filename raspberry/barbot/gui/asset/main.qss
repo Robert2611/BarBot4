@@ -393,3 +393,129 @@ GlasIndicator {
     border-color: rgba(255, 255, 255, 16%);
     border-width: 1px;
 }
+
+/* ---- the admin home (B-059) ------------------------------------------------- */
+
+/* buttons with a name and a subtitle below it (overview_tiles.tile): the name is the
+   button's text, pushed up by the padding below; the subtitle is a label inside */
+.AdminTile, .AdminRow, .AdminSmallTile, .PumpTile {
+    text-align: left;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.AdminTile {
+    font-size: 21px;
+    min-height: 34px;
+    padding: 8px 14px 30px 14px;
+}
+
+.AdminRow {
+    font-size: 18px;
+    font-weight: 600;
+    min-height: 22px;
+    padding: 4px 14px 24px 14px;
+}
+
+.AdminSmallTile {
+    font-size: 16px;
+    min-height: 18px;
+    padding: 4px 10px 22px 10px;
+}
+
+.PumpTile {
+    font-size: 15px;
+    min-height: 22px;
+    padding: 4px 10px 22px 10px;
+}
+
+.PumpTile:disabled {
+    color: rgba(255, 255, 255, 30%);
+    background: rgba(16, 16, 17, 40%);
+}
+
+.TileSubtitle {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 55%);
+}
+
+.TileSubtitle[state="ok"] {
+    color: #9BD18B;
+}
+
+.TileSubtitle[state="missing"] {
+    color: #FF6B5B;
+}
+
+/* a short explanation at the top of a page */
+.Hint {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 60%);
+    padding: 2px 4px;
+}
+
+/* the boards in one row; tapping it opens Module */
+.BoardStrip {
+    background: rgba(10, 10, 11, 62%);
+    border: 1px solid rgba(0, 0, 0, 60%);
+    border-top: 1px solid #000000;
+    border-bottom: 1px solid rgba(255, 255, 255, 22%);
+    border-radius: 14px;
+    padding: 8px 4px;
+    min-height: 56px;
+}
+
+.BoardChipText {
+    font-size: 12px;
+    color: #E8E8E8;
+}
+
+.BoardChipText[state="missing"], .BoardState[state="missing"] {
+    color: #FF6B5B;
+    font-weight: 700;
+}
+
+.BoardChipText[state="unused"], .BoardState[state="unused"] {
+    color: rgba(255, 255, 255, 35%);
+}
+
+/* Module: a card per board */
+.BoardCard {
+    background: rgba(10, 10, 11, 62%);
+    border: 1px solid rgba(0, 0, 0, 60%);
+    border-bottom: 1px solid rgba(255, 255, 255, 22%);
+    border-radius: 12px;
+    margin: 2px 0px;
+}
+
+.BoardName {
+    font-size: 19px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.BoardState {
+    font-size: 14px;
+    font-weight: 600;
+    color: #9BD18B;
+}
+
+/* Flaschen: a row per port */
+.PortNumber {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 55%);
+    min-width: 24px;
+}
+
+.PortRow {
+    text-align: left;
+    font-size: 18px;
+    font-weight: 600;
+    color: #FFFFFF;
+    padding: 8px 12px;
+}
+
+.PortRow[empty="true"] {
+    color: rgba(255, 255, 255, 35%);
+    font-style: italic;
+}

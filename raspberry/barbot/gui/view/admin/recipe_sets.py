@@ -14,7 +14,7 @@ class RecipeSets(AdminView):
         self._sets = get_recipe_sets()
         self._page: Optional[QtWidgets.QWidget] = None
 
-        self._show_admin_page("Rezeptsets")
+        self._show_admin_page("Rezeptset")
         self._show_list()
 
     def _replace_page(self) -> QtWidgets.QWidget:
@@ -37,7 +37,15 @@ class RecipeSets(AdminView):
             description = QtWidgets.QLabel(recipe_set.description)
             description.setWordWrap(True)
             page.layout().addWidget(description)
+        # the next step of the party evening (B-059): the bottles for the set
+        next_button = QtWidgets.QPushButton("Weiter: Flaschen ›")
+        next_button.clicked.connect(self._next)
+        page.layout().addWidget(next_button)
         page.layout().addWidget(QtWidgets.QWidget(), 1)
+
+    def _next(self):
+        from .bottles import Bottles
+        self.switch_view_trigger.emit(Bottles(self.barbot_, self.recipes))
 
     def _show_details(self, recipe_set: RecipeSet):
         page = self._replace_page()

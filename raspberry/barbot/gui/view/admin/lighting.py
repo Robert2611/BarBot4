@@ -5,6 +5,7 @@ from barbot.logic import RecipeCollection, BarBot
 from barbot.logic.communication import LEDMode, PlatformLEDMode
 from .base import AdminView
 from ...common import section_title
+from ...controls.brightness import BrightnessControl
 from ...controls.list_selector import SelectorButton
 
 # German names of the modes, in the order the selectors list them
@@ -53,18 +54,21 @@ def _mode_items(names: Dict[Mode, str], supported: List[Mode], current: Mode) ->
 
 
 class Lighting(AdminView):
-    """Choose the LED modes of the strip and the platform for each situation
-    (B-055). Choosing one shows it for a few seconds."""
+    """Licht & Bildschirm: choose the LED modes of the strip and the platform for each
+    situation (B-055); choosing one shows it for a few seconds. The display's brightness
+    (B-057) is here too since B-059, and saves itself."""
     def __init__(self, barbot: BarBot, recipes: RecipeCollection):
         super().__init__(barbot, recipes)
         self._selectors: Dict[str, SelectorButton] = {}
 
-        self._show_admin_page("Beleuchtung")
+        self._show_admin_page("Licht & Bildschirm")
         self._add_rows("Lichtleiste", STRIP_ROWS, LEDMode, STRIP_MODE_NAMES,
                        barbot.supported_strip_modes(), barbot.preview_strip_mode)
         self._add_rows("Plattform", PLATFORM_ROWS, PlatformLEDMode, PLATFORM_MODE_NAMES,
                        barbot.supported_platform_modes(), barbot.preview_platform_mode)
         self._add_save_button()
+        self._content.layout().addWidget(section_title("Bildschirm"))
+        self._content.layout().addWidget(BrightnessControl(barbot.config))
         self._add_dummy_widget_to_content()
 
     def _add_rows(self, title: str, rows, modes, names: Dict[Mode, str], supported: List[Mode],

@@ -36,7 +36,7 @@ def fixture_machine(qtbot, folders):  # pylint: disable=unused-argument
 
 def open_lighting(machine) -> Lighting:
     login(machine)
-    machine.tap("Beleuchtung")
+    machine.tap("Licht && Bildschirm")
     assert isinstance(machine.view, Lighting)
     return machine.view
 
