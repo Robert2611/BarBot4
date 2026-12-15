@@ -12,6 +12,7 @@ from typing import List
 
 import yaml
 
+from ...backlight import limit_brightness
 from ..communication.protocol_spec import COMMANDS, Command, LEDMode, PlatformLEDMode
 from .directories import data_directory
 from .ingredients import Ingredient, IngredientType, get_all_ingredients
@@ -97,6 +98,8 @@ class BarBotConfig:
     platform_led_place_glass: str = PlatformLEDMode.BLINK.name
     platform_led_mixing: str = PlatformLEDMode.CHASE.name
     platform_led_done: str = PlatformLEDMode.BLINK.name
+    # the display's backlight in percent (B-057); 40 % is about 100 of the touchscreen's 255
+    screen_brightness: int = 40
 
     def __init__(self, load_on_init: bool = True):
         self._filename = os.path.join(data_directory, "config.yaml")
@@ -205,6 +208,7 @@ class BarBotConfig:
                 logging.warning("Config '%s' is %r, using %r", field, value, default)
         self._limit_to_firmware_ranges()
         self._check_light_modes()
+        self._limit_brightness()
         return True
 
     def _check_light_modes(self):
@@ -216,6 +220,13 @@ class BarBotConfig:
                     default = getattr(BarBotConfig, field)
                     logging.warning("Config '%s' is %r, not an LED mode, using %r", field, value, default)
                     setattr(self, field, default)
+
+    def _limit_brightness(self):
+        """Keep the backlight bright enough to see the slider (B-057)"""
+        limited = limit_brightness(self.screen_brightness)
+        if limited != self.screen_brightness:
+            logging.warning("Config 'screen_brightness' is %r, using %i", self.screen_brightness, limited)
+            self.screen_brightness = limited
 
     def _limit_to_firmware_ranges(self):
         """Keep settings that are sent to the mainboard within what it accepts.

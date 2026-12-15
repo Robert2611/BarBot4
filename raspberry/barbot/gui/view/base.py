@@ -5,6 +5,7 @@ from barbot.logic.recipes import RecipeCollection
 from barbot.logic.config import Ingredient
 from ..common import InputMethod, button_row, restart_barbot, section_title
 from ..controls.list_selector import SelectorButton
+from ..controls.brightness import BrightnessControl
 
 INGREDIENT_MAX_AMOUNT_OPTION = 17
 
@@ -96,10 +97,15 @@ class View(QtWidgets.QWidget):
 
     @staticmethod
     def set_system_view(container: QtWidgets.QWidget, barbot: BarBot = None):
-        """Fill container with the buttons that restart or close the app and the Pi"""
+        """Fill container with the buttons that restart or close the app and the Pi, and the
+        display's brightness"""
         if container.layout() is None:
             container.setLayout(QtWidgets.QVBoxLayout())
         layout = container.layout()
+
+        if barbot is not None:
+            layout.addWidget(section_title("Bildschirm"))
+            layout.addWidget(BrightnessControl(barbot.config))
 
         layout.addWidget(section_title("BarBot-Software"))
         restart = QtWidgets.QPushButton("Neu starten")
