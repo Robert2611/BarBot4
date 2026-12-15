@@ -43,3 +43,16 @@ def test_a_weight_for_a_closed_view_is_dropped(qtbot):
     bot.deliver(3.0)
     qtbot.wait(10)
     assert received == []
+
+
+def test_a_queued_weight_is_dropped_when_the_view_is_deleted_first(qtbot):
+    view, bot = _view(qtbot, watched=False)
+    received = []
+    view.get_weight(received.append)
+    worker = threading.Thread(target=bot.deliver, args=(3.0,))
+    worker.start()
+    worker.join()
+    # the call is queued for the GUI thread, the view goes away before it runs
+    sip.delete(view)
+    qtbot.wait(10)
+    assert received == []
