@@ -1,11 +1,10 @@
-created: 2026-12-11 12:00:00
+created: 2026-12-15 12:00:00
 post_instruction: ''
+top_up: ginger ale
 items:
 - amount: 5.0
   ingredient: gin
-- amount: 3.0
-  ingredient: saft zitrone
 - amount: 2.0
-  ingredient: sirup zucker
+  ingredient: saft limette
 - amount: 2.0
   ingredient: ruehren
