@@ -5,7 +5,7 @@ this file when working on open items. Newest first.
 
 ## B-059: Admin menu sorted by the party evening
 **Area:** raspberry · **Priority:** medium
-**Closed:** 2026-12-15 in PR (see below)
+**Closed:** 2026-12-15 in PR #72
 
 The admin overview had grown to nine equal buttons in the order they were added, an
 "Einstellungen" page with 13 unrelated settings, and a board table that took a third of
