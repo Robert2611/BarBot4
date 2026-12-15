@@ -34,7 +34,7 @@ top-ups its recipes use. In the same change the list's "Standard"/"Eigenes"
 label next to the name, which made names wrap, became a small book icon on
 set recipes only. The "Nur verfügbare" filter for hand ingredients is B-059.
 
-**Closed:** 2026-12-15 in PR (this branch)
+**Closed:** 2026-12-15 in PR #71
 
 ## B-046: Update the Pi software from the admin screen
 **Area:** raspberry · **Priority:** medium · **After:** B-040
