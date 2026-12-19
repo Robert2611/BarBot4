@@ -105,11 +105,8 @@ class Overview(AdminView):
 
     def _set_weight_label(self, weight):
         text = f"{weight:.0f} g" if weight is not None else "- g"
-        try:
-            # this would cause a problem if the label was allready deleted
-            self._weight_label.setText(text)
-        except Exception:  # pylint: disable=broad-except
-            pass
+        # a screen closed in the meantime gets no call (View.get_weight)
+        self._weight_label.setText(text)
 
     # --- the groups ---------------------------------------------------------------
 

@@ -24,7 +24,13 @@ class View(QtWidgets.QWidget):
         self._barbot = barbot
         self._recipes = recipes
         self._is_idle_view = is_idle_view
-        self._gui_call_trigger.connect(lambda callback, value: callback(value))
+        self._gui_call_trigger.connect(self._run_gui_call)
+
+    @QtCore.pyqtSlot(object, object)
+    def _run_gui_call(self, callback, value):
+        """Run a callback that a bot thread handed over. A slot of the view, not a
+        lambda: Qt drops a queued call when the view is deleted before it runs"""
+        callback(value)
 
     def get_weight(self, callback: Callable[[Optional[float]], None]):
         """Read the weight when the bot is idle and call back in the GUI thread.

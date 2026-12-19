@@ -102,11 +102,8 @@ class Modules(AdminView):
         self.get_weight(self._set_weight)
 
     def _set_weight(self, weight):
-        try:
-            self._weight_label.setText(f"Gewicht: {weight:.0f} g" if weight is not None else "Gewicht: - g")
-        except RuntimeError:
-            # the screen was closed in the meantime
-            pass
+        # a screen closed in the meantime gets no call (View.get_weight)
+        self._weight_label.setText(f"Gewicht: {weight:.0f} g" if weight is not None else "Gewicht: - g")
 
     def _calibrate(self):
         from .balance_calibration import BalanceCalibration

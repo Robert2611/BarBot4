@@ -3,6 +3,25 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-061: Only drinks that fill the big glass in the recipe sets
+**Area:** raspberry · **Priority:** medium
+**Closed:** 2026-12-15 in PR #73
+
+The machine has one glass size (about 300 ml), but the recipe sets shipped short
+drinks of 8 to 14 cl without a top-up, so the glass looked nearly empty and nobody
+ordered them (Bacardi Cocktail, Blue Margarita, Kamikaze).
+
+**Done when:** no new set recipe without a top-up has less than about 16 cl.
+
+**Resolution:** Kamikaze, White Lady, Gimlet, Gin Sour, Blue Margarita and Margarita
+are dropped. Bacardi Cocktail became a Rum Punch (not in Allrounder, which has
+Planters Punch, Bahama Mama and Zombie), Daiquiri a Rum Collins and Lemon Drop a
+Vodka Collins (both topped up with Sprudelwasser). New long gin drinks: Orange
+Blossom (Standard, Klassiker) and Gin Buck with Ginger Ale (Standard). Caipiroska is
+topped up with Sprite (Sprudelwasser in Standard), Cosmopolitan has more cranberry
+(20 cl) and Virgin Margarita is scaled by 1.5 (21 cl). Robert's older Frozen
+Margarita (14 cl, Standard) stays as it was.
+
 ## B-060: Admin menu sorted by the party evening
 **Area:** raspberry · **Priority:** medium
 **Closed:** 2026-12-15 in PR #72
