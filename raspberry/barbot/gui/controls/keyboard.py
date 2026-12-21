@@ -14,12 +14,16 @@ class Keyboard(QtWidgets.QWidget):
     target: QtWidgets.QLineEdit = None
 
     def __init__(self, target: QtWidgets.QLineEdit, style=None, reference_widget: QtWidgets.QWidget = None):
-        super().__init__()
+        # a child of the main window, not a window of its own: on Wayland a window
+        # can't place itself and goes behind the main window when that is tapped
+        super().__init__(reference_widget)
 
         self.target = target
 
         self.setLayout(QtWidgets.QVBoxLayout())
-        self.setWindowFlags(QtCore.Qt.FramelessWindowHint)
+        if reference_widget is None:
+            self.setWindowFlags(QtCore.Qt.FramelessWindowHint)
+        self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         self.setProperty("class", "Keyboard")
         if style is not None:
             self.setStyleSheet(style)
@@ -45,6 +49,11 @@ class Keyboard(QtWidgets.QWidget):
         self._add_keys()
         self._update_keys()
         move_widget_to_bottom_of_screen(self, reference_widget)
+
+    def mousePressEvent(self, event):  # pylint: disable=invalid-name
+        """A tap between the keys stays here: it must not reach the main window, which
+        would close the overlay"""
+        event.accept()
 
     def _add_keys(self):
         # number keys

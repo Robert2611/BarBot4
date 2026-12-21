@@ -233,5 +233,6 @@ class RecipeNewOrEdit(UserView):
             self._reload_with_message("Rezept gespeichert")
 
     def _reload_with_message(self, message):
-        self.switch_view_trigger.emit(RecipeNewOrEdit(self.barbot_, self.recipes, self._recipe))
+        # the message first: once the new screen is set, the window no longer listens to this one
         self.show_message_trigger.emit(message)
+        self.switch_view_trigger.emit(RecipeNewOrEdit(self.barbot_, self.recipes, self._recipe))

@@ -65,7 +65,7 @@ def test_keyboard_integration_flow(qtbot, main_window):
     # Check if keyboard is shown
     keyboard = main_window._keyboard
     assert isinstance(keyboard, Keyboard)
-    assert keyboard.isVisible()
+    assert keyboard.isVisibleTo(main_window)
     
     # Find a letter button (e.g., 'q')
     buttons = keyboard.findChildren(QtWidgets.QPushButton)
@@ -92,7 +92,7 @@ def test_numpad_integration_flow(qtbot, main_window):
     # Check if numpad is shown
     numpad = main_window._keyboard
     assert isinstance(numpad, Numpad)
-    assert numpad.isVisible()
+    assert numpad.isVisibleTo(main_window)
     
     # Find buttons
     buttons = numpad.findChildren(QtWidgets.QPushButton)
@@ -126,7 +126,7 @@ def test_list_selector_integration_flow(qtbot, main_window):
     # Check if list selector is shown
     selector = main_window._keyboard
     assert isinstance(selector, ListSelector)
-    assert selector.isVisible()
+    assert selector.isVisibleTo(main_window)
     
     # Find "Option B" button
     buttons = selector.findChildren(QtWidgets.QPushButton)

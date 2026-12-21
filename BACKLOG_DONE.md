@@ -3,6 +3,30 @@
 Archive of finished items, moved here from `BACKLOG.md`. You don't need to read
 this file when working on open items. Newest first.
 
+## B-062: The touch keyboard and the messages on the Pi
+**Area:** raspberry, GUI · **Priority:** high
+**Closed:** 2026-12-21 in PR #74
+
+Found on the machine with v4.7.0:
+- Creating or editing a recipe, the keyboard opened in the middle of the screen.
+  After tapping the next field ("Vorher") it was gone, but taps still typed
+  into a field; only after tapping around it came back.
+- Messages like "Zutat wird hinzugefügt" came several times.
+
+**Resolution:** the keyboard, the numpad, the list selector and the splash
+messages were windows of their own. On the Pi (Wayland: labwc, Wayfire) a window
+can't place itself, so the compositor put the keyboard where it liked, and a tap
+on the main window raised that over the keyboard. They are now children of the
+main window: the keyboard and numpad at its bottom, the selector over all of it,
+the splash in its middle, each raised above the screen. A change of screen closes
+an open keyboard. The repeated messages had another cause: `set_view()` connected
+a screen's signals every time it was shown, and the Nachschlag screen is shown
+again after every action, so each message came once more each time. The window
+now disconnects a screen when it leaves. `test_input_overlays.py` covers both.
+
+**Done when:** the keyboard sits at the bottom of the screen and types into the
+field last tapped, and every message shows once.
+
 ## B-061: Only drinks that fill the big glass in the recipe sets
 **Area:** raspberry · **Priority:** medium
 **Closed:** 2026-12-15 in PR #73

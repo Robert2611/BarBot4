@@ -90,9 +90,9 @@ def qt_icon_from_file_name(file_name) -> Qt.QIcon:
     return Qt.QIcon(path)
 
 def move_widget_to_bottom_of_screen(window: QtWidgets.QWidget, reference_widget: QtWidgets.QWidget = None):
-    """Move a widget to the bottom of the screen (or reference widget)"""
+    """Move a widget to the bottom of the screen, or of the reference widget, whose child it is"""
     if reference_widget is not None:
-        ref_geo = reference_widget.geometry()
+        ref_geo = reference_widget.rect()
     else:
         ref_geo = Qt.QApplication.desktop().availableGeometry()
     
