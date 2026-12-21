@@ -5,7 +5,7 @@ this file when working on open items. Newest first.
 
 ## B-062: The touch keyboard and the messages on the Pi
 **Area:** raspberry, GUI · **Priority:** high
-**Closed:** 2026-12-21 in PR #PRNUM
+**Closed:** 2026-12-21 in PR #74
 
 Found on the machine with v4.7.0:
 - Creating or editing a recipe, the keyboard opened in the middle of the screen.
