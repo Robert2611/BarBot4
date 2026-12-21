@@ -9,10 +9,12 @@ class ListSelector(QtWidgets.QWidget):
     on_item_selected = QtCore.pyqtSignal(object)
 
     def __init__(self, items: List[tuple[str, Any]], style: str = None, reference_widget: QtWidgets.QWidget = None):
-        super().__init__()
+        # a child covering the main window, not a window of its own (see Keyboard)
+        super().__init__(reference_widget)
         self._reference_widget = reference_widget
-        self.setWindowFlags(QtCore.Qt.FramelessWindowHint | QtCore.Qt.WindowStaysOnTopHint)
-        self.setAttribute(QtCore.Qt.WA_TranslucentBackground)
+        if reference_widget is None:
+            self.setWindowFlags(QtCore.Qt.FramelessWindowHint | QtCore.Qt.WindowStaysOnTopHint)
+            self.setAttribute(QtCore.Qt.WA_TranslucentBackground)
         self.setProperty("class", "Keyboard")
         if style:
             self.setStyleSheet(style)
@@ -95,7 +97,11 @@ class ListSelector(QtWidgets.QWidget):
         self.close()
 
     def show(self):
-        if is_raspberry():
+        """Cover the main window, or the screen without one"""
+        if self._reference_widget is not None:
+            self.setGeometry(self._reference_widget.rect())
+            super().show()
+        elif is_raspberry():
             self.showFullScreen()
         else:
             super().show()
