@@ -134,3 +134,15 @@ def test_the_splash_is_in_the_middle_of_the_window(machine):
     assert splash.text() == "Hallo"
     assert splash.isVisibleTo(machine.window)
     assert splash.geometry().center() == machine.window.rect().center()
+
+
+@pytest.mark.parametrize("make", [lambda: Keyboard(QtWidgets.QLineEdit()),
+                                  lambda: Numpad(QtWidgets.QSpinBox())], ids=["keyboard", "numpad"])
+def test_a_press_between_the_keys_stays_in_the_control(qtbot, make):
+    control = make()
+    qtbot.addWidget(control)
+    press = QtGui.QMouseEvent(QtCore.QEvent.MouseButtonPress, QtCore.QPointF(1, 1), QtCore.Qt.LeftButton,
+                              QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+    press.ignore()
+    control.mousePressEvent(press)
+    assert press.isAccepted()

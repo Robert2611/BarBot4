@@ -214,7 +214,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # connect signals
         self._current_view.switch_view_trigger.connect(self.set_view)
-        self._current_view.show_message_trigger.connect(self._show_message_trigger.emit)
+        self._current_view.show_message_trigger.connect(self._show_message_trigger)
         self._current_view.open_input_method_trigger.connect(self._open_input_method)
         self._current_view.close_keyboard_trigger.connect(self.close_keyboard)
 
@@ -226,7 +226,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def _disconnect_view(self, view):
         """Undo what set_view connected"""
         for signal, slot in ((view.switch_view_trigger, self.set_view),
-                             (view.show_message_trigger, self._show_message_trigger.emit),
+                             (view.show_message_trigger, self._show_message_trigger),
                              (view.open_input_method_trigger, self._open_input_method),
                              (view.close_keyboard_trigger, self.close_keyboard)):
             signal.disconnect(slot)

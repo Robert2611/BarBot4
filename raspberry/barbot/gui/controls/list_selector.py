@@ -1,6 +1,6 @@
 from typing import List, Any, Callable
 from PyQt5 import QtWidgets, QtCore, Qt
-from ..common import set_no_spacing, InputMethod, move_widget_to_bottom_of_screen, is_raspberry
+from ..common import set_no_spacing, InputMethod, move_widget_to_bottom_of_screen
 
 class ListSelector(QtWidgets.QWidget):
     """A custom dropdown-like selector that opens as a full-screen transparent overlay.
@@ -97,14 +97,10 @@ class ListSelector(QtWidgets.QWidget):
         self.close()
 
     def show(self):
-        """Cover the main window, or the screen without one"""
+        """Cover the main window"""
         if self._reference_widget is not None:
             self.setGeometry(self._reference_widget.rect())
-            super().show()
-        elif is_raspberry():
-            self.showFullScreen()
-        else:
-            super().show()
+        super().show()
 
 class SelectorButton(QtWidgets.QPushButton):
     """A button that looks like a QComboBox and opens a ListSelector when clicked."""
