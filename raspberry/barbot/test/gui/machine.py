@@ -9,7 +9,7 @@ import time as real_time
 from pathlib import Path
 from typing import List, Optional
 
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt5 import QtCore, QtGui, QtWidgets, sip
 
 from barbot.gui.main_window import MainWindow
 from barbot.gui.view.general import BusyView
@@ -42,6 +42,7 @@ class WindowCheck(QtCore.QObject):
         super().__init__()
         self.window = window
         self.problems: List[str] = []
+        self._active = True
         # windows left over from earlier tests are theirs
         self._earlier = set(QtWidgets.QApplication.topLevelWidgets())
         window.installEventFilter(self)
@@ -53,15 +54,24 @@ class WindowCheck(QtCore.QObject):
             QtCore.QTimer.singleShot(0, self.check)
         return False
 
+    def stop(self):
+        """No more checks: a check still queued would find the window being torn down"""
+        self._active = False
+        if not sip.isdeleted(self.window):
+            self.window.removeEventFilter(self)
+            self.window._content_wrapper.removeEventFilter(self)
+
     def check(self):
         """Record what is wrong now"""
+        if not self._active or sip.isdeleted(self.window):
+            return
         for widget in QtWidgets.QApplication.topLevelWidgets():
             if widget is not self.window and widget not in self._earlier and widget.isVisible():
                 problem = f"a window of its own: {type(widget).__name__} {_text_of(widget)!r}"
                 if problem not in self.problems:
                     self.problems.append(problem)
         view = self.window._current_view
-        if view is None:
+        if view is None or sip.isdeleted(view):
             return
         for name in VIEW_SIGNALS:
             count = view.receivers(getattr(view, name))
@@ -154,8 +164,11 @@ class Machine:
         self.fake.sent_lines.clear()
 
     def wait_idle(self):
+        # and shown: a screen that comes back is shown by a queued event, after which
+        # its showEvent updates it (the results of Pumpen füllen)
         self.qtbot.waitUntil(
-            lambda: not self.bot.is_busy and not isinstance(self.window._current_view, BusyView),
+            lambda: not self.bot.is_busy and not isinstance(self.window._current_view, BusyView)
+            and (not self.window.isVisible() or self.window._current_view.isVisible()),
             timeout=WAIT_MS)
 
     def wait_until(self, condition):
@@ -175,6 +188,7 @@ class Machine:
         self.thread.join(5)
         # no second window, no screen connected twice (B-062)
         self.window_check.assert_fine()
+        self.window_check.stop()
         # the fake refuses what the firmware would (B-032): the app never should
         assert not self.fake.refused_lines, f"the mainboard refused {self.fake.refused_lines}"
         # nothing to record once stopped: messages the bot sent while stopping arrive later
