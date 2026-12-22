@@ -326,7 +326,12 @@ def test_system_reboots_and_helps_finding_faults(machine, monkeypatch, folders):
     assert commands == ["sudo reboot"]
     machine.tap("App neu starten")
     assert restarts == [True]
+    # the reconnect is recorded, not run: the bot would find the fake board again at once
+    # and save its address, sometimes before the file below is read
+    reconnects = []
+    monkeypatch.setattr(machine.bot, "reconnect", lambda: reconnects.append(True))
     machine.tap("MAC-Adresse zurücksetzen")
     saved = yaml.safe_load((folders["data"] / "config.yaml").read_text(encoding="utf-8"))
     assert saved["mac_address"] == ""
+    assert reconnects == [True]
     machine.wait_idle()

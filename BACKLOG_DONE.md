@@ -23,6 +23,11 @@ an open keyboard. The repeated messages had another cause: `set_view()` connecte
 a screen's signals every time it was shown, and the Nachschlag screen is shown
 again after every action, so each message came once more each time. The window
 now disconnects a screen when it leaves. `test_input_overlays.py` covers both.
+The tests missed it because they run offscreen, without a window manager, and
+drive the keyboard directly; and each flow showed the Nachschlag screen only
+once. A follow-up PR added `WindowCheck` to the GUI test `Machine`, which fails
+any GUI flow that shows a second window or connects a screen twice; run against
+the code before PR #74 it fails 72 tests.
 
 **Done when:** the keyboard sits at the bottom of the screen and types into the
 field last tapped, and every message shows once.
