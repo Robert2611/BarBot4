@@ -27,7 +27,7 @@ The tests missed it because they run offscreen, without a window manager, and
 drive the keyboard directly; and each flow showed the Nachschlag screen only
 once. A follow-up PR added `WindowCheck` to the GUI test `Machine`, which fails
 any GUI flow that shows a second window or connects a screen twice; run against
-the code before PR #74 it fails 76 tests.
+the code before PR #74 it fails 72 tests.
 
 **Done when:** the keyboard sits at the bottom of the screen and types into the
 field last tapped, and every message shows once.
