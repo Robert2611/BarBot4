@@ -101,6 +101,13 @@ keyboard, `choose()` in a list selector, `enter_number()` on the numpad,
 `open_admin()`. It records the busy-view screens and every splash note (`MainWindow.splash_shown`), the bot's notices included.
 `stop()` processes the deletes of closed screens, as the app's event loop
 does: left pending, they were freed later in pieces and crashed unrelated tests.
+`Machine` also has a `WindowCheck` (B-062): each time the window gets a
+screen or a control, after every `tap()`, when the keyboard opens and at
+`stop()` it fails the test when a widget other than the main window is a
+visible window of its own (on the Pi's Wayland it lands in the wrong place
+or behind the main window) or a screen signal that `set_view()` connects has
+more than one receiver (its messages would come several times). Windows left
+over from earlier tests don't count.
 `type_text()` gives the press to the screen's event filter (a press sent to the
 hidden test window never arrives), `enter_number()` sends an Enter event.
 

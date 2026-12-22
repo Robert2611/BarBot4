@@ -27,6 +27,59 @@ ALL_BOARDS = list(BoardType)
 WAIT_MS = 10000
 
 
+# the signals MainWindow.set_view connects for the screen it shows
+VIEW_SIGNALS = ("switch_view_trigger", "show_message_trigger", "open_input_method_trigger",
+                "close_keyboard_trigger")
+
+
+class WindowCheck(QtCore.QObject):
+    """Checks what the Pi can't stand (B-062), each time the window gets a screen or a
+    control: a second window (on Wayland a window can't place itself and goes behind
+    the main window when that is tapped) and a screen signal connected twice (each
+    message came once more every time the screen was shown again)."""
+
+    def __init__(self, window: MainWindow):
+        super().__init__()
+        self.window = window
+        self.problems: List[str] = []
+        # windows left over from earlier tests are theirs
+        self._earlier = set(QtWidgets.QApplication.topLevelWidgets())
+        window.installEventFilter(self)
+        window._content_wrapper.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:  # pylint: disable=invalid-name
+        """A screen or control was added: check once the event loop has shown it"""
+        if event.type() == QtCore.QEvent.ChildAdded:
+            QtCore.QTimer.singleShot(0, self.check)
+        return False
+
+    def check(self):
+        """Record what is wrong now"""
+        for widget in QtWidgets.QApplication.topLevelWidgets():
+            if widget is not self.window and widget not in self._earlier and widget.isVisible():
+                problem = f"a window of its own: {type(widget).__name__} {_text_of(widget)!r}"
+                if problem not in self.problems:
+                    self.problems.append(problem)
+        view = self.window._current_view
+        if view is None:
+            return
+        for name in VIEW_SIGNALS:
+            count = view.receivers(getattr(view, name))
+            if count > 1:
+                problem = f"{type(view).__name__}.{name} connected {count} times"
+                if problem not in self.problems:
+                    self.problems.append(problem)
+
+    def assert_fine(self):
+        """Fail with everything recorded"""
+        self.check()
+        assert not self.problems, "; ".join(self.problems)
+
+
+def _text_of(widget) -> str:
+    return widget.text() if isinstance(widget, (QtWidgets.QLabel, QtWidgets.QPushButton)) else ""
+
+
 class FastTime:
     """Stands in for the time module in states.py: waits pass in simulated
     time, with a token real pause so the bot thread doesn't spin"""
@@ -79,6 +132,7 @@ class Machine:
         self.recipes = recipes if recipes is not None else RecipeCollection()
         self.window = MainWindow(self.bot, self.recipes)
         qtbot.addWidget(self.window)
+        self.window_check = WindowCheck(self.window)
         # what the busy view showed for each message: (message, texts, buttons)
         self.screens = []
         self.window._message_trigger.connect(self._record_screen)
@@ -119,6 +173,8 @@ class Machine:
         self.bot.abort()
         self.bot.abort_mixing()  # releases a held command
         self.thread.join(5)
+        # no second window, no screen connected twice (B-062)
+        self.window_check.assert_fine()
         # the fake refuses what the firmware would (B-032): the app never should
         assert not self.fake.refused_lines, f"the mainboard refused {self.fake.refused_lines}"
         # nothing to record once stopped: messages the bot sent while stopping arrive later
@@ -156,6 +212,7 @@ class Machine:
         names = [b.text() for b in self.buttons(root=root)]
         assert len(found) == 1, f"{len(found)} buttons {text!r} on the screen: {names}"
         found[0].click()
+        self.window_check.assert_fine()
 
     def tap_next_to(self, title: str, button_class: Optional[str]):
         """Tap the icon button that belongs to the recipe with this title"""
@@ -182,6 +239,7 @@ class Machine:
         tap_field(self.view, line_edit)
         keyboard = self.window._keyboard
         assert keyboard is not None, "no keyboard opened"
+        self.window_check.assert_fine()
         while clear and line_edit.text():
             self.tap("←", keyboard)
         for char in text:
