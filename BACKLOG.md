@@ -2,7 +2,7 @@
 
 Only open items live here. When an item is done, move it to `BACKLOG_DONE.md`
 with the date and the PR or commit that closed it. New items get the next
-free ID; IDs are never reused. The next free ID is B-063 (B-037 is taken by PR #29).
+free ID; IDs are never reused. The next free ID is B-064 (B-037 is taken by PR #29).
 
 ## Test strategy (agreed 2026-11-28)
 
@@ -200,3 +200,16 @@ recipes whose top-up is missing.
 
 **Done when:** the filter hides recipes whose top-up is not ticked as on hand,
 and the choice is kept across restarts.
+
+## B-063: Allow PyQt5 5.15.12 again once it works
+**Area:** raspberry, CI · **Priority:** low
+
+PyQt5 5.15.12 (released December 2026) crashes as soon as the `QApplication` is
+created (segfault, with PyQt5-Qt5 5.15.19). CI installs the newest PyQt5, so every
+"Python tests" job failed before any test ran. `raspberry/pyproject.toml` excludes
+that version (`!=5.15.12`). The Pi isn't affected: it uses the PyQt5 of
+Raspberry Pi OS (`--system-site-packages`).
+
+**Done when:** a PyQt5 release after 5.15.12 creates a `QApplication` offscreen
+again, or 5.15.12 works with a newer PyQt5-Qt5, and the exclusion is removed or
+kept for 5.15.12 only.
