@@ -13,7 +13,9 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     # Add your runtime dependencies here, e.g.:
-    "PyQt5>=5.15.0",
+    # 5.15.12 crashes when the QApplication is created (seen with PyQt5-Qt5 5.15.19);
+    # the Pi uses the PyQt5 of Raspberry Pi OS, which this doesn't touch
+    "PyQt5>=5.15.0,!=5.15.12",
     "pyyaml",
     "psutil",
     "platformdirs",
