@@ -120,6 +120,14 @@ jobs:
       with:
         artifacts: raspberry/install.sh, firmware.zip, raspberry/dist/*.whl
         token: ${{ secrets.GITHUB_TOKEN }}
+        # a release made by hand on GitHub creates the tag and so starts this workflow:
+        # add the files to it and keep its name and notes
+        allowUpdates: true
+        omitNameDuringUpdate: true
+        omitBodyDuringUpdate: true
+        omitPrereleaseDuringUpdate: true
+        # a release made by pushing the tag gets GitHub's notes
+        generateReleaseNotes: true
     - name: Move the dev tag to this commit
       if: env.IS_DEV == 'true'
       run: |

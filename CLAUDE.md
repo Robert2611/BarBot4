@@ -115,7 +115,7 @@ Pushing a tag `v<x.y.z>` runs `.github/workflows/raspberry_archive.yml`. The wor
 - takes the Pi package's version from git with setuptools-scm (`4.8.0` at `v4.8.0`) and fails if it doesn't match the tag. `pyproject.toml` has no version of its own, and the workflow changes no tracked file before the wheel is built, because that would change the version
 - builds the mainboard firmware with the tag as `FIRMWARE_VERSION`, and the Pi package as a wheel with that firmware inside (`raspberry/ci/build_wheel.py`, `barbot/firmware/`)
 - builds all six firmware projects with PlatformIO and zips them into `firmware.zip`, together with `flash.bat`, avrdude and esptool. For the mainboard that is four files: bootloader, partition table, otadata and firmware (see "Flash files" in `firmware/CLAUDE.md`)
-- publishes the wheel, `firmware.zip` and `raspberry/install.sh` as a GitHub release
+- publishes the wheel, `firmware.zip` and `raspberry/install.sh` as a GitHub release. A release made by hand on GitHub ("Draft a new release" with a new tag) also creates the tag and starts the workflow, which then adds the files to that release and keeps its name and notes. Until it is done (a few minutes) the release has no wheel
 
 **Dev builds:** started by hand ("Run workflow", only on `master`), the same workflow builds `master` and replaces the prerelease `dev` (it moves the `dev` tag). Its version counts commits since the last tag (`4.8.1.dev3`) and its firmware reports the placeholder `v99.99.99`. Every build passes the commit to the firmware (`-DFIRMWARE_COMMIT`), which reports it with `GetFirmwareCommit`, so the Pi can tell dev builds apart (B-042).
 
